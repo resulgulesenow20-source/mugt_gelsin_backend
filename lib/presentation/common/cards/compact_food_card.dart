@@ -47,50 +47,23 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
     final restaurantIsOpen = widget.restaurantIsOpen;
     final onTap = widget.onTap;
 
-    // Campaign Header Text (Matching Visual 2: "%20 Geri Ödeme (Cashback)" style)
-    String topBadgeLine1;
-    String topBadgeLine2;
-
-    if (food.oldPrice != null && food.oldPrice! > food.price) {
-      final discount = ((food.oldPrice! - food.price) / food.oldPrice! * 100).round();
-      if (langProvider.selectedLang == 'TR') {
-        topBadgeLine1 = "%$discount Geri Ödeme";
-        topBadgeLine2 = "(Cashback)";
-      } else if (langProvider.selectedLang == 'TM') {
-        topBadgeLine1 = "%$discount Arzanlaşyk";
-        topBadgeLine2 = "(Yza Gaýtaryş)";
-      } else {
-        topBadgeLine1 = "Кэшбэк $discount%";
-        topBadgeLine2 = "(Возврат)";
-      }
-    } else if (food.isCampaign) {
-      topBadgeLine1 = "%20 Geri Ödeme";
-      topBadgeLine2 = "(Cashback)";
-    } else if (food.price <= 15.0) {
-      topBadgeLine1 = "Amatly Baha";
-      topBadgeLine2 = "(Super Teklip)";
-    } else {
-      topBadgeLine1 = "%20 Geri Ödeme";
-      topBadgeLine2 = "(Cashback)";
-    }
-
     final quickAddText = langProvider.selectedLang == 'TR'
         ? "+ Ekle"
         : (langProvider.selectedLang == 'TM' ? "+ Goş" : "+ Добавить");
 
     return HoverWrapper(
       child: Container(
-        width: 155,
-        margin: const EdgeInsets.only(right: 14, bottom: 6, top: 2),
+        width: 145,
+        margin: const EdgeInsets.only(right: 12, bottom: 4, top: 1),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: const Color(0xFFF1F5F9), width: 1.0),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF2B0F6B).withValues(alpha: 0.07),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -98,96 +71,57 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 1. Food Image with Bottom Purple Cashback Badge (Flush at bottom edge of image)
-                SizedBox(
-                  height: 120,
-                  child: Stack(
-                    children: [
-                      // Full Top Image with rounded top corners
-                      ClipRRect(
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                        child: SizedBox(
-                          key: _imageKey,
-                          width: double.infinity,
-                          height: 120,
-                          child: restaurantIsOpen
-                              ? Image.network(
-                                  food.imageUrl,
-                                  fit: BoxFit.cover,
-                                  alignment: Alignment.center,
-                                  errorBuilder: (context, error, stackTrace) => Container(
-                                    color: const Color(0xFFF8FAFC),
-                                    child: const Icon(Icons.fastfood_rounded, color: Color(0xFF5D3EBC), size: 28),
-                                  ),
-                                  loadingBuilder: (context, child, loadingProgress) {
-                                    if (loadingProgress == null) return child;
-                                    return Container(
-                                      color: const Color(0xFFF8FAFC),
-                                      child: const Center(
-                                        child: SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                )
-                              : ColorFiltered(
-                                  colorFilter: const ColorFilter.matrix(<double>[
-                                    0.2126, 0.7152, 0.0722, 0, 0,
-                                    0.2126, 0.7152, 0.0722, 0, 0,
-                                    0.2126, 0.7152, 0.0722, 0, 0,
-                                    0,      0,      0,      1, 0,
-                                  ]),
-                                  child: Opacity(
-                                    opacity: 0.6,
-                                    child: Image.network(
-                                      food.imageUrl,
-                                      fit: BoxFit.cover,
-                                      alignment: Alignment.center,
-                                    ),
+                // 1. Food Image
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  child: SizedBox(
+                    key: _imageKey,
+                    width: double.infinity,
+                    height: 96,
+                    child: restaurantIsOpen
+                        ? Image.network(
+                            food.imageUrl,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.center,
+                            errorBuilder: (context, error, stackTrace) => Container(
+                              color: const Color(0xFFF8FAFC),
+                              child: const Icon(Icons.fastfood_rounded, color: Color(0xFF5D3EBC), size: 28),
+                            ),
+                            loadingBuilder: (context, child, loadingProgress) {
+                              if (loadingProgress == null) return child;
+                              return Container(
+                                color: const Color(0xFFF8FAFC),
+                                child: const Center(
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
                                   ),
                                 ),
-                        ),
-                      ),
-
-                      // Purple Rounded Campaign Badge on the very bottom edge of Image
-                      Positioned(
-                        bottom: 0,
-                        left: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF7C3AED), // Vibrant purple badge from Visual 2
-                            borderRadius: BorderRadius.circular(10),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
+                              );
+                            },
+                          )
+                        : ColorFiltered(
+                            colorFilter: const ColorFilter.matrix(<double>[
+                              0.2126, 0.7152, 0.0722, 0, 0,
+                              0.2126, 0.7152, 0.0722, 0, 0,
+                              0.2126, 0.7152, 0.0722, 0, 0,
+                              0,      0,      0,      1, 0,
+                            ]),
+                            child: Opacity(
+                              opacity: 0.6,
+                              child: Image.network(
+                                food.imageUrl,
+                                fit: BoxFit.cover,
+                                alignment: Alignment.center,
                               ),
-                            ],
-                          ),
-                          child: Text(
-                            "$topBadgeLine1\n$topBadgeLine2",
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(
-                              color: Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              height: 1.15,
                             ),
                           ),
-                        ),
-                      ),
-                    ],
                   ),
                 ),
 
@@ -198,39 +132,39 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Food Title (e.g. Juicy Burger Combo / tamdyr somsa 2)
+                      // Food Title
                       Text(
                         food.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.0,
                           color: const Color(0xFF0F172A),
                           letterSpacing: -0.2,
                         ),
                       ),
                       const SizedBox(height: 2),
 
-                      // Subtitle / Restaurant Name or Description
+                      // Subtitle / Restaurant Name
                       Text(
                         restaurantName ?? (food.description.isNotEmpty ? food.description : "Mugt Gelsin"),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           color: const Color(0xFF94A3B8),
-                          fontSize: 11.5,
+                          fontSize: 11.0,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
 
-                      // Price & + Ekle / + Goş Button Row (Bottom aligned)
+                      // Price & + Goş Button Row
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Price (Ince / Açık Siyah)
+                          // Price
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
@@ -241,23 +175,23 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                                   style: GoogleFonts.inter(
                                     decoration: TextDecoration.lineThrough,
                                     color: Colors.grey.shade400,
-                                    fontSize: 10,
+                                    fontSize: 9.5,
                                     fontWeight: FontWeight.w400,
                                   ),
                                 ),
                               Text(
                                 "${food.price.toStringAsFixed(food.price % 1 == 0 ? 0 : 2)} TMT",
                                 style: GoogleFonts.inter(
-                                  color: const Color(0xFF64748B), // Açık siyah / gri-siyah (soft slate black)
-                                  fontWeight: FontWeight.w500, // İnce (slender font)
-                                  fontSize: 13.0,
+                                  color: const Color(0xFF0F172A),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5,
                                   letterSpacing: -0.2,
                                 ),
                               ),
                             ],
                           ),
 
-                          // Dark Navy/Purple + Ekle / + Goş Button
+                          // Dark Navy/Purple + Goş Button
                           GestureDetector(
                             onTap: () {
                               if (!restaurantIsOpen) {
@@ -303,22 +237,22 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                               }
                             },
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
                                 color: restaurantIsOpen ? const Color(0xFF1E0A45) : Colors.grey.shade400,
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(10),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.15),
+                                    color: Colors.black.withValues(alpha: 0.12),
                                     blurRadius: 4,
-                                    offset: const Offset(0, 2),
+                                    offset: const Offset(0, 1),
                                   ),
                                 ],
                               ),
                               child: Text(
                                 quickAddText,
                                 style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                   fontSize: 11.5,
                                   color: Colors.white,
                                 ),

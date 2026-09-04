@@ -234,53 +234,43 @@ class _CartPageState extends State<CartPage> {
 
                     // 2. Sadece O Restorana Ait Yana Kayan En Ucuz Menüler / İçecekler
                     if (sameResSuggestions.isNotEmpty) ...[
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 6),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFD500).withOpacity(0.2),
-                                shape: BoxShape.circle,
+                            Text(
+                              langProvider.selectedLang == 'TR'
+                                  ? "Yanına ekleyebilirsiniz"
+                                  : (langProvider.selectedLang == 'TM'
+                                      ? "Ýanyna goşup bilersiňiz"
+                                      : "Добавьте к заказу"),
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                                color: Color(0xFF130A2A),
                               ),
-                              child: const Icon(Icons.local_fire_department_rounded, color: Color(0xFFE65100), size: 18),
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    "Ýanyna goşup bilersiňiz 🔥",
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 15,
-                                      color: Color(0xFF130A2A),
-                                    ),
-                                  ),
-                                  Text(
-                                    "${cartProvider.restaurantName ?? 'Restoran'} menýusyndan amatly teklipler",
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 11,
-                                      color: Colors.grey,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
+                            const SizedBox(height: 2),
+                            Text(
+                              "${cartProvider.restaurantName ?? 'Restoran'} menýusyndan amatly teklipler",
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 11,
+                                color: Colors.grey,
+                                fontWeight: FontWeight.w500,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       SizedBox(
-                        height: 205,
+                        height: 180,
                         child: ListView.builder(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -288,7 +278,7 @@ class _CartPageState extends State<CartPage> {
                           itemBuilder: (context, index) {
                             final item = sameResSuggestions[index];
                             return Padding(
-                              padding: const EdgeInsets.only(right: 12.0),
+                              padding: const EdgeInsets.only(right: 10.0),
                               child: CompactFoodCard(
                                 food: item.food,
                                 restaurantId: item.restaurantId,
