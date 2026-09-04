@@ -55,7 +55,7 @@ class _DashboardPageState extends State<DashboardPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Top Header with "Mugt Gelsin" centered & Notification Bell
-              _buildHeader(context, lang, userName),
+              _buildHeader(context),
               const SizedBox(height: 18),
 
               // 1. Hero 3D Holographic VIP Wallet Card
@@ -77,101 +77,66 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   // --- TOP HEADER (With Centered Mugt Gelsin) ---
-  Widget _buildHeader(BuildContext context, LanguageProvider lang, String userName) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildHeader(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
       children: [
-        // App Bar Row: Centered "Mugt Gelsin" Title + Notification Bell
-        Stack(
-          alignment: Alignment.center,
-          children: [
-            // Centered App Name
-            const Center(
-              child: Text(
-                "Mugt Gelsin",
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: Color(0xFF2B0F6B),
-                  letterSpacing: -0.5,
-                ),
-              ),
+        // Centered App Name
+        const Center(
+          child: Text(
+            "Mugt Gelsin",
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+              color: Color(0xFF2B0F6B),
+              letterSpacing: -0.5,
             ),
-            // Notification Bell on the Right
-            Align(
-              alignment: Alignment.centerRight,
-              child: InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const NotificationsPage()),
-                  );
-                },
+          ),
+        ),
+        // Notification Bell on the Right
+        Align(
+          alignment: Alignment.centerRight,
+          child: InkWell(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const NotificationsPage()),
+              );
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
                   ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      const Icon(Icons.notifications_none_rounded, color: Color(0xFF2B0F6B), size: 22),
-                      Positioned(
-                        right: 1,
-                        top: 1,
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFFFD500),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
+                ],
+              ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const Icon(Icons.notifications_none_rounded, color: Color(0xFF2B0F6B), size: 22),
+                  Positioned(
+                    right: 1,
+                    top: 1,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFFD500),
+                        shape: BoxShape.circle,
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 14),
-
-        // Subtitle & Greeting Row
-        Row(
-          children: [
-            const Icon(Icons.stars_rounded, color: Color(0xFFFFD500), size: 18),
-            const SizedBox(width: 6),
-            Text(
-              (userName.isNotEmpty && userName != 'Myhman') ? "Salam, $userName!" : "Salam!",
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Colors.grey.shade700,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 2),
-        Text(
-          lang.get('rewards_club_title'),
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 21,
-            fontWeight: FontWeight.w900,
-            color: Color(0xFF2B0F6B),
-            letterSpacing: -0.5,
           ),
         ),
       ],
