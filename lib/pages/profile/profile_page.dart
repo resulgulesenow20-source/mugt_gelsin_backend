@@ -18,37 +18,58 @@ class _AppBarLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const LogoMarkWidget(size: 44, color: Color(0xFF6BCC5E)),
-        const SizedBox(width: 10),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "Mugut",
-              style: GoogleFonts.inter(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-                fontSize: 22,
-                height: 1.0,
-                letterSpacing: -0.5,
+        Transform.translate(
+          offset: const Offset(-8.0, 0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 6.0, top: 10.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Container(width: 12, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
+                    const SizedBox(height: 4),
+                    Container(width: 8, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
+                    const SizedBox(height: 4),
+                    Container(width: 16, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
+                  ],
+                ),
               ),
-            ),
-            Text(
-              "gelsin",
-              style: GoogleFonts.inter(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-                fontSize: 22,
-                height: 1.0,
-                letterSpacing: -0.5,
+              Text(
+                "m",
+                style: GoogleFonts.nunito(
+                  color: const Color(0xFF6BCC5E),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 40,
+                  height: 0.9,
+                  letterSpacing: -2.0,
+                ),
               ),
+            ],
+          ),
+        ),
+        RichText(
+          text: TextSpan(
+            style: GoogleFonts.nunito(
+              fontWeight: FontWeight.w800,
+              fontSize: 26,
+              letterSpacing: -0.8,
+              height: 0.85,
             ),
-          ],
+            children: const [
+              TextSpan(text: "gel", style: TextStyle(color: Color(0xFF6BCC5E))),
+              TextSpan(text: "s", style: TextStyle(color: Color(0xFFFFC824))),
+              TextSpan(text: "in", style: TextStyle(color: Color(0xFF6BCC5E))),
+            ],
+          ),
         ),
       ],
     );
@@ -74,6 +95,8 @@ class ProfilePage extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: const Color(0xFF2B0F6B),
         elevation: 0,
+        centerTitle: true,
+        toolbarHeight: 75,
         title: const _AppBarLogo(),
       ),
       body: Container(
@@ -174,7 +197,7 @@ class ProfilePage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text("Mugt balansy", style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF130A2A))),
-                    Text("Sargytlarynyzda pe�dalanyn", style: TextStyle(fontFamily: 'Inter', color: Colors.grey, fontSize: 12)),
+                    Text("Sargytlaryňyzda peýdalanyň", style: TextStyle(fontFamily: 'Inter', color: Colors.grey, fontSize: 12)),
                   ],
                 ),
               ),
@@ -271,23 +294,23 @@ class ProfilePage extends StatelessWidget {
             ),
             child: Column(
               children: [
-                _buildMenuItem(context, Icons.location_on_outlined, "Adreslerim", "�etirilmeli salgylarymy dolandyryn", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAddressesPage()))),
+                _buildMenuItem(context, Icons.location_on_outlined, "Adreslerim", "Eltip bermeli salgylary dolandyryň", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAddressesPage()))),
                 _buildDivider(),
-                _buildMenuItem(context, Icons.credit_card_outlined, "T�leg usullarym", "T�leg kartlarynyzy dolandyryn", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage()))),
+                _buildMenuItem(context, Icons.credit_card_outlined, "Töleg usullarym", "Töleg kartlaryňyzy dolandyryň", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage()))),
                 _buildDivider(),
-                _buildMenuItem(context, Icons.notifications_none_rounded, "Bildirisler", "Sargytlar we kampani�alar hakda", () {}),
+                _buildMenuItem(context, Icons.notifications_none_rounded, "Bildirişler", "Sargytlar we aksiýalar hakda", () {}),
                 _buildDivider(),
-                _buildMenuItem(context, Icons.help_outline_rounded, "K�mek merkezi", "K�mek, soraglar we goldaw", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpSupportPage()))),
+                _buildMenuItem(context, Icons.help_outline_rounded, "Kömek merkezi", "Kömek, soraglar we goldaw", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpSupportPage()))),
                 
                 _buildDivider(),
                 _buildMenuItem(context, Icons.description_outlined, "Ulanyjy şertnamasy", "Kada we düzgünler", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TermsPage()))),
                 
                 if (isAdmin) ...[
                   _buildDivider(),
-                  _buildMenuItem(context, Icons.admin_panel_settings_outlined, "Y�netici Paneli", "Uygulamayi y�net", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPanelPage()))),
+                  _buildMenuItem(context, Icons.admin_panel_settings_outlined, "Dolandyryş Paneli", "Ulgamy dolandyr", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPanelPage()))),
                 ],
                 _buildDivider(),
-                _buildMenuItem(context, Icons.logout_rounded, "�yk", "Hasapdan �ykmak", () => _showLogoutDialog(context, lang), isDestructive: true),
+                _buildMenuItem(context, Icons.logout_rounded, "Çykmak", "Hasapdan çykmak", () => _showLogoutDialog(context, lang), isDestructive: true),
               ],
             ),
           ),

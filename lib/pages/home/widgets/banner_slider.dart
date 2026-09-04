@@ -5,7 +5,7 @@ import 'package:mugut_gelsin/models/campaign_model.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:mugut_gelsin/presentation/common/widgets/promo_commercial_banner.dart';
 
 class BannerSlider extends StatefulWidget {
   final List<Campaign>? campaigns;
@@ -34,13 +34,9 @@ class _BannerSliderState extends State<BannerSlider> {
   void initState() {
     super.initState();
     final campaigns = widget.campaigns ?? [];
-    final totalCount = campaigns.length;
+    final totalCount = kDefaultPromoScenes.length + campaigns.length;
     
-    // Set a large initial page that is a multiple of totalCount to allow scrolling in both directions
-    int initialPage = 0;
-    if (totalCount > 0) {
-      initialPage = totalCount * 100;
-    }
+    int initialPage = totalCount * 100;
     _currentPage = initialPage;
     _pageController = PageController(initialPage: initialPage, viewportFraction: 0.88);
 
@@ -50,7 +46,7 @@ class _BannerSliderState extends State<BannerSlider> {
   void _startAutoScroll() {
     _timer = Timer.periodic(const Duration(seconds: 4), (timer) {
       final campaigns = widget.campaigns ?? [];
-      int totalItems = campaigns.length;
+      int totalItems = kDefaultPromoScenes.length + campaigns.length;
       if (totalItems <= 1) return;
 
       _currentPage++;
@@ -75,11 +71,8 @@ class _BannerSliderState extends State<BannerSlider> {
   @override
   Widget build(BuildContext context) {
     final campaigns = widget.campaigns ?? [];
-    final totalCount = campaigns.length;
-
-    if (totalCount == 0) {
-      return const SizedBox.shrink();
-    }
+    final promoCount = kDefaultPromoScenes.length;
+    final totalCount = promoCount + campaigns.length;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -95,7 +88,17 @@ class _BannerSliderState extends State<BannerSlider> {
             },
             itemBuilder: (context, index) {
               final realIndex = index % totalCount;
-              Widget bannerItem = _buildCampaignItem(campaigns[realIndex], realIndex, totalCount);
+              Widget bannerItem;
+              if (realIndex < promoCount) {
+                bannerItem = PromoSingleBannerCard(
+                  scene: kDefaultPromoScenes[realIndex],
+                  height: 180,
+                  margin: const EdgeInsets.only(left: 4, right: 4, top: 10, bottom: 0),
+                );
+              } else {
+                final campIndex = realIndex - promoCount;
+                bannerItem = _buildCampaignItem(campaigns[campIndex], campIndex, totalCount);
+              }
 
               return AnimatedBuilder(
                 animation: _pageController,
@@ -116,24 +119,6 @@ class _BannerSliderState extends State<BannerSlider> {
               );
             },
           ),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(totalCount, (index) {
-            final int realIndex = _currentPage % totalCount;
-            final bool isActive = index == realIndex;
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              width: isActive ? 12 : 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: isActive ? AppColors.accent : Colors.grey.shade300,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            );
-          }),
         ),
       ],
     );
@@ -170,13 +155,16 @@ class _BannerSliderState extends State<BannerSlider> {
                   if (hasImage) ...[
                     Positioned.fill(
                       child: camp.imageUrl!.startsWith('http')
-                          ? CachedNetworkImage(
-                              imageUrl: camp.imageUrl!,
+                          ? Image.network(
+                              camp.imageUrl!,
                               fit: BoxFit.cover,
-                              placeholder: (context, url) => const Center(
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                              ),
-                              errorWidget: (context, url, error) => const Center(
+                              loadingBuilder: (context, child, loadingProgress) {
+                                if (loadingProgress == null) return child;
+                                return const Center(
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                );
+                              },
+                              errorBuilder: (context, error, stackTrace) => const Center(
                                 child: Icon(Icons.broken_image, size: 50, color: Colors.grey),
                               ),
                             )
@@ -298,16 +286,19 @@ class _BannerSliderState extends State<BannerSlider> {
                 children: [
                   Positioned.fill(
                     child: res.imageUrl.startsWith('http')
-                        ? CachedNetworkImage(
-                            imageUrl: res.imageUrl,
+                        ? Image.network(
+                            res.imageUrl,
                             fit: BoxFit.cover,
-                            placeholder: (context, url) => Container(
-                              color: AppColors.primary.withOpacity(0.05),
-                              child: const Center(
-                                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
-                              ),
-                            ),
-                            errorWidget: (context, url, error) => Container(
+                            loadingBuilder: (context, child, loadingProgress) {
+                              if (loadingProgress == null) return child;
+                              return Container(
+                                color: AppColors.primary.withOpacity(0.05),
+                                child: const Center(
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                                ),
+                              );
+                            },
+                            errorBuilder: (context, error, stackTrace) => Container(
                               color: AppColors.primary.withOpacity(0.1),
                               child: const Icon(Icons.storefront, size: 50, color: AppColors.primary),
                             ),

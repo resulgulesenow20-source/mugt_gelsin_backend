@@ -33,7 +33,7 @@
       ],
       "headers": [
         {
-          "source": "/index.html",
+          "source": "**",
           "headers": [
             {
               "key": "Cache-Control",
@@ -51,11 +51,22 @@
     },
     {
       "site": "mugt-gelsin",
-      "public": "empty_site",
+      "public": "build/web",
       "ignore": [
         "firebase.json",
         "**/.*",
         "**/node_modules/**"
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        }
       ],
       "rewrites": [
         {

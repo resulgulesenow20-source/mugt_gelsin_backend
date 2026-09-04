@@ -34,17 +34,12 @@ class AllFoodsPage extends StatelessWidget {
         centerTitle: true,
         iconTheme: const IconThemeData(color: Colors.black),
       ),
-      body: GridView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 1, // Full width items
-          childAspectRatio: 3.5, // Make them look like cards
-          mainAxisSpacing: 8,
-        ),
+      body: ListView.builder(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         itemCount: foods.length,
         itemBuilder: (context, index) {
           final item = foods[index];
-          
           return FoodCard(
             food: item.food,
             restaurantId: item.restaurantId,

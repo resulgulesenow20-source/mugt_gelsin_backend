@@ -1,14 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:video_player/video_player.dart';
 import 'package:mugut_gelsin/main.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mugut_gelsin/services/api_service.dart';
-import 'package:provider/provider.dart';
-import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
-import 'package:lottie/lottie.dart';
-import 'package:mugut_gelsin/core/constants/app_colors.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:mugut_gelsin/models/restaurant_model.dart';
+import 'package:mugut_gelsin/models/campaign_model.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -17,194 +14,283 @@ class SplashPage extends StatefulWidget {
   State<SplashPage> createState() => _SplashPageState();
 }
 
-class _SplashPageState extends State<SplashPage> {
-  VideoPlayerController? _controller;
-  bool _isMediaInitialized = false;
-  bool _isImage = false;
-  bool _isLottie = false;
-  String? _mediaUrl;
+class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  Timer? _safetyTimer;
+  bool _navigated = false;
 
   @override
   void initState() {
     super.initState();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    _checkDynamicSplash();
-  }
 
-  Future<void> _checkDynamicSplash() async {
-    try {
-      // 3 saniye içinde Firebase'den cevap alamazsak yerel videoya geç
-      final docSnapshot = await FirebaseFirestore.instance
-          .collection('AppConfig')
-          .doc('SplashScreen')
-          .get()
-          .timeout(const Duration(seconds: 3));
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    );
 
-      if (docSnapshot.exists && docSnapshot.data() != null) {
-        final data = docSnapshot.data()!;
-        final String? url = data['url'];
-        final String? type = data['type'];
+    _controller.forward();
 
-        if (url != null && url.isNotEmpty) {
-          final lowerUrl = url.toLowerCase();
-          if (type == 'image' || lowerUrl.contains('.png') || lowerUrl.contains('.jpg') || lowerUrl.contains('.jpeg') || lowerUrl.contains('.gif')) {
-            _showMedia(url, isImage: true);
-            return;
-          } else if (type == 'lottie' || lowerUrl.contains('.json') || lowerUrl.contains('.lottie')) {
-            _showMedia(url, isLottie: true);
-            return;
-          } else if (type == 'video' || lowerUrl.contains('.mp4') || lowerUrl.contains('.mov')) {
-            await _initVideo(url, isNetwork: true);
-            return;
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint("Dynamic splash fetch error: $e");
-    }
-    
-    // Fallback: Herhangi bir hata veya timeout durumunda yerel resmi aç
-    _showMedia('assets/images/splash_logo.png', isImage: true);
-  }
-
-  void _showMedia(String url, {bool isImage = false, bool isLottie = false}) {
-    if (!mounted) return;
-    setState(() {
-      _isImage = isImage;
-      _isLottie = isLottie;
-      _mediaUrl = url;
-      _isMediaInitialized = true;
+    // Start background data loading without blocking navigation
+    ApiService().fetchRestaurants().catchError((e) {
+      debugPrint("Pre-fetch restaurants error: $e");
+      return <Restaurant>[];
+    });
+    ApiService().fetchCampaigns().catchError((e) {
+      debugPrint("Pre-fetch campaigns error: $e");
+      return <Campaign>[];
     });
 
-    // Resmi en az 3.5 saniye göster, aynı zamanda verileri ve Auth'u arkaplanda önyükle
-    Future.wait([
-      Future.delayed(const Duration(milliseconds: 3500)),
-      ApiService().fetchRestaurants(),
-      ApiService().fetchCampaigns(),
-      Future.doWhile(() async {
-        if (!mounted) return false;
-        if (context.read<app_auth.AuthProvider>().isInitialized) return false;
-        await Future.delayed(const Duration(milliseconds: 100));
-        return true;
-      }),
-    ]).then((_) {
-      _navigateToMain();
-    }).catchError((e) {
-      debugPrint("Splash data fetch error: $e");
+    // Seamless navigation right after animation completes (2.4s)
+    _safetyTimer = Timer(const Duration(milliseconds: 2500), () {
       _navigateToMain();
     });
-  }
-
-  Future<void> _initVideo(String path, {required bool isNetwork}) async {
-    if (isNetwork) {
-      _controller = VideoPlayerController.networkUrl(Uri.parse(path));
-    } else {
-      _controller = VideoPlayerController.asset(path);
-    }
-    
-    try {
-      await _controller!.initialize();
-      if (!mounted) return;
-      
-      setState(() {
-        _isMediaInitialized = true;
-      });
-      
-      _controller!.setVolume(1.0); // Ses açık
-      _controller!.play();
-
-      _controller!.addListener(() async {
-        if (_controller!.value.isInitialized && _controller!.value.position >= _controller!.value.duration) {
-          _controller!.removeListener(() {}); // Prevent multiple calls
-          await Future.wait([
-            ApiService().fetchRestaurants(),
-            ApiService().fetchCampaigns(),
-            Future.doWhile(() async {
-              if (!mounted) return false;
-              if (context.read<app_auth.AuthProvider>().isInitialized) return false;
-              await Future.delayed(const Duration(milliseconds: 100));
-              return true;
-            }),
-          ]);
-          _navigateToMain();
-        }
-      });
-    } catch (e) {
-      debugPrint("Video initialization error: $e");
-      _navigateToMain();
-    }
   }
 
   void _navigateToMain() {
-    if (!mounted) return;
+    if (_navigated || !mounted) return;
+    _navigated = true;
+    _safetyTimer?.cancel();
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (context) => const AuthWrapper()),
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) => const AuthWrapper(),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+        transitionDuration: const Duration(milliseconds: 400),
+      ),
     );
   }
 
   @override
   void dispose() {
+    _safetyTimer?.cancel();
+    _controller.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
-    _controller?.dispose();
     super.dispose();
+  }
+
+  Widget _buildDash(double beginInterval, double endInterval, double width) {
+    final anim = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(beginInterval, endInterval, curve: Curves.easeOutBack),
+    );
+
+    return AnimatedBuilder(
+      animation: anim,
+      builder: (context, child) {
+        final double offsetX = (1.0 - anim.value) * -60.0;
+        final double opacity = anim.value.clamp(0.0, 1.0);
+        return Transform.translate(
+          offset: Offset(offsetX, 0),
+          child: Opacity(
+            opacity: opacity,
+            child: Container(
+              width: width,
+              height: 5,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFC824),
+                borderRadius: BorderRadius.circular(3),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFFC824).withValues(alpha: 0.4),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildWalkingLetter({
+    required String char,
+    required Color color,
+    required double beginInterval,
+    required double endInterval,
+    required bool fromLeft,
+    bool fromTop = false,
+  }) {
+    final anim = CurvedAnimation(
+      parent: _controller,
+      curve: Interval(beginInterval, endInterval, curve: Curves.elasticOut),
+    );
+
+    return AnimatedBuilder(
+      animation: anim,
+      builder: (context, child) {
+        double dx = 0;
+        double dy = 0;
+        double rot = 0;
+
+        if (fromTop) {
+          dy = (1.0 - anim.value) * -70.0;
+          dx = (1.0 - anim.value) * 10.0;
+        } else {
+          dx = (1.0 - anim.value) * (fromLeft ? -60.0 : 60.0);
+          dy = (1.0 - anim.value) * 25.0;
+          rot = (1.0 - anim.value) * (fromLeft ? -0.2 : 0.2);
+        }
+
+        final double opacity = anim.value.clamp(0.0, 1.0);
+        final double scale = (0.3 + (0.7 * anim.value)).clamp(0.0, 1.2);
+
+        return Transform.translate(
+          offset: Offset(dx, dy),
+          child: Transform.rotate(
+            angle: rot,
+            child: Transform.scale(
+              scale: scale,
+              child: Opacity(
+                opacity: opacity,
+                child: Text(
+                  char,
+                  style: GoogleFonts.nunito(
+                    color: color,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 38,
+                    height: 0.9,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBigM() {
+    final anim = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.18, 0.58, curve: Curves.elasticOut),
+    );
+
+    return AnimatedBuilder(
+      animation: anim,
+      builder: (context, child) {
+        final double dx = (1.0 - anim.value) * 70.0;
+        final double dy = (1.0 - anim.value) * -50.0;
+        final double opacity = anim.value.clamp(0.0, 1.0);
+        final double scale = (0.2 + (0.8 * anim.value)).clamp(0.0, 1.15);
+
+        return Transform.translate(
+          offset: Offset(dx, dy),
+          child: Transform.scale(
+            scale: scale,
+            child: Opacity(
+              opacity: opacity,
+              child: Text(
+                "m",
+                style: GoogleFonts.nunito(
+                  color: const Color(0xFF6BCC5E),
+                  fontWeight: FontWeight.w900,
+                  fontSize: 62,
+                  height: 0.9,
+                  letterSpacing: -2.0,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBody: true,
-      extendBodyBehindAppBar: true,
-      backgroundColor: const Color(0xFF1F113D), // Blend with dark image background
+      backgroundColor: const Color(0xFF2B0F6B),
       body: Center(
-        child: _isMediaInitialized
-            ? _isLottie
-                ? SizedBox.expand(
-                    child: Lottie.network(
-                      _mediaUrl!,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        if (mounted) {
-                          Future.microtask(() => _navigateToMain());
-                        }
-                        return const SizedBox();
-                      },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // Top part: 3 Dashes + Big "m"
+            Transform.translate(
+              offset: const Offset(-8.0, 0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8.0, top: 14.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        _buildDash(0.00, 0.32, 16),
+                        const SizedBox(height: 5),
+                        _buildDash(0.08, 0.40, 11),
+                        const SizedBox(height: 5),
+                        _buildDash(0.16, 0.48, 22),
+                      ],
                     ),
-                  )
-                : _isImage
-                    ? SizedBox.expand(
-                        child: _mediaUrl!.startsWith('http') 
-                          ? Image.network(
-                              _mediaUrl!,
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) {
-                                if (mounted) {
-                                  Future.microtask(() => _navigateToMain());
-                                }
-                                return const SizedBox();
-                              },
-                            )
-                          : Image.asset(
-                              _mediaUrl!,
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) {
-                                if (mounted) {
-                                  Future.microtask(() => _navigateToMain());
-                                }
-                                return const SizedBox();
-                              },
-                            ),
-                      )
-                    : SizedBox.expand(
-                        child: FittedBox(
-                          fit: BoxFit.cover,
-                          child: SizedBox(
-                            width: _controller!.value.size.width,
-                            height: _controller!.value.size.height,
-                            child: VideoPlayer(_controller!),
-                          ),
-                        ),
-                      )
-            : const CircularProgressIndicator(),
+                  ),
+                  _buildBigM(),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 2),
+
+            // Bottom part: Walking letters "g - e - l - s - i - n"
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _buildWalkingLetter(
+                  char: "g",
+                  color: const Color(0xFF6BCC5E),
+                  beginInterval: 0.32,
+                  endInterval: 0.62,
+                  fromLeft: true,
+                ),
+                _buildWalkingLetter(
+                  char: "e",
+                  color: const Color(0xFF6BCC5E),
+                  beginInterval: 0.40,
+                  endInterval: 0.70,
+                  fromLeft: false,
+                ),
+                _buildWalkingLetter(
+                  char: "l",
+                  color: const Color(0xFF6BCC5E),
+                  beginInterval: 0.48,
+                  endInterval: 0.78,
+                  fromLeft: true,
+                ),
+                _buildWalkingLetter(
+                  char: "s",
+                  color: const Color(0xFFFFC824),
+                  beginInterval: 0.56,
+                  endInterval: 0.86,
+                  fromLeft: false,
+                  fromTop: true, // Special playful drop for the yellow 's'!
+                ),
+                _buildWalkingLetter(
+                  char: "i",
+                  color: const Color(0xFF6BCC5E),
+                  beginInterval: 0.64,
+                  endInterval: 0.92,
+                  fromLeft: false,
+                ),
+                _buildWalkingLetter(
+                  char: "n",
+                  color: const Color(0xFF6BCC5E),
+                  beginInterval: 0.72,
+                  endInterval: 0.98,
+                  fromLeft: true,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

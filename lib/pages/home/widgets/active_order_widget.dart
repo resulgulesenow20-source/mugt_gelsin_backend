@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/utils/distance_calculator.dart';
 import 'package:mugut_gelsin/providers/address_provider.dart';
+import 'package:mugut_gelsin/providers/navigation_provider.dart';
 
 class ActiveOrderWidget extends StatefulWidget {
   const ActiveOrderWidget({super.key});
@@ -75,16 +76,37 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+              padding: const EdgeInsets.only(bottom: 12),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    docs.length > 1 ? "${langProvider.translate('orders')} (${docs.length})" : langProvider.translate('orders'),
-                    style: const TextStyle(
-                      fontSize: 15,
+                    docs.length > 1 ? "Aktiw sargytlar (${docs.length})" : "Aktiw sargyt",
+                    style: GoogleFonts.inter(
+                      fontSize: 18,
                       fontWeight: FontWeight.w900,
-                      color: Color(0xFF5D3EBC), // Dark Green
+                      color: const Color(0xFF2B0F6B),
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () {
+                      final navProvider = context.read<NavigationProvider>();
+                      navProvider.setIndex(1); // Sargytlar tab
+                    },
+                    child: Row(
+                      children: [
+                        Text(
+                          "Ählisini gör",
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF2B0F6B),
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        const Icon(Icons.arrow_forward_rounded, color: Color(0xFF2B0F6B), size: 15),
+                      ],
                     ),
                   ),
                 ],
@@ -92,7 +114,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
             ),
             
             SizedBox(
-              height: 250, 
+              height: 240, 
               child: PageView.builder(
                 controller: _pageController,
                 itemCount: docs.length,
@@ -105,8 +127,21 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                   final orderDoc = docs[index];
                   final orderData = orderDoc.data() as Map<String, dynamic>;
                   final String status = orderData['status'] ?? 'hazırlanıyor';
-                  final String shopName = orderData['shop_name'] ?? 'Restoran';
-                  final double totalPrice = (orderData['total_price'] ?? 0).toDouble();
+                  final String shopName = orderData['shop_name'] ?? orderData['shopName'] ?? 'Mugut Gelsin';
+                  final double totalPrice = (orderData['totalPrice'] ??
+                      orderData['total_price'] ??
+                      double.tryParse(orderData['total']?.toString() ?? '0') ??
+                      0).toDouble();
+
+                  String summary = orderData['summary']?.toString() ?? '';
+                  if (summary.isEmpty) {
+                    final items = orderData['items'] as List? ?? [];
+                    if (items.isNotEmpty) {
+                      summary = items.map((i) => "${i['quantity'] ?? 1}x ${i['name'] ?? ''}").join(', ');
+                    } else {
+                      summary = "Sargyt harytlary";
+                    }
+                  }
 
                   return GestureDetector(
                     onTap: () {
@@ -118,16 +153,17 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                       );
                     },
                     child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      padding: const EdgeInsets.all(20),
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: const Color(0xFFE8DEF8), width: 1.5),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.08),
-                            blurRadius: 20,
-                            offset: const Offset(0, 10),
+                            color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
                           ),
                         ],
                       ),
@@ -140,34 +176,34 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               _buildAvatar(orderData),
-                              const SizedBox(width: 16),
+                              const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       shopName,
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
+                                      style: GoogleFonts.inter(
                                         fontWeight: FontWeight.w900,
-                                        fontSize: 20,
-                                        color: Color(0xFF2E1A47),
-                                        letterSpacing: -0.5,
+                                        fontSize: 18,
+                                        color: const Color(0xFF2B0F6B),
+                                        letterSpacing: -0.4,
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: 3),
                                     Text(
-                                      "Sipariş içeriği",
-                                      style: TextStyle(
-                                        fontFamily: 'Inter',
-                                        color: Colors.grey[600],
+                                      summary,
+                                      style: GoogleFonts.inter(
+                                        color: const Color(0xFF374151),
                                         fontSize: 13,
-                                        fontWeight: FontWeight.w500,
+                                        fontWeight: FontWeight.w700,
                                       ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                    const SizedBox(height: 10),
+                                    const SizedBox(height: 6),
                                     FutureBuilder<DocumentSnapshot>(
                                       future: FirebaseFirestore.instance.collection('Restoranlar').doc(orderData['shop_id']).get(),
                                       builder: (context, resSnap) {
@@ -193,7 +229,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                                         return Row(
                                           children: [
                                             _buildPill(Icons.access_time_rounded, prepTime),
-                                            const SizedBox(width: 8),
+                                            const SizedBox(width: 6),
                                             _buildPill(Icons.location_on_rounded, distanceStr),
                                           ],
                                         );
@@ -202,21 +238,27 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                                   ],
                                 ),
                               ),
-                              Text(
-                                "${totalPrice.toStringAsFixed(0)} TMT",
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900,
-                                  color: Color(0xFF2E1A47),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF2B0F6B),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  "${totalPrice.toStringAsFixed(totalPrice % 1 == 0 ? 0 : 2)} TMT",
+                                  style: GoogleFonts.inter(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: const Color(0xFFFFD500),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                           
-                          const SizedBox(height: 16),
-                          const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
+                          Divider(height: 1, thickness: 1, color: const Color(0xFFF3EDFA)),
+                          const SizedBox(height: 12),
                           
                           // Timeline Section
                           _buildTimeline(status, orderData, langProvider),
@@ -255,45 +297,47 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
     }
 
     return Container(
-      width: 64,
-      height: 64,
+      width: 56,
+      height: 56,
       decoration: BoxDecoration(
-        color: const Color(0xFF2E1A47),
-        borderRadius: BorderRadius.circular(16),
+        color: const Color(0xFF2B0F6B),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: imageUrl.isNotEmpty
-            ? CachedNetworkImage(
-                imageUrl: imageUrl,
+            ? Image.network(
+                imageUrl,
                 fit: BoxFit.cover,
-                placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
-                errorWidget: (context, url, error) => const Icon(Icons.fastfood, color: Colors.white, size: 32),
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white));
+                },
+                errorBuilder: (context, error, stackTrace) => const Icon(Icons.fastfood, color: Colors.white, size: 28),
               )
-            : const Icon(Icons.fastfood, color: Colors.white, size: 32),
+            : const Icon(Icons.fastfood, color: Colors.white, size: 28),
       ),
     );
   }
 
   Widget _buildPill(IconData icon, String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
       decoration: BoxDecoration(
-        color: const Color(0xFFF3EEF9),
-        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFF2B0F6B).withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: const Color(0xFF2E1A47)),
-          const SizedBox(width: 4),
+          Icon(icon, size: 12, color: const Color(0xFF2B0F6B)),
+          const SizedBox(width: 3),
           Text(
             text,
-            style: const TextStyle(
-              fontSize: 12, 
-              color: Color(0xFF2E1A47), 
-              fontWeight: FontWeight.bold,
-              fontFamily: 'Inter',
+            style: GoogleFonts.inter(
+              fontSize: 11, 
+              color: const Color(0xFF2B0F6B), 
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -317,7 +361,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                 width: dashWidth,
                 height: 2,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(color: Colors.grey[400]),
+                  decoration: BoxDecoration(color: Colors.grey[300]),
                 ),
               );
             }),
@@ -336,17 +380,17 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
       currentStep = 1;
     } else if (s.contains('yolda') || s.contains('yola çıktı') || s.contains('on_the_way')) {
       currentStep = 2;
-    } else if (s.contains('teslim') || s.contains('delivered')) {
+    } else if (s.contains('teslim') || s.contains('delivered') || s.contains('gowşur')) {
       currentStep = 3;
     } else {
       currentStep = 1; 
     }
 
     final steps = [
-      {'title': 'Sipariş alındı', 'icon': Icons.check, 'time': _formatDate(orderData['timestamp'])},
-      {'title': 'Hazırlanıyor', 'icon': Icons.restaurant, 'time': _formatDate(orderData['preparing_time'])},
-      {'title': 'Yolda', 'icon': Icons.moped_rounded, 'time': _formatDate(orderData['on_way_time'])},
-      {'title': 'Teslim edildi', 'icon': Icons.home_outlined, 'time': _formatDate(orderData['delivered_time'])},
+      {'title': 'Sargyt alyndy', 'icon': Icons.check, 'time': _formatDate(orderData['timestamp'])},
+      {'title': 'Taýynlanýar', 'icon': Icons.soup_kitchen_rounded, 'time': _formatDate(orderData['preparing_time'])},
+      {'title': 'Ýolda', 'icon': Icons.moped_rounded, 'time': _formatDate(orderData['on_way_time'])},
+      {'title': 'Gowşuryldy', 'icon': Icons.home_rounded, 'time': _formatDate(orderData['delivered_time'])},
     ];
 
     return Column(
@@ -360,7 +404,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
               if (isLineActive) {
                 return Expanded(
                   child: Container(
-                    height: 2,
+                    height: 2.5,
                     color: const Color(0xFFFFD500), // Solid Yellow line
                   ),
                 );
@@ -371,22 +415,21 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
               int stepIndex = index ~/ 2;
               bool isCompleted = currentStep > stepIndex;
               bool isActive = currentStep == stepIndex;
-              bool isPending = currentStep < stepIndex;
 
               return SizedBox(
-                width: 60,
+                width: 54,
                 child: Center(
                   child: Builder(
                     builder: (context) {
                       if (isCompleted) {
                         return Container(
-                          width: 36,
-                          height: 36,
+                          width: 32,
+                          height: 32,
                           decoration: const BoxDecoration(
                             color: Color(0xFFFFD500),
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(steps[stepIndex]['icon'] as IconData, color: const Color(0xFF2E1A47), size: 20),
+                          child: Icon(steps[stepIndex]['icon'] as IconData, color: const Color(0xFF2B0F6B), size: 18),
                         );
                       } else if (isActive) {
                         return Stack(
@@ -394,28 +437,28 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                           alignment: Alignment.center,
                           children: [
                             Container(
-                              width: 48,
-                              height: 48,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFF3EEF9),
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF2B0F6B).withValues(alpha: 0.1),
                                 shape: BoxShape.circle,
                               ),
                             ),
                             Container(
-                              width: 38,
-                              height: 38,
+                              width: 32,
+                              height: 32,
                               decoration: const BoxDecoration(
-                                color: Color(0xFF2E1A47),
+                                color: Color(0xFF2B0F6B),
                                 shape: BoxShape.circle,
                               ),
-                              child: Icon(steps[stepIndex]['icon'] as IconData, color: Colors.white, size: 20),
+                              child: Icon(steps[stepIndex]['icon'] as IconData, color: Colors.white, size: 17),
                             ),
                             Positioned(
-                              top: 2,
-                              right: 2,
+                              top: 0,
+                              right: 0,
                               child: Container(
-                                width: 10,
-                                height: 10,
+                                width: 8,
+                                height: 8,
                                 decoration: const BoxDecoration(
                                   color: Color(0xFFFFD500),
                                   shape: BoxShape.circle,
@@ -427,14 +470,14 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                       } else {
                         // Pending
                         return Container(
-                          width: 36,
-                          height: 36,
+                          width: 30,
+                          height: 30,
                           decoration: BoxDecoration(
                             color: Colors.white,
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.grey.shade300, width: 2),
+                            border: Border.all(color: Colors.grey.shade300, width: 1.5),
                           ),
-                          child: Icon(steps[stepIndex]['icon'] as IconData, color: Colors.grey.shade400, size: 20),
+                          child: Icon(steps[stepIndex]['icon'] as IconData, color: Colors.grey.shade400, size: 16),
                         );
                       }
                     }
@@ -444,7 +487,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
             }
           }),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -453,29 +496,27 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
             final isCompleted = index < currentStep;
             
             return SizedBox(
-              width: 70,
+              width: 65,
               child: Column(
                 children: [
                   Text(
                     steps[index]['title'] as String,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 10,
-                      fontWeight: (isActive || isCompleted) ? FontWeight.bold : FontWeight.w500,
-                      color: (isActive || isCompleted) ? const Color(0xFF2E1A47) : Colors.grey[600],
-                      height: 1.2,
+                    style: GoogleFonts.inter(
+                      fontSize: 10.5,
+                      fontWeight: (isActive || isCompleted) ? FontWeight.w900 : FontWeight.w700,
+                      color: (isActive || isCompleted) ? const Color(0xFF2B0F6B) : const Color(0xFF6B7280),
+                      height: 1.15,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1.5),
                   Text(
                     steps[index]['time'] as String,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
+                    style: GoogleFonts.inter(
                       fontSize: 10,
-                      color: Colors.grey[500],
-                      fontWeight: FontWeight.w500,
+                      color: (isActive || isCompleted) ? const Color(0xFF130A2A) : const Color(0xFF9CA3AF),
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],

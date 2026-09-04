@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 enum HomeMode { normal, allProducts }
 
 class NavigationProvider with ChangeNotifier {
-  int _selectedIndex = 2; // Home is now at index 2
+  int _selectedIndex = 2; // Default to Home (Amatly Tagamlar)
   HomeMode _homeMode = HomeMode.normal;
   int _resetHomeCounter = 0;
   String? _orderToTrack; // Takip edilecek aktif sipariÅŸ ID'si

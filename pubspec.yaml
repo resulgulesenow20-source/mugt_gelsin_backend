@@ -51,6 +51,7 @@ dependencies:
   video_player: ^2.11.1
   lottie: ^3.3.3
   firebase_messaging: ^15.2.10
+  url_launcher: ^6.3.0
   
 
 dev_dependencies:

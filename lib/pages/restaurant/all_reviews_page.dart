@@ -258,17 +258,12 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
                         if (imageUrl.isNotEmpty) ...[
                           ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: CachedNetworkImage(
-                              imageUrl: imageUrl,
+                            child: Image.network(
+                              imageUrl,
                               width: 36,
                               height: 36,
                               fit: BoxFit.cover,
-                              placeholder: (context, url) => Container(
-                                width: 36,
-                                height: 36,
-                                color: Colors.grey.shade100,
-                              ),
-                              errorWidget: (context, url, error) => Container(
+                              errorBuilder: (context, error, stackTrace) => Container(
                                 width: 36,
                                 height: 36,
                                 color: Colors.grey.shade200,

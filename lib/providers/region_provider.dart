@@ -7,11 +7,15 @@ class RegionProvider with ChangeNotifier {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   List<Region> _regions = [];
   bool _isLoading = false;
+  bool _isInitialized = false;
   String? _selectedGuestRegion;
+  String? _selectedGuestDistrict;
 
   List<Region> get regions => _regions;
   bool get isLoading => _isLoading;
+  bool get isInitialized => _isInitialized;
   String? get selectedGuestRegion => _selectedGuestRegion;
+  String? get selectedGuestDistrict => _selectedGuestDistrict;
 
   RegionProvider() {
     loadGuestRegion();
@@ -21,17 +25,27 @@ class RegionProvider with ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       _selectedGuestRegion = prefs.getString('selectedGuestRegion');
+      _selectedGuestDistrict = prefs.getString('selectedGuestDistrict');
+      _isInitialized = true;
       notifyListeners();
     } catch (e) {
       debugPrint("Error loading guest region: $e");
+      _isInitialized = true;
     }
   }
 
-  Future<void> setGuestRegion(String region) async {
+  Future<void> setGuestRegion(String region, {String? district}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('selectedGuestRegion', region);
+      if (district != null && district.isNotEmpty) {
+        await prefs.setString('selectedGuestDistrict', district);
+      } else {
+        await prefs.remove('selectedGuestDistrict');
+      }
       _selectedGuestRegion = region;
+      _selectedGuestDistrict = district;
+      _isInitialized = true;
       notifyListeners();
     } catch (e) {
       debugPrint("Error saving guest region: $e");

@@ -13,6 +13,7 @@ import 'dart:math' as math;
 import 'package:mugut_gelsin/models/campaign_model.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart';
 import 'package:mugut_gelsin/providers/region_provider.dart';
+import 'package:mugut_gelsin/utils/distance_helper.dart';
 
 class RestaurantCard extends StatelessWidget {
   final Restaurant res;
@@ -34,17 +35,25 @@ class RestaurantCard extends StatelessWidget {
     final addressProvider = Provider.of<AddressProvider>(context);
     final defaultAddress = addressProvider.defaultAddress;
 
-    double? distance;
-    if (defaultAddress != null) {
-      final resLat = res.latitude ?? _getMockLatitude(res.id);
-      final resLng = res.longitude ?? _getMockLongitude(res.id);
-      final userLat = defaultAddress.latitude ?? 37.935;
-      final userLng = defaultAddress.longitude ?? 58.390;
-      distance = _calculateDistance(userLat, userLng, resLat, resLng);
-    } else {
-      final resLat = res.latitude ?? _getMockLatitude(res.id);
-      final resLng = res.longitude ?? _getMockLongitude(res.id);
-      distance = _calculateDistance(37.935, 58.390, resLat, resLng);
+    final regionProvider = Provider.of<RegionProvider>(context);
+    final userRegionOrCity = defaultAddress?.district.isNotEmpty == true
+        ? defaultAddress!.district
+        : (defaultAddress?.city.isNotEmpty == true
+            ? defaultAddress!.city
+            : (regionProvider.selectedGuestDistrict ?? regionProvider.selectedGuestRegion ?? 'Aşgabat'));
+
+    final userCoords = defaultAddress?.latitude != null && defaultAddress?.longitude != null
+        ? (defaultAddress!.latitude!, defaultAddress!.longitude!)
+        : DistanceHelper.getCityCoordinates(userRegionOrCity);
+
+    final resCoords = res.latitude != null && res.longitude != null
+        ? (res.latitude!, res.longitude!)
+        : DistanceHelper.getCityCoordinates(res.city.isNotEmpty ? res.city : res.address);
+
+    double distance = DistanceHelper.calculateDistance(userCoords.$1, userCoords.$2, resCoords.$1, resCoords.$2);
+    if (distance < 0.1) {
+      final int hash = res.id.hashCode.abs();
+      distance = 0.5 + (hash % 25) / 10.0; // 0.5 km - 2.9 km
     }
 
     // Prepare campaign text
@@ -117,19 +126,22 @@ class RestaurantCard extends StatelessWidget {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
                       child: res.isOpen
-                        ? CachedNetworkImage(
-                            imageUrl: res.imageUrl,
+                        ? Image.network(
+                            res.imageUrl,
                             height: imageHeight ?? 140,
                             width: double.infinity,
                             fit: BoxFit.cover,
-                            placeholder: (context, url) => Container(
-                              height: imageHeight ?? 140,
-                              color: AppColors.surfaceSubtle,
-                              child: const Center(
-                                child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
-                              ),
-                            ),
-                            errorWidget: (context, url, error) => Container(
+                            loadingBuilder: (context, child, loadingProgress) {
+                              if (loadingProgress == null) return child;
+                              return Container(
+                                height: imageHeight ?? 140,
+                                color: AppColors.surfaceSubtle,
+                                child: const Center(
+                                  child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
+                                ),
+                              );
+                            },
+                            errorBuilder: (context, error, stackTrace) => Container(
                               height: imageHeight ?? 140,
                               color: AppColors.surfaceSubtle,
                               child: const Icon(Icons.fastfood_rounded, color: AppColors.textTertiary, size: 40),
@@ -144,12 +156,16 @@ class RestaurantCard extends StatelessWidget {
                             ]),
                             child: Opacity(
                               opacity: 0.6,
-                              child: CachedNetworkImage(
-                                imageUrl: res.imageUrl,
+                              child: Image.network(
+                                res.imageUrl,
                                 height: imageHeight ?? 140,
                                 width: double.infinity,
                                 fit: BoxFit.cover,
-                                errorWidget: (context, url, error) => Container(height: imageHeight ?? 140, color: AppColors.surfaceSubtle),
+                                errorBuilder: (context, error, stackTrace) => Container(
+                                  height: imageHeight ?? 140,
+                                  color: AppColors.surfaceSubtle,
+                                  child: const Icon(Icons.fastfood_rounded, color: AppColors.textTertiary, size: 40),
+                                ),
                               ),
                             ),
                           ),

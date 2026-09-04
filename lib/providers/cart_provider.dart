@@ -91,18 +91,19 @@ class CartProvider with ChangeNotifier {
     return _restaurantId == newRestaurantId;
   }
 
-  void clearAndAddToCart(Food food, {String? restaurantId, String? restaurantName, double? minOrderAmount, double? deliveryFee, String? note}) {
+  void clearAndAddToCart(Food food, {String? restaurantId, String? restaurantName, double? minOrderAmount, double? deliveryFee, String? note, int quantity = 1}) {
     clearCart();
     addToCart(food, 
       restaurantId: restaurantId, 
       restaurantName: restaurantName, 
       minOrderAmount: minOrderAmount,
-        deliveryFee: deliveryFee, 
-      note: note
+      deliveryFee: deliveryFee, 
+      note: note,
+      quantity: quantity,
     );
   }
 
-  void addToCart(Food food, {String? restaurantId, String? restaurantName, double? minOrderAmount, double? deliveryFee, String? note}) {
+  void addToCart(Food food, {String? restaurantId, String? restaurantName, double? minOrderAmount, double? deliveryFee, String? note, int quantity = 1}) {
     if (_items.isEmpty) {
       _restaurantId = restaurantId;
       _restaurantName = restaurantName;
@@ -118,9 +119,9 @@ class CartProvider with ChangeNotifier {
     final String itemKey = "${food.id}_${note ?? ""}";
 
     if (_items.containsKey(itemKey)) {
-      _items[itemKey]!.quantity++;
+      _items[itemKey]!.quantity += quantity;
     } else {
-      _items[itemKey] = CartItem(food: food, note: note);
+      _items[itemKey] = CartItem(food: food, quantity: quantity, note: note);
     }
     _saveToPrefs();
     notifyListeners();

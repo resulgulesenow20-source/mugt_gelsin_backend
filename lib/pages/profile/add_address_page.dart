@@ -419,61 +419,92 @@ class _AddAddressPageState extends State<AddAddressPage> {
   }
 
   Widget _buildMapSelector() {
+    final bool hasLocation = _latitude != null && _longitude != null;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: InkWell(
-        onTap: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const LocationPickerPage()),
-          );
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () async {
+            final result = await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const LocationPickerPage()),
+            );
 
-          if (result != null && result is Map<String, dynamic>) {
-            setState(() {
-              _latitude = result['lat'];
-              _longitude = result['lng'];
-              if (result['city'] != null) _selectedCity = result['city'];
-              if (result['district'] != null) _selectedDistrict = result['district'];
-              if (result['street'] != null) _streetController.text = result['street'];
-              if (result['address'] != null) _detailsController.text = result['address'];
-            });
-          }
-        },
-        child: Container(
-          height: 180,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            image: const DecorationImage(
-              image: AssetImage('assets/images/delivery_map_banner.png'),
-              fit: BoxFit.cover,
+            if (result != null && result is Map<String, dynamic>) {
+              setState(() {
+                _latitude = result['lat'];
+                _longitude = result['lng'];
+                if (result['city'] != null) _selectedCity = result['city'];
+                if (result['district'] != null) _selectedDistrict = result['district'];
+                if (result['street'] != null) _streetController.text = result['street'];
+                if (result['address'] != null) _detailsController.text = result['address'];
+              });
+            }
+          },
+          borderRadius: BorderRadius.circular(24),
+          child: Container(
+            height: 180,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              image: const DecorationImage(
+                image: AssetImage('assets/images/delivery_map_banner.png'),
+                fit: BoxFit.cover,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 20,
+                  offset: const Offset(0, 10),
+                )
+              ],
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              )
-            ],
-          ),
-          child: Stack(
-            children: [
-
-              // Bottom right hint text
-              const Positioned(
-                bottom: 24,
-                right: 24,
-                child: Text(
-                  "Ýer saýla",
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontWeight: FontWeight.w900,
-                    fontSize: 14,
-                    color: Color(0xFF2B0F6B),
+            child: Stack(
+              children: [
+                // Floating Action Badge on the map
+                Positioned(
+                  bottom: 14,
+                  right: 14,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFD500),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.15),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.location_on_rounded,
+                          size: 16,
+                          color: Color(0xFF2B0F6B),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          hasLocation ? "Ýer saýlandy ✓" : "Kartada ýer saýla",
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                            color: Color(0xFF2B0F6B),
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

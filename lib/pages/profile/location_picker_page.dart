@@ -4,7 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../core/constants/app_colors.dart';
-import '../../utils/geocoding_helper.dart'; // âœ… Yeni izole edilmiÅŸ yardÄ±mcÄ±
+import '../../utils/geocoding_helper.dart';
 
 class LocationPickerPage extends StatefulWidget {
   final LatLng? initialLocation;
@@ -15,7 +15,7 @@ class LocationPickerPage extends StatefulWidget {
   State<LocationPickerPage> createState() => _LocationPickerPageState();
 }
 
-class _LocationPickerPageState extends State<LocationPickerPage> {
+class _LocationPickerPageState extends State<LocationPickerPage> with SingleTickerProviderStateMixin {
   final MapController _mapController = MapController();
   LatLng _currentPosition = const LatLng(37.96, 58.32); // Default to Ashgabat
   String _currentAddress = "Konum yükleniyor..";
@@ -23,6 +23,28 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   String _currentDistrict = "";
   String _currentStreet = "";
   bool _isLoading = false;
+  bool _isLocating = false;
+  bool _isMoving = false;
+  int _mapStyleIndex = 0; // 0: Modern Vector (Voyager), 1: Light Positron, 2: Satellite
+
+  late AnimationController _pinAnimController;
+  late Animation<double> _pinJumpAnimation;
+
+  final List<Map<String, dynamic>> _quickCities = [
+    {"name": "Aşgabat", "lat": 37.96, "lng": 58.32},
+    {"name": "Balkanabat", "lat": 39.51, "lng": 54.36},
+    {"name": "Türkmenbaşy", "lat": 40.02, "lng": 52.96},
+    {"name": "Mary", "lat": 37.60, "lng": 61.83},
+    {"name": "Türkmenabat", "lat": 39.07, "lng": 63.58},
+    {"name": "Daşoguz", "lat": 41.83, "lng": 59.96},
+    {"name": "Änew", "lat": 37.89, "lng": 58.53},
+  ];
+
+  final List<String> _tileUrls = [
+    'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+    'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  ];
 
   @override
   void initState() {
@@ -30,51 +52,41 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     if (widget.initialLocation != null) {
       _currentPosition = widget.initialLocation!;
     }
+
+    _pinAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 250),
+    );
+
+    _pinJumpAnimation = Tween<double>(begin: 0.0, end: -14.0).animate(
+      CurvedAnimation(parent: _pinAnimController, curve: Curves.easeOutCubic),
+    );
+
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      _showLocationPrompt();
+      _determinePosition(silent: true);
     });
   }
 
-  void _showLocationPrompt() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text("Mevcut Konum", style: TextStyle(fontWeight: FontWeight.bold)),
-        content: const Text("Harita üzerinde şu an bulunduğunuz konuma gitmek ister misiniz?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Hayır", style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _determinePosition();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            child: const Text("Konumumu Bul", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
+  @override
+  void dispose() {
+    _pinAnimController.dispose();
+    super.dispose();
   }
 
-  Future<void> _determinePosition() async {
+  Future<void> _determinePosition({bool silent = false}) async {
     bool serviceEnabled;
     LocationPermission permission;
 
-    _setLoading(true);
+    setState(() => _isLocating = true);
 
     serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      _setLoading(false);
-      _showErrorSnackBar('Konum servisleri kapalı. Lütfen konumunuzu açın.', 'AYARLAR', () {
-        Geolocator.openLocationSettings();
-      });
+      setState(() => _isLocating = false);
+      if (!silent) {
+        _showErrorSnackBar('Konum servisleri kapalı. Lütfen konumunuzu açın.', 'AYARLAR', () {
+          Geolocator.openLocationSettings();
+        });
+      }
       return;
     }
 
@@ -82,39 +94,43 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied) {
-        _setLoading(false);
-        _showErrorSnackBar('Konum izni reddedildi.', 'İZİN VER', () {
-          Geolocator.requestPermission();
-        });
+        setState(() => _isLocating = false);
+        if (!silent) {
+          _showErrorSnackBar('Konum izni reddedildi.', 'İZİN VER', () {
+            Geolocator.requestPermission();
+          });
+        }
         return;
       }
     }
 
     if (permission == LocationPermission.deniedForever) {
-      _setLoading(false);
-      _showErrorSnackBar('Konum izni kalıcı olarak reddedildi.', 'AYARLAR', () {
-        Geolocator.openAppSettings();
-      });
+      setState(() => _isLocating = false);
+      if (!silent) {
+        _showErrorSnackBar('Konum izni kalıcı olarak reddedildi.', 'AYARLAR', () {
+          Geolocator.openAppSettings();
+        });
+      }
       return;
     }
 
     try {
       Position position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high
+        desiredAccuracy: LocationAccuracy.high,
       );
-      
+
       if (!mounted) return;
-      
+
       setState(() {
         _currentPosition = LatLng(position.latitude, position.longitude);
-        _mapController.move(_currentPosition, 15);
+        _mapController.move(_currentPosition, 16);
       });
-      
+
       await _getAddressFromLatLng(_currentPosition);
     } catch (e) {
       debugPrint("Konum alma hatası: $e");
     } finally {
-      _setLoading(false);
+      if (mounted) setState(() => _isLocating = false);
     }
   }
 
@@ -123,85 +139,193 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: Colors.redAccent,
+        backgroundColor: const Color(0xFFEF4444),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         duration: const Duration(seconds: 4),
         action: actionLabel != null ? SnackBarAction(label: actionLabel, textColor: Colors.white, onPressed: onAction!) : null,
       ),
     );
   }
 
-  void _setLoading(bool value) {
-    if (mounted) setState(() => _isLoading = value);
-  }
-
   Future<void> _getAddressFromLatLng(LatLng position) async {
+    setState(() => _isLoading = true);
     final result = await GeocodingHelper.getAddressFromCoordinates(
       position.latitude,
       position.longitude,
     );
-    
+
     if (result != null && mounted) {
       setState(() {
-        _currentAddress = result['fullAddress'] ?? '';
-        _currentCity = result['city'] ?? '';
+        _currentAddress = result['fullAddress'] ?? 'Balkanabat şäheri';
+        _currentCity = result['city'] ?? 'Balkanabat';
         _currentDistrict = result['district'] ?? '';
         _currentStreet = result['street'] ?? '';
+        _isLoading = false;
       });
+    } else {
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _zoomIn() {
+    final currentZoom = _mapController.camera.zoom;
+    _mapController.move(_currentPosition, (currentZoom + 1).clamp(3.0, 18.0));
+  }
+
+  void _zoomOut() {
+    final currentZoom = _mapController.camera.zoom;
+    _mapController.move(_currentPosition, (currentZoom - 1).clamp(3.0, 18.0));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFFF3F4F6),
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: const Text(
-          "Konum Seç",
-          style: TextStyle(fontWeight: FontWeight.w900, color: Colors.black, fontSize: 18),
+        title: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.location_on_rounded, color: Color(0xFF5D24C6), size: 18),
+              SizedBox(width: 6),
+              Text(
+                "Salgy Saýlaň",
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF1E0A45),
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ),
         ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.black, size: 20),
-          onPressed: () => Navigator.pop(context),
+        leading: Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.95),
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF1E0A45), size: 18),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
       ),
-      body: SizedBox.expand( 
+      body: SizedBox.expand(
         child: Stack(
           children: [
-            Container(color: Colors.grey[200]),
-            
+            // High-Resolution Modern Map Tile Layer
             FlutterMap(
               mapController: _mapController,
               options: MapOptions(
                 initialCenter: _currentPosition,
-                initialZoom: 15,
+                initialZoom: 15.5,
                 onPositionChanged: (position, hasGesture) {
                   if (hasGesture) {
-                    setState(() {
-                      _currentPosition = position.center!;
-                    });
+                    if (!_isMoving) {
+                      setState(() => _isMoving = true);
+                      _pinAnimController.forward();
+                    }
+                    _currentPosition = position.center!;
                   }
                 },
                 onMapEvent: (event) {
                   if (event is MapEventMoveEnd) {
+                    setState(() => _isMoving = false);
+                    _pinAnimController.reverse();
                     _getAddressFromLatLng(_currentPosition);
                   }
                 },
               ),
               children: [
                 TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.company.mugut_gelsin_app_v1',
+                  urlTemplate: _tileUrls[_mapStyleIndex],
+                  userAgentPackageName: 'com.mugut.gelsin.app',
                   tileDisplay: const TileDisplay.fadeIn(),
+                  maxZoom: 19,
                 ),
               ],
             ),
-            
-            // Search Bar
+
+            // Top Quick City / Region Selector Chips
             Positioned(
-              top: 16,
+              top: MediaQuery.of(context).padding.top + 60,
+              left: 0,
+              right: 0,
+              child: SizedBox(
+                height: 38,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: _quickCities.length,
+                  itemBuilder: (context, index) {
+                    final city = _quickCities[index];
+                    return Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      child: ActionChip(
+                        elevation: 3,
+                        shadowColor: Colors.black26,
+                        backgroundColor: Colors.white.withValues(alpha: 0.95),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: const BorderSide(color: Color(0xFFEDE9FE), width: 1),
+                        ),
+                        avatar: const Icon(Icons.location_city_rounded, size: 16, color: Color(0xFF5D24C6)),
+                        label: Text(
+                          city['name'],
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                            color: Color(0xFF1E0A45),
+                          ),
+                        ),
+                        onPressed: () {
+                          final LatLng newPos = LatLng(city['lat'], city['lng']);
+                          setState(() {
+                            _currentPosition = newPos;
+                            _mapController.move(newPos, 15.5);
+                          });
+                          _getAddressFromLatLng(newPos);
+                        },
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+
+            // Top Search Bar
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 106,
               left: 16,
               right: 16,
               child: Autocomplete<Map<String, dynamic>>(
@@ -227,18 +351,34 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                   return Container(
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFF3F4F6), width: 1.2),
                       boxShadow: [
-                        BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 5)),
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.12),
+                          blurRadius: 15,
+                          offset: const Offset(0, 4),
+                        ),
                       ],
                     ),
                     child: TextField(
                       controller: controller,
                       focusNode: focusNode,
                       onEditingComplete: onEditingComplete,
+                      style: const TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600),
                       decoration: InputDecoration(
-                        hintText: "Konum arayın...",
-                        prefixIcon: const Icon(Icons.search, color: AppColors.primary),
+                        hintText: "Köçe, kwartal ýa-da ýer gözläň...",
+                        hintStyle: const TextStyle(fontFamily: 'Inter', color: Color(0xFF9CA3AF), fontSize: 13),
+                        prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF5D24C6), size: 22),
+                        suffixIcon: controller.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.close_rounded, size: 18, color: Colors.grey),
+                                onPressed: () {
+                                  controller.clear();
+                                  FocusScope.of(context).unfocus();
+                                },
+                              )
+                            : null,
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       ),
@@ -249,20 +389,34 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                   return Align(
                     alignment: Alignment.topLeft,
                     child: Material(
-                      elevation: 4,
-                      borderRadius: BorderRadius.circular(16),
+                      elevation: 8,
+                      borderRadius: BorderRadius.circular(20),
+                      color: Colors.white,
                       child: Container(
                         width: MediaQuery.of(context).size.width - 32,
-                        constraints: const BoxConstraints(maxHeight: 200),
-                        child: ListView.builder(
-                          padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(maxHeight: 220),
+                        child: ListView.separated(
+                          padding: const EdgeInsets.all(8),
                           shrinkWrap: true,
                           itemCount: options.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFF3F4F6)),
                           itemBuilder: (context, index) {
                             final option = options.elementAt(index);
                             return ListTile(
-                              leading: const Icon(Icons.location_on, color: AppColors.primary),
-                              title: Text(option['displayName'] ?? '', maxLines: 2, overflow: TextOverflow.ellipsis),
+                              leading: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFEDE9FE),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.location_on_rounded, color: Color(0xFF5D24C6), size: 18),
+                              ),
+                              title: Text(
+                                option['displayName'] ?? '',
+                                style: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                               onTap: () => onSelected(option),
                             );
                           },
@@ -273,133 +427,348 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 },
               ),
             ),
-            
-            // Static Center Pin
+
+            // Animated 3D Floating Pin in Center
             IgnorePointer(
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 35),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: AppColors.secondary,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 10),
+                  padding: const EdgeInsets.only(bottom: 38),
+                  child: AnimatedBuilder(
+                    animation: _pinJumpAnimation,
+                    builder: (context, child) {
+                      return Transform.translate(
+                        offset: Offset(0, _pinJumpAnimation.value),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Speech Bubble
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF2B0F6B), Color(0xFF5D24C6)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF5D24C6).withValues(alpha: 0.35),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                _isLoading ? "Ýüklenýär..." : "📍 Salgyňyz şu ýermi?",
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+
+                            // 3D Teardrop Pin
+                            Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.location_on_rounded,
+                                  size: 54,
+                                  color: Color(0xFF5D24C6),
+                                ),
+                                Positioned(
+                                  top: 14,
+                                  child: Container(
+                                    width: 14,
+                                    height: 14,
+                                    decoration: const BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            // Ground Shadow / Pulsing Circle
+                            Container(
+                              width: _isMoving ? 14 : 20,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: _isMoving ? 0.15 : 0.25),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
                           ],
                         ),
-                        child: Text(
-                          _isLoading ? "Yükleniyor..." : "Konumunuz Burası mı?",
-                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Icon(Icons.location_on_rounded, size: 50, color: AppColors.primary),
-                    ],
+                      );
+                    },
                   ),
                 ),
               ),
             ),
 
-            // Bottom Info & Confirm Button
+            // Right Control Buttons (Map Layer Toggle, Zoom In, Zoom Out, GPS Locate)
+            Positioned(
+              right: 16,
+              bottom: 270,
+              child: Column(
+                children: [
+                  // Map Style Layer Toggle (Vector / Satellite)
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.12),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: IconButton(
+                      icon: Icon(
+                        _mapStyleIndex == 2 ? Icons.map_rounded : Icons.satellite_alt_rounded,
+                        color: const Color(0xFF5D24C6),
+                        size: 22,
+                      ),
+                      tooltip: "Karta görnüşi",
+                      onPressed: () {
+                        setState(() {
+                          _mapStyleIndex = (_mapStyleIndex + 1) % _tileUrls.length;
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Zoom In Button
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.12),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Icons.add_rounded, color: Color(0xFF1E0A45), size: 22),
+                      onPressed: _zoomIn,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+
+                  // Zoom Out Button
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.12),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Icons.remove_rounded, color: Color(0xFF1E0A45), size: 22),
+                      onPressed: _zoomOut,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // GPS My Location Button
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF5D24C6).withValues(alpha: 0.25),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: IconButton(
+                      icon: _isLocating
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D24C6)),
+                            )
+                          : const Icon(Icons.my_location_rounded, color: Color(0xFF5D24C6), size: 22),
+                      onPressed: () => _determinePosition(silent: false),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Bottom Address Info & Confirmation Card
             Positioned(
               left: 16,
               right: 16,
-              bottom: 30,
+              bottom: 24,
               child: Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: const Color(0xFFF3F4F6), width: 1.2),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, 5)),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.12),
+                      blurRadius: 25,
+                      offset: const Offset(0, 8),
+                    ),
                   ],
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // Address Info Row
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.1), shape: BoxShape.circle),
-                          child: const Icon(Icons.map_outlined, color: AppColors.primary, size: 24),
+                          width: 48,
+                          height: 48,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFEDE9FE),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.home_work_rounded, color: Color(0xFF5D24C6), size: 24),
                         ),
-                        const SizedBox(width: 15),
+                        const SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                _currentCity.isNotEmpty ? "$_currentCity, $_currentDistrict" : "Seçilen Adres",
-                                style: const TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.w600),
+                              Row(
+                                children: [
+                                  Text(
+                                    _currentCity.isNotEmpty ? _currentCity : "Balkanabat",
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      color: Color(0xFF5D24C6),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  if (_currentDistrict.isNotEmpty) ...[
+                                    const Text(" • ", style: TextStyle(color: Colors.grey)),
+                                    Text(
+                                      _currentDistrict,
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        color: Color(0xFF6B7280),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 _currentAddress,
-                                style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800, fontSize: 15),
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  color: Color(0xFF1E0A45),
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 15,
+                                  height: 1.3,
+                                ),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                "${_currentPosition.latitude.toStringAsFixed(4)}° N, ${_currentPosition.longitude.toStringAsFixed(4)}° E",
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  color: Color(0xFF9CA3AF),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      onPressed: _isLoading ? null : () {
-                        Navigator.pop(context, {
-                          'address': _currentAddress,
-                          'city': _currentCity,
-                          'district': _currentDistrict,
-                          'street': _currentStreet,
-                          'lat': _currentPosition.latitude,
-                          'lng': _currentPosition.longitude,
-                        });
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(double.infinity, 56),
-                        padding: const EdgeInsets.symmetric(vertical: 18),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        elevation: 0,
-                      ),
-                      child: const Text(
-                        "KONUMU ONAYLA",
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                    const SizedBox(height: 18),
+
+                    // Confirm Location Button
+                    GestureDetector(
+                      onTap: _isLoading
+                          ? null
+                          : () {
+                              Navigator.pop(context, {
+                                'address': _currentAddress,
+                                'city': _currentCity.isNotEmpty ? _currentCity : 'Balkanabat',
+                                'district': _currentDistrict,
+                                'street': _currentStreet,
+                                'lat': _currentPosition.latitude,
+                                'lng': _currentPosition.longitude,
+                              });
+                            },
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF2B0F6B), Color(0xFF5D24C6)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF5D24C6).withValues(alpha: 0.35),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                            SizedBox(width: 8),
+                            Text(
+                              "ÝERLEŞIŞI TASSYKLA",
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    SizedBox(height: MediaQuery.of(context).padding.bottom / 2),
                   ],
                 ),
               ),
             ),
-            
-            // Current Location Button
-            Positioned(
-              right: 16,
-              bottom: 230,
-              child: FloatingActionButton(
-                onPressed: _determinePosition,
-                backgroundColor: Colors.white,
-                mini: true,
-                child: const Icon(Icons.my_location_rounded, color: AppColors.primary),
-              ),
-            ),
-
-            if (_isLoading)
-              Container(
-                color: Colors.black.withOpacity(0.1),
-                child: const Center(child: CircularProgressIndicator()),
-              ),
           ],
         ),
       ),
     );
   }
 }
+

@@ -15,6 +15,7 @@ class CartDialogs {
     required double? minOrderAmount,
     required double? deliveryFee,
     String? note,
+    int quantity = 1,
     VoidCallback? onSuccess,
   }) async {
     final cartProvider = context.read<CartProvider>();
@@ -60,8 +61,9 @@ class CartDialogs {
                 restaurantId: restaurantId,
                 restaurantName: restaurantName,
                 minOrderAmount: minOrderAmount,
-                      deliveryFee: deliveryFee,
+                deliveryFee: deliveryFee,
                 note: note,
+                quantity: quantity,
               );
               Navigator.pop(context);
               if (onSuccess != null) onSuccess();

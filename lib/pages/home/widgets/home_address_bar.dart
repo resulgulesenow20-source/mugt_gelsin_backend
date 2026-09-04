@@ -19,6 +19,33 @@ class HomeAddressBar extends StatelessWidget {
     final regionProvider = context.watch<RegionProvider>();
     final defaultAddress = addressProvider.defaultAddress;
 
+    String addressText = '';
+    if (authProvider.isLoggedIn && defaultAddress != null) {
+      final district = defaultAddress.district.trim();
+      final city = defaultAddress.city.trim();
+      final title = defaultAddress.title.trim();
+      
+      if (district.isNotEmpty && city.isNotEmpty && district.toLowerCase() != city.toLowerCase()) {
+        addressText = "$title • $city, $district";
+      } else if (district.isNotEmpty) {
+        addressText = "$title • $district";
+      } else if (city.isNotEmpty) {
+        addressText = "$title • $city";
+      } else {
+        addressText = title.isNotEmpty ? title : (defaultAddress.fullAddress.isNotEmpty ? defaultAddress.fullAddress : langProvider.translate('address_select'));
+      }
+    } else {
+      final region = regionProvider.selectedGuestRegion;
+      final district = regionProvider.selectedGuestDistrict;
+      if (region != null && district != null && district.isNotEmpty) {
+        addressText = "$region • $district";
+      } else if (region != null) {
+        addressText = region;
+      } else {
+        addressText = langProvider.translate('address_select');
+      }
+    }
+
     return InkWell(
       onTap: () {
         if (authProvider.isLoggedIn) {
@@ -32,37 +59,42 @@ class HomeAddressBar extends StatelessWidget {
       },
       borderRadius: BorderRadius.circular(22),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(22),
         ),
         child: Row(
           children: [
-            const Icon(Icons.location_on, color: Color(0xFF2B0F6B), size: 24),
-            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2B0F6B).withOpacity(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.location_on_rounded, color: Color(0xFF2B0F6B), size: 20),
+            ),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    "Teslimat Adresi",
-                    style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 10,
+                  Text(
+                    langProvider.selectedLang == 'TM' ? "Gowşuryş Salgysy" : (langProvider.selectedLang == 'TR' ? "Teslimat Adresi" : "Адрес доставки"),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 10.5,
                       color: Colors.grey,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    authProvider.isLoggedIn
-                        ? ((defaultAddress?.title ?? "") + " " + (defaultAddress?.district ?? langProvider.translate('address_select')))
-                        : (regionProvider.selectedGuestRegion ?? langProvider.translate('address_select')),
+                    addressText,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                      color: Colors.black,
+                      fontSize: 13.5,
+                      color: Color(0xFF130A2A),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -70,11 +102,10 @@ class HomeAddressBar extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.black87, size: 24),
+            const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.black87, size: 22),
           ],
         ),
       ),
     );
   }
 }
-

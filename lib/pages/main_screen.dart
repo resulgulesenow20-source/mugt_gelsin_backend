@@ -178,7 +178,7 @@ class _MainScreenState extends State<MainScreen> {
                         key: cartKey,
                         icon: Icon(
                           isSelected ? activeIcon : inactiveIcon,
-                          color: isSelected ? const Color(0xFFFFD500) : Colors.black87,
+                          color: isSelected ? const Color(0xFF5D3EBC) : Colors.black87,
                           size: 26,
                         ),
                         badgeOptions: const BadgeOptions(active: false),
@@ -210,17 +210,17 @@ class _MainScreenState extends State<MainScreen> {
             else if (index == 4)
               CircleAvatar(
                 radius: 18,
-                backgroundColor: isSelected ? const Color(0xFFFFD500).withOpacity(0.15) : Colors.transparent,
+                backgroundColor: isSelected ? const Color(0xFF5D3EBC).withOpacity(0.12) : Colors.transparent,
                 child: Icon(
                   isSelected ? activeIcon : inactiveIcon,
-                  color: isSelected ? const Color(0xFFFFD500) : Colors.black87,
+                  color: isSelected ? const Color(0xFF5D3EBC) : Colors.black87,
                   size: 24,
                 ),
               )
             else
               Icon(
                 isSelected ? activeIcon : inactiveIcon,
-                color: isSelected ? const Color(0xFFFFD500) : Colors.black87,
+                color: isSelected ? const Color(0xFF5D3EBC) : Colors.black87,
                 size: 26,
               ),
             const SizedBox(height: 4),
@@ -229,7 +229,7 @@ class _MainScreenState extends State<MainScreen> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                color: isSelected ? const Color(0xFFFFD500) : Colors.black54,
+                color: isSelected ? const Color(0xFF5D3EBC) : Colors.black54,
               ),
             ),
           ],

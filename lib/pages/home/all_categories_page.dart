@@ -1,13 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/models/top_category_model.dart';
+import 'package:mugut_gelsin/models/restaurant_model.dart';
+import 'package:mugut_gelsin/pages/home/category_restaurants_page.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 
 class AllCategoriesPage extends StatelessWidget {
   final List<TopCategory> categories;
+  final List<Restaurant>? allRestaurants;
+  final Function(String)? onCategorySelected;
 
-  const AllCategoriesPage({super.key, required this.categories});
+  const AllCategoriesPage({
+    super.key,
+    required this.categories,
+    this.allRestaurants,
+    this.onCategorySelected,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +32,7 @@ class AllCategoriesPage extends StatelessWidget {
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
         title: Text(
-          langProvider.translate('categories') == 'categories' ? "Kategoriler" : (langProvider.translate('categories') ?? "Kategoriler"),
+          langProvider.selectedLang == 'TM' ? "Kategoriýalar" : (langProvider.selectedLang == 'TR' ? "Kategoriler" : "Категории"),
           style: const TextStyle(
             color: AppColors.textTitle,
             fontWeight: FontWeight.w800,
@@ -49,7 +58,22 @@ class AllCategoriesPage extends StatelessWidget {
                 final cat = categories[index];
                 return GestureDetector(
                   onTap: () {
-                    Navigator.pop(context, cat.targetCategory);
+                    if (onCategorySelected != null) {
+                      Navigator.pop(context);
+                      onCategorySelected!(cat.targetCategory);
+                    } else if (allRestaurants != null) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => CategoryRestaurantsPage(
+                            categoryName: cat.targetCategory,
+                            allRestaurants: allRestaurants!,
+                          ),
+                        ),
+                      );
+                    } else {
+                      Navigator.pop(context, cat.targetCategory);
+                    }
                   },
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

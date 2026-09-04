@@ -267,80 +267,101 @@ class _NewOrderCardWidget extends StatelessWidget {
 
     switch (order.status) {
       case OrderStatus.pending:
-      case OrderStatus.preparing:
-        statusBgColor = const Color(0xFFF3EDFA);
+        statusBgColor = const Color(0xFFEDE7F6);
         statusTextColor = const Color(0xFF2B0F6B);
-        statusText = "GARAŞYLYAR";
-        statusIcon = Icons.access_time_filled;
+        statusText = "Garaşylýar";
+        statusIcon = Icons.hourglass_top_rounded;
+        break;
+      case OrderStatus.preparing:
+        statusBgColor = const Color(0xFFFEF3C7);
+        statusTextColor = const Color(0xFF92400E);
+        statusText = "Taýynlanýar";
+        statusIcon = Icons.soup_kitchen_rounded;
         break;
       case OrderStatus.onWay:
-        statusBgColor = const Color(0xFFFFF7CC);
-        statusTextColor = const Color(0xFF130A2A);
-        statusText = "ÝOLDA";
-        statusIcon = Icons.delivery_dining;
+        statusBgColor = const Color(0xFFFFFBEB);
+        statusTextColor = const Color(0xFFB45309);
+        statusText = "Ýolda";
+        statusIcon = Icons.delivery_dining_rounded;
         break;
       case OrderStatus.delivered:
-        statusBgColor = const Color(0xFFE8F5E9);
-        statusTextColor = const Color(0xFF2E7D32);
-        statusText = "ELTİLDİ";
-        statusIcon = Icons.check_circle;
+        statusBgColor = const Color(0xFFDCFCE7);
+        statusTextColor = const Color(0xFF15803D);
+        statusText = "Gowşuryldy";
+        statusIcon = Icons.check_circle_rounded;
         break;
       case OrderStatus.cancelled:
-        statusBgColor = const Color(0xFFFFEBEE);
-        statusTextColor = const Color(0xFFC62828);
-        statusText = "İPTAL";
-        statusIcon = Icons.cancel;
+        statusBgColor = const Color(0xFFFEE2E2);
+        statusTextColor = const Color(0xFFB91C1C);
+        statusText = "Ýatyryldy";
+        statusIcon = Icons.cancel_rounded;
         break;
     }
 
-    String firstItemDesc = order.items.isNotEmpty ? "x " : "Sipariş";
+    String itemsSummary;
+    if (order.items.isNotEmpty) {
+      itemsSummary = order.items.map((e) => "${e.quantity}x ${e.name}").join(', ');
+    } else {
+      itemsSummary = "Sargyt harytlary";
+    }
+
+    final priceStr = "${order.totalPrice.toStringAsFixed(order.totalPrice % 1 == 0 ? 0 : 2)} TMT";
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white, width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            left: 0,
-            top: 24,
-            bottom: 24,
-            child: Container(
-              width: 4,
-              decoration: const BoxDecoration(
-                color: Color(0xFFFFD500),
-                borderRadius: BorderRadius.only(topRight: Radius.circular(4), bottomRight: Radius.circular(4)),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(20),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => OrderTrackingPage(orderId: order.id)),
+            );
+          },
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Top Row: Restaurant info + Status Badge
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Container(
-                      width: 50,
-                      height: 50,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF2B0F6B),
-                        shape: BoxShape.circle,
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2B0F6B),
+                        borderRadius: BorderRadius.circular(14),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF2B0F6B).withValues(alpha: 0.2),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                       child: Center(
                         child: Text(
                           order.shopName.isNotEmpty ? order.shopName[0].toUpperCase() : 'M',
-                          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                          style: GoogleFonts.nunito(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
                       ),
                     ),
@@ -350,89 +371,130 @@ class _NewOrderCardWidget extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            order.shopName,
-                            style: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF130A2A)),
+                            order.shopName.isNotEmpty ? order.shopName : "Mugut Gelsin",
+                            style: GoogleFonts.inter(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF130A2A),
+                              letterSpacing: -0.3,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            DateFormat('dd MMM yyyy, HH:mm').format(order.timestamp),
-                            style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Colors.grey),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              Icon(Icons.access_time_rounded, size: 12, color: Colors.grey.shade400),
+                              const SizedBox(width: 4),
+                              Text(
+                                DateFormat('dd MMM yyyy, HH:mm').format(order.timestamp),
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  color: Colors.grey.shade500,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
                         color: statusBgColor,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(statusIcon, size: 16, color: statusTextColor),
+                          Icon(statusIcon, size: 14, color: statusTextColor),
                           const SizedBox(width: 4),
                           Text(
                             statusText,
-                            style: TextStyle(fontFamily: 'Inter', fontSize: 12, fontWeight: FontWeight.bold, color: statusTextColor),
+                            style: GoogleFonts.inter(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: statusTextColor,
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        firstItemDesc,
-                        style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF130A2A)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Text(
-                      " TMT",
-                      style: const TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF130A2A)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                InkWell(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => OrderTrackingPage(orderId: order.id)),
-                    );
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0xFF2B0F6B)),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          "Jikme-jikleri gör",
-                          style: TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF2B0F6B)),
+
+                const SizedBox(height: 12),
+
+                // Middle Box: Items summary + Total Price
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF9F7FC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.grey.shade100),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          itemsSummary,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: const Color(0xFF4B435C),
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        SizedBox(width: 4),
-                        Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF2B0F6B)),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        priceStr,
+                        style: GoogleFonts.inter(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w900,
+                          color: const Color(0xFF2B0F6B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Bottom Action Button: "Giňişleýin gör"
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2B0F6B).withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        "Giňişleýin gör",
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF2B0F6B),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 13,
+                        color: Color(0xFF2B0F6B),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

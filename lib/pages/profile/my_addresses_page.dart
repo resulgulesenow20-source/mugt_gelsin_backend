@@ -35,7 +35,6 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
   Widget build(BuildContext context) {
     final addressProvider = context.watch<AddressProvider>();
     final langProvider = context.watch<LanguageProvider>();
-    final double screenWidth = MediaQuery.of(context).size.width;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3EDFA), // Soft purple background from mockup
@@ -45,10 +44,10 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
               slivers: [
                 // Top Image and Banner
                 SliverAppBar(
-                  expandedHeight: 380,
+                  expandedHeight: 360,
                   floating: false,
                   pinned: true,
-                  backgroundColor: const Color(0xFF2E1A47),
+                  backgroundColor: const Color(0xFF2B0F6B),
                   elevation: 0,
                   leading: Padding(
                     padding: const EdgeInsets.only(left: 12.0, top: 8.0, bottom: 8.0),
@@ -59,7 +58,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                           color: Colors.white,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.arrow_back, color: Color(0xFF2E1A47), size: 20),
+                        child: const Icon(Icons.arrow_back, color: Color(0xFF2B0F6B), size: 20),
                       ),
                     ),
                   ),
@@ -70,9 +69,9 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                       const SizedBox(width: 8),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text("MUGT", style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, height: 1.0)),
-                          const Text("GELSIN", style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, height: 1.0)),
+                        children: const [
+                          Text("MUGT", style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, height: 1.0)),
+                          Text("GELSIN", style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, height: 1.0)),
                         ],
                       ),
                       const SizedBox(width: 48), // Balance for leading icon
@@ -96,8 +95,8 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
                                 colors: [
-                                  const Color(0xFF2E1A47).withOpacity(0.8),
-                                  const Color(0xFF2E1A47).withOpacity(0.4),
+                                  const Color(0xFF2B0F6B).withValues(alpha: 0.8),
+                                  const Color(0xFF2B0F6B).withValues(alpha: 0.3),
                                   Colors.transparent,
                                 ],
                                 stops: const [0.0, 0.4, 0.7],
@@ -107,7 +106,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                         ),
                         // The Text on the banner
                         Positioned(
-                          top: 110,
+                          top: 100,
                           left: 24,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -117,7 +116,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                                 style: TextStyle(
                                   fontFamily: 'Inter',
                                   color: Colors.white,
-                                  fontSize: 36,
+                                  fontSize: 34,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: -1,
                                 ),
@@ -127,8 +126,8 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                                 "Şu gün haýsy ýere?",
                                 style: TextStyle(
                                   fontFamily: 'Inter',
-                                  color: Colors.white.withOpacity(0.9),
-                                  fontSize: 20,
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  fontSize: 18,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -137,7 +136,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                         ),
                         // Wavy shape overlay at the bottom of the map
                         Positioned(
-                          bottom: -2,
+                          bottom: -1,
                           left: 0,
                           right: 0,
                           height: 35,
@@ -155,57 +154,56 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                 
                 // Content area
                 SliverToBoxAdapter(
-                  child: Transform.translate(
-                    offset: const Offset(0, -30),
-                    child: Column(
-                      children: [
-                        // Yellow "Fast delivery" badge bridging the image and the list
-                        Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFD500),
-                              borderRadius: BorderRadius.circular(30),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.1),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 5),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 14),
+                      // Yellow "Fast delivery" badge bridging the image and the list
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFD500),
+                            borderRadius: BorderRadius.circular(30),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFFFD500).withValues(alpha: 0.4),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.bolt_rounded, size: 20, color: Color(0xFF2B0F6B)),
+                              SizedBox(width: 8),
+                              Text(
+                                "Çalt eltip bermek üçin saýla",
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  color: Color(0xFF2B0F6B),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
                                 ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.bolt_rounded, size: 20, color: Color(0xFF2E1A47)),
-                                const SizedBox(width: 8),
-                                const Text(
-                                  "Çalt eltip bermek üçin saýla",
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    color: Color(0xFF2E1A47),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 24),
-                        
-                        // Addresses list
-                        if (addressProvider.addresses.isEmpty)
-                          _buildEmptyState(langProvider)
-                        else
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                            child: Column(
-                              children: addressProvider.addresses.map((address) {
-                                return _buildAddressCard(address, addressProvider, langProvider);
-                              }).toList(),
-                            ),
+                      ),
+                      const SizedBox(height: 20),
+                      
+                      // Addresses list
+                      if (addressProvider.addresses.isEmpty)
+                        _buildEmptyState(langProvider)
+                      else
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                          child: Column(
+                            children: addressProvider.addresses.map((address) {
+                              return _buildAddressCard(address, addressProvider, langProvider);
+                            }).toList(),
                           ),
+                        ),
                           
                         const SizedBox(height: 24),
                         
@@ -223,7 +221,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFDF0D5), // Soft yellowish background
                                 borderRadius: BorderRadius.circular(30),
-                                border: Border.all(color: const Color(0xFFFFD500).withOpacity(0.5), width: 1.5),
+                                border: Border.all(color: const Color(0xFFFFD500).withValues(alpha: 0.5), width: 1.5),
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -254,7 +252,6 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                       ],
                     ),
                   ),
-                ),
               ],
             ),
     );
@@ -297,7 +294,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF2E1A47).withOpacity(0.05),
+            color: const Color(0xFF2E1A47).withValues(alpha: 0.05),
             blurRadius: 15,
             offset: const Offset(0, 8),
           ),
@@ -309,14 +306,14 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
           onTap: () => provider.setDefaultAddress(address.id),
           borderRadius: BorderRadius.circular(24),
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 // 3D-like Icon Container
                 Container(
-                  width: 60,
-                  height: 60,
+                  width: 56,
+                  height: 56,
                   decoration: BoxDecoration(
                     color: const Color(0xFFF3EDFA),
                     borderRadius: BorderRadius.circular(16),
@@ -324,10 +321,10 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                   child: Icon(
                     iconData,
                     color: const Color(0xFF4A2F7C),
-                    size: 32,
+                    size: 30,
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 
                 // Address Details
                 Expanded(
@@ -342,7 +339,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                               style: const TextStyle(
                                 fontFamily: 'Inter',
                                 fontWeight: FontWeight.w900,
-                                fontSize: 18,
+                                fontSize: 17,
                                 color: Color(0xFF2E1A47),
                               ),
                               maxLines: 1,
@@ -350,12 +347,12 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                             ),
                           ),
                           if (isSelected) ...[
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFFFD500),
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Text(
                                 "ESASY",
@@ -363,31 +360,31 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                                   fontFamily: 'Inter',
                                   color: Color(0xFF2E1A47), 
                                   fontSize: 10, 
-                                  fontWeight: FontWeight.w900
+                                  fontWeight: FontWeight.w900,
                                 ),
                               ),
                             ),
                           ],
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Text(
                         "${address.district}, ${address.city}",
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           color: Color(0xFF6B528B), // Slightly lighter purple
-                          fontSize: 14, 
-                          fontWeight: FontWeight.w600
+                          fontSize: 13, 
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         "${address.street} No:${address.buildingNo}, K:${address.floor} D:${address.doorNo}",
                         style: TextStyle(
                           fontFamily: 'Inter',
                           color: Colors.grey.shade600, 
-                          fontSize: 13, 
-                          fontWeight: FontWeight.w500
+                          fontSize: 12, 
+                          fontWeight: FontWeight.w500,
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -396,27 +393,213 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                   ),
                 ),
                 
-                // Selection Radio / Check
-                const SizedBox(width: 12),
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isSelected ? const Color(0xFFFFD500) : Colors.transparent,
-                    border: Border.all(
-                      color: isSelected ? const Color(0xFFFFD500) : Colors.grey.shade300,
-                      width: 2,
+                const SizedBox(width: 8),
+
+                // Right side: Trash Delete Button & Selection Checkmark
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Trash Delete Button
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _showDeleteAddressDialog(context, address, provider, lang),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFEBEB),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFFFFCDD2),
+                              width: 1,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: Color(0xFFE53935),
+                            size: 20,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  child: isSelected 
-                      ? const Icon(Icons.check, color: Color(0xFF2E1A47), size: 18)
-                      : null,
+                    const SizedBox(width: 8),
+                    // Selection Radio / Check
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isSelected ? const Color(0xFFFFD500) : Colors.transparent,
+                        border: Border.all(
+                          color: isSelected ? const Color(0xFFFFD500) : Colors.grey.shade300,
+                          width: 2,
+                        ),
+                      ),
+                      child: isSelected 
+                          ? const Icon(Icons.check, color: Color(0xFF2E1A47), size: 18)
+                          : null,
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _showDeleteAddressDialog(
+    BuildContext context,
+    Address address,
+    AddressProvider provider,
+    LanguageProvider lang,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+        backgroundColor: Colors.white,
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFEBEB),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.delete_outline_rounded,
+                color: Color(0xFFE53935),
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                lang.get('delete_address'),
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontWeight: FontWeight.w900,
+                  fontSize: 18,
+                  color: Color(0xFF2E1A47),
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              address.title,
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: Color(0xFF2E1A47),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              "${address.district}, ${address.city} • ${address.street}",
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 13,
+                color: Colors.grey.shade600,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              lang.get('delete_confirm'),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 14,
+                color: Color(0xFF555555),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              lang.get('cancel'),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: Color(0xFF8E8E93),
+              ),
+            ),
+          ),
+          ElevatedButton.icon(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await provider.deleteAddress(address.id);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Row(
+                      children: [
+                        const Icon(Icons.check_circle_outline, color: Color(0xFFFFD500), size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            "${address.title} - ${lang.get('delete')}",
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    backgroundColor: const Color(0xFF2E1A47),
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFE53935),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.white),
+            label: Text(
+              lang.get('delete'),
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontWeight: FontWeight.w800,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

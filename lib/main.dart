@@ -90,9 +90,29 @@ class MugutGelsinApp extends StatelessWidget {
     return MaterialApp(
       scaffoldMessengerKey: scaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
-      title: 'mugut Gelsin',
+      title: 'Mugt Gelsin',
       theme: AppTheme.lightTheme,
       scrollBehavior: const AppScrollBehavior(),
+      builder: (context, child) {
+        // Clamp text scale to prevent OS system font scaling from distorting the UI on different phones
+        final mediaQuery = MediaQuery.of(context);
+        final clampedMediaQuery = mediaQuery.copyWith(
+          textScaler: mediaQuery.textScaler.clamp(
+            minScaleFactor: 0.9,
+            maxScaleFactor: 1.1,
+          ),
+        );
+
+        return MediaQuery(
+          data: clampedMediaQuery,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 500),
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        );
+      },
       home: const SplashPage(),
     );
   }

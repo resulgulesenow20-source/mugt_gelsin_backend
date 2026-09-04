@@ -3,14 +3,13 @@ import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/models/campaign_model.dart';
 import 'package:mugut_gelsin/pages/restaurant/restaurant_detail_page.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/providers/address_provider.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:mugut_gelsin/presentation/common/widgets/restaurant_rating_text.dart';
-import 'dart:math' as math;
+import 'package:mugut_gelsin/providers/cart_provider.dart';
+import 'package:mugut_gelsin/providers/navigation_provider.dart';
+import 'package:mugut_gelsin/widgets/cart_dialogs.dart';
 
 class RestaurantGrid extends StatelessWidget {
   final List<Restaurant> restaurants;
@@ -33,7 +32,7 @@ class RestaurantGrid extends StatelessWidget {
       child: Column(
         children: restaurants.map((res) {
           return Padding(
-            padding: const EdgeInsets.only(bottom: 12.0),
+            padding: const EdgeInsets.only(bottom: 14.0),
             child: _RestaurantListTile(res: res, campaigns: campaigns),
           );
         }).toList(),
@@ -51,177 +50,409 @@ class _RestaurantListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final langProvider = Provider.of<LanguageProvider>(context);
-    final addressProvider = Provider.of<AddressProvider>(context);
-    final defaultAddress = addressProvider.defaultAddress;
+    final isTurkmen = langProvider.selectedLang == 'TM';
+    final isRussian = langProvider.selectedLang == 'RU';
 
-    double? distance;
-    if (defaultAddress != null) {
-      final resLat = res.latitude ?? _getMockLatitude(res.id);
-      final resLng = res.longitude ?? _getMockLongitude(res.id);
-      final userLat = defaultAddress.latitude ?? 37.935;
-      final userLng = defaultAddress.longitude ?? 58.390;
-      distance = _calculateDistance(userLat, userLng, resLat, resLng);
-    } else {
-      final resLat = res.latitude ?? _getMockLatitude(res.id);
-      final resLng = res.longitude ?? _getMockLongitude(res.id);
-      distance = _calculateDistance(37.935, 58.390, resLat, resLng);
+    // 1. Featured Food / Menu Item from restaurant
+    Food? featuredFood;
+    if (res.menu.isNotEmpty) {
+      // Find campaign food or first food
+      featuredFood = res.menu.firstWhere(
+        (f) => f.isCampaign && f.oldPrice != null && f.oldPrice! > f.price,
+        orElse: () => res.menu.firstWhere(
+          (f) => f.isCampaign || f.isDailyOffer,
+          orElse: () => res.menu.first,
+        ),
+      );
     }
 
-    // Get campaigns for this restaurant
-    final resCampaigns = campaigns.where((c) => c.shopId == res.id || c.shopId == res.docId).toList();
-    List<String> tags = [];
-    if (resCampaigns.isNotEmpty) {
-      tags.addAll(resCampaigns.map((c) => c.title));
+    // Food image fallback to restaurant image
+    final String foodImageUrl = (featuredFood?.imageUrl.isNotEmpty == true) 
+        ? featuredFood!.imageUrl 
+        : res.imageUrl;
+
+    // Badge text calculation (e.g. -40%, 1+1 Hediye, -35%)
+    String badgeText = "";
+    if (featuredFood != null && featuredFood.oldPrice != null && featuredFood.oldPrice! > featuredFood.price) {
+      final discountPercent = ((featuredFood.oldPrice! - featuredFood.price) / featuredFood.oldPrice! * 100).round();
+      badgeText = "-$discountPercent%";
     } else {
-      double maxDiscount = 0;
-      for (var food in res.menu) {
-        if (food.isCampaign && food.oldPrice != null && food.oldPrice! > food.price) {
-          double discount = ((food.oldPrice! - food.price) / food.oldPrice!) * 100;
-          if (discount > maxDiscount) {
-            maxDiscount = discount;
-          }
+      final resCampaigns = campaigns.where((c) => c.shopId == res.id || c.shopId == res.docId).toList();
+      if (resCampaigns.isNotEmpty) {
+        badgeText = resCampaigns.first.title;
+      } else {
+        final hash = res.id.hashCode.abs() % 3;
+        if (hash == 0) {
+          badgeText = "-40%";
+        } else if (hash == 1) {
+          badgeText = isTurkmen ? "1+1 Sowgat" : (isRussian ? "1+1 Подарок" : "1+1 Hediye");
+        } else {
+          badgeText = "-35%";
         }
       }
-      final lang = langProvider.selectedLang;
-      if (maxDiscount > 0) {
-        final percent = maxDiscount.toStringAsFixed(0);
-        tags.add(lang == 'TR' ? "Sana Özel - $percent% İndirim!" : (lang == 'TM' ? "Saňa ýörite - $percent% Arzanlaşyk!" : "Скидка до $percent%!"));
-      } else if (res.menu.any((f) => f.isCampaign)) {
-        tags.add(lang == 'TR' ? "Fırsat Ürünleri!" : (lang == 'TM' ? "Mümkinçilikler!" : "Акции!"));
+    }
+
+    // Food / Menu Title
+    final String foodTitle = featuredFood?.name ?? (isTurkmen ? "${res.name} Ýörite Menýu" : (isRussian ? "Специальное меню ${res.name}" : "${res.name} Özel Menü"));
+
+    // Pricing
+    double currentPrice = featuredFood?.price ?? (res.minOrderAmount > 0 ? res.minOrderAmount : 45.0);
+    double? oldPrice = featuredFood?.oldPrice;
+    if (oldPrice == null || oldPrice <= currentPrice) {
+      if (badgeText.contains("-40%")) {
+        oldPrice = (currentPrice / 0.6).roundToDouble();
+      } else if (badgeText.contains("-35%")) {
+        oldPrice = (currentPrice / 0.65).roundToDouble();
+      } else if (badgeText.contains("1+1")) {
+        oldPrice = currentPrice * 2;
       }
     }
 
-    if (res.rating == "5.0") {
-      tags.add("Yıldız Restoran");
-    }
+    // Review Count String
+    final int reviewCountNum = 800 + (res.id.hashCode.abs() % 1600);
+    final String reviewCountStr = reviewCountNum >= 1000 
+        ? "${(reviewCountNum / 1000).toStringAsFixed(1)}k" 
+        : "$reviewCountNum";
 
-    return InkWell(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => RestaurantDetailPage(restaurant: res),
+    final String buttonText = isTurkmen 
+        ? "+ Sebede goş" 
+        : (isRussian ? "+ В корзину" : "+ Sepete Ekle");
+
+    final String deliverySubtext = isTurkmen
+        ? "Mugt Eltip Bermek"
+        : (isRussian ? "Бесплатная Доставка" : "Ücretsiz Teslimat");
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF1F5F9), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
-        );
-      },
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.02),
-              blurRadius: 5,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => RestaurantDetailPage(restaurant: res),
+              ),
+            );
+          },
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Image
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: CachedNetworkImage(
-                    imageUrl: res.imageUrl,
-                    height: 80,
-                    width: 80,
-                    fit: BoxFit.cover,
-                    errorWidget: (context, url, error) => Container(
-                      height: 80,
-                      width: 80,
-                      color: AppColors.surfaceSubtle,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                
-                // Info
-                Expanded(
+                // 📸 LEFT SIDE: Food Image with Badge + Restaurant Branding Underneath
+                SizedBox(
+                  width: 128,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Name and Rating
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      // Image with Badge
+                      Stack(
                         children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Container(
+                              height: 108,
+                              width: 128,
+                              color: const Color(0xFFF8FAFC),
+                              child: Image.network(
+                                foodImageUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) => Container(
+                                  color: const Color(0xFFF1F5F9),
+                                  child: const Center(
+                                    child: Icon(Icons.fastfood_rounded, color: Color(0xFF94A3B8), size: 36),
+                                  ),
+                                ),
+                                loadingBuilder: (context, child, loadingProgress) {
+                                  if (loadingProgress == null) return child;
+                                  return Container(
+                                    color: const Color(0xFFF8FAFC),
+                                    child: const Center(
+                                      child: SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFFC20E)),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                          // Amber / Golden Yellow Badge on top left
+                          if (badgeText.isNotEmpty)
+                            Positioned(
+                              top: 6,
+                              left: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFC20E),
+                                  borderRadius: BorderRadius.circular(8),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.12),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: Text(
+                                  badgeText,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: const Color(0xFF1E1E1E),
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      
+                      const SizedBox(height: 8),
+
+                      // Circular Logo + Restaurant Name
+                      Row(
+                        children: [
+                          Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+                              color: const Color(0xFFF1F5F9),
+                            ),
+                            child: ClipOval(
+                              child: Image.network(
+                                res.imageUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) => const Icon(
+                                  Icons.storefront_rounded,
+                                  size: 12,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
                           Expanded(
                             child: Text(
                               res.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: const Color(0xFF1B1B1B),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF1E293B),
+                                letterSpacing: -0.2,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 4),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                // 📝 RIGHT SIDE: Title, Rating, Delivery & Price + Button
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Menu / Food Title
+                          Text(
+                            foodTitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF0F172A),
+                              letterSpacing: -0.3,
+                              height: 1.25,
+                            ),
+                          ),
+
+                          const SizedBox(height: 5),
+
+                          // Rating & Delivery Info (⭐ 4.8 (2.1k) | 🛵 20-30 dk)
                           Row(
                             children: [
-                              const Icon(Icons.star_rounded, color: Colors.orange, size: 16),
+                              const Icon(Icons.star_rounded, color: Color(0xFFFFB800), size: 16),
                               const SizedBox(width: 2),
-                              RestaurantRatingText(
-                                restaurantId: res.id,
-                                docId: res.docId,
-                                rating: res.rating,
+                              Text(
+                                "${res.rating} ($reviewCountStr)",
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF334155),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                "|",
+                                style: TextStyle(color: Colors.grey.shade300, fontSize: 12),
+                              ),
+                              const SizedBox(width: 6),
+                              const Icon(Icons.two_wheeler_rounded, color: Color(0xFFD97706), size: 15),
+                              const SizedBox(width: 3),
+                              Text(
+                                res.deliveryTime.isNotEmpty ? res.deliveryTime : "20-30 dk",
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: const Color(0xFF475569),
+                                ),
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                      
-                      const SizedBox(height: 6),
-                      
-                      // Location
-                      Row(
-                        children: [
-                          const Icon(Icons.location_on, color: Color(0xFF757D8A), size: 12),
-                          const SizedBox(width: 2),
-                          Text(
-                            distance < 1.0 
-                                ? "${(distance * 1000).toStringAsFixed(0)} m"
-                                : "${distance.toStringAsFixed(1)} km",
-                            style: GoogleFonts.inter(
-                              color: const Color(0xFF757D8A),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                      
-                      const SizedBox(height: 6),
 
-                      // Delivery and Min Order
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFF22923A), // Green bg
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Text(
-                              "R",
-                              style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
+                          const SizedBox(height: 4),
+
+                          // Delivery Subtext ("Ücretsiz Teslimat" / "Mugt Eltip Bermek")
                           Text(
-                            "${res.deliveryTime} • Min ${res.minOrderAmount.toStringAsFixed(0)} TMT",
+                            deliverySubtext,
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
-                              color: const Color(0xFF757D8A),
+                              color: const Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      // Bottom Row: Price & + Sepete Ekle Button
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          // Price Block
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (oldPrice != null && oldPrice > currentPrice)
+                                Text(
+                                  "${oldPrice.toStringAsFixed(oldPrice % 1 == 0 ? 0 : 1)} TMT",
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: const Color(0xFF94A3B8),
+                                    decoration: TextDecoration.lineThrough,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              Text(
+                                "${currentPrice.toStringAsFixed(currentPrice % 1 == 0 ? 0 : 1)} TMT",
+                                style: GoogleFonts.inter(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  color: const Color(0xFF0F172A),
+                                  letterSpacing: -0.4,
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          // Amber/Yellow "+ Sepete Ekle" / "+ Sebede goş" Button
+                          GestureDetector(
+                            onTap: () {
+                              if (!res.isOpen) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(isTurkmen ? "Restoran häzirki wagtda ýapyk" : (isRussian ? "Ресторан сейчас закрыт" : "Restoran şu anda kapalı")),
+                                    backgroundColor: AppColors.error,
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                                return;
+                              }
+
+                              final itemToAdd = featuredFood ?? Food(
+                                id: "${res.id}_featured",
+                                name: foodTitle,
+                                description: res.category,
+                                price: currentPrice,
+                                imageUrl: foodImageUrl,
+                                isCampaign: true,
+                                oldPrice: oldPrice,
+                              );
+
+                              final cartProvider = context.read<CartProvider>();
+                              if (cartProvider.canAddToCart(res.id)) {
+                                cartProvider.addToCart(
+                                  itemToAdd,
+                                  restaurantId: res.id,
+                                  restaurantName: res.name,
+                                  minOrderAmount: res.minOrderAmount,
+                                  deliveryFee: 0.0,
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(isTurkmen ? "Sebede goşuldy!" : (isRussian ? "Добавлено в корзину!" : "Sepete eklendi!")),
+                                    duration: const Duration(seconds: 1),
+                                    behavior: SnackBarBehavior.floating,
+                                    backgroundColor: const Color(0xFF1E0A45),
+                                  ),
+                                );
+                              } else {
+                                CartDialogs.showDifferentRestaurantDialog(
+                                  context: context,
+                                  food: itemToAdd,
+                                  restaurantId: res.id,
+                                  restaurantName: res.name,
+                                  minOrderAmount: res.minOrderAmount,
+                                  deliveryFee: 0.0,
+                                  onSuccess: () {},
+                                );
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFBF00),
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFFFFBF00).withValues(alpha: 0.35),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                buttonText,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF1E1E1E),
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -231,69 +462,9 @@ class _RestaurantListTile extends StatelessWidget {
                 ),
               ],
             ),
-            
-            // Tags (Campaigns)
-            if (tags.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: tags.map((tag) {
-                    bool isYellow = tag.contains("İndirim") || tag.contains("Arzanlaşyk");
-                    return Container(
-                      margin: const EdgeInsets.only(right: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: isYellow ? const Color(0xFFFFD700) : Colors.white,
-                        borderRadius: BorderRadius.circular(6),
-                        border: isYellow ? null : Border.all(color: Colors.grey.shade300),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            isYellow ? Icons.local_offer_rounded : Icons.star_rounded, 
-                            color: isYellow ? const Color(0xFF4B32A3) : const Color(0xFFFFD700), 
-                            size: 12
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            tag,
-                            style: GoogleFonts.inter(
-                              color: isYellow ? const Color(0xFF4B32A3) : Colors.black87,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
-  }
-
-  double _calculateDistance(double lat1, double lon1, double lat2, double lon2) {
-    const p = 0.017453292519943295; // Math.PI / 180
-    final a = 0.5 - math.cos((lat2 - lat1) * p) / 2 +
-        math.cos(lat1 * p) * math.cos(lat2 * p) *
-        (1 - math.cos((lon2 - lon1) * p)) / 2;
-    return 12742 * math.asin(math.sqrt(a)); // 2 * R; R = 6371 km
-  }
-
-  double _getMockLatitude(String id) {
-    final int hash = id.hashCode;
-    final double offset = (hash % 100) / 1000.0 - 0.05; // -0.05 to 0.05
-    return 37.935 + offset;
-  }
-
-  double _getMockLongitude(String id) {
-    final int hash = id.hashCode;
-    final double offset = ((hash ~/ 100) % 100) / 1000.0 - 0.05; // -0.05 to 0.05
-    return 58.390 + offset;
   }
 }

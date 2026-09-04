@@ -13,11 +13,11 @@ class DailyOfferWidget extends StatelessWidget {
       child: Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF5D3EBC), // Dark green background
+        color: const Color(0xFF2B0F6B), // Royal Purple background
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 15,
             offset: const Offset(0, 8),
           ),
@@ -32,14 +32,14 @@ class DailyOfferWidget extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.local_offer_rounded, color: Colors.white, size: 14),
+                  const Icon(Icons.local_offer_rounded, color: Color(0xFFFFD500), size: 14),
                   const SizedBox(width: 4),
                   Text(
-                    "GÜNÜN TEKLİFİ",
+                    "GÜNÜŇ TEKLIBI",
                     style: GoogleFonts.inter(
                       color: Colors.white,
                       fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ],
@@ -48,7 +48,7 @@ class DailyOfferWidget extends StatelessWidget {
               Text(
                 "Iň gowy tagamlar\niň gowy bahada!",
                 style: GoogleFonts.inter(
-                  color: Colors.white.withOpacity(0.9),
+                  color: Colors.white.withValues(alpha: 0.9),
                   fontSize: 10,
                   height: 1.3,
                   fontWeight: FontWeight.w500,
@@ -67,13 +67,13 @@ class DailyOfferWidget extends StatelessWidget {
                     Text(
                       "GÖR",
                       style: GoogleFonts.inter(
-                        color: const Color(0xFF5D3EBC), // Purple
+                        color: const Color(0xFF2B0F6B), // Purple
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(width: 2),
-                    const Icon(Icons.arrow_forward_rounded, color: Color(0xFF5D3EBC), size: 12),
+                    const Icon(Icons.arrow_forward_rounded, color: Color(0xFF2B0F6B), size: 12),
                   ],
                 ),
               ),

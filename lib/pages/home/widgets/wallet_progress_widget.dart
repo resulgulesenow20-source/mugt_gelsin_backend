@@ -6,6 +6,8 @@ import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart';
 
+import 'package:google_fonts/google_fonts.dart';
+
 class WalletProgressWidget extends StatelessWidget {
   const WalletProgressWidget({super.key});
 
@@ -14,21 +16,24 @@ class WalletProgressWidget extends StatelessWidget {
     final auth = context.watch<AuthProvider>();
     if (!auth.isLoggedIn) return const SizedBox.shrink();
     final double balance = auth.walletBalance;
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE8DEF8), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 15,
-            offset: const Offset(0, 8),
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -38,21 +43,27 @@ class WalletProgressWidget extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      "GAZANAN TMT",
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF5D3EBC),
-                      ),
+                    Row(
+                      children: [
+                        const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF2B0F6B), size: 14),
+                        const SizedBox(width: 4),
+                        Text(
+                          "GAZANAN TMT",
+                          style: GoogleFonts.inter(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFF2B0F6B),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
-                      "Sargyt et, bonus gazan!",
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey.shade600,
-                        fontWeight: FontWeight.w500,
+                      "Bonus balansyňyz",
+                      style: GoogleFonts.inter(
+                        fontSize: 10,
+                        color: const Color(0xFF6B7280),
+                        fontWeight: FontWeight.w600,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -61,22 +72,23 @@ class WalletProgressWidget extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF22C55E).withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(20),
+                  color: const Color(0xFF22C55E).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF22C55E).withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.monetization_on_outlined, color: Color(0xFF22C55E), size: 14),
-                    const SizedBox(width: 4),
+                    const Icon(Icons.monetization_on_rounded, color: Color(0xFF15803D), size: 12),
+                    const SizedBox(width: 3),
                     Text(
                       "${balance.toInt()} TMT",
-                      style: const TextStyle(
-                        color: Color(0xFF22C55E),
+                      style: GoogleFonts.inter(
+                        color: const Color(0xFF15803D),
                         fontWeight: FontWeight.w900,
-                        fontSize: 12,
+                        fontSize: 11.5,
                       ),
                     ),
                   ],
@@ -84,7 +96,7 @@ class WalletProgressWidget extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           _buildProgressBar(balance),
         ],
       ),
@@ -96,55 +108,64 @@ class WalletProgressWidget extends StatelessWidget {
     
     return LayoutBuilder(
       builder: (context, constraints) {
+        final double progressRatio = (currentBalance.clamp(0, 50) / 50);
+
         return Stack(
           alignment: Alignment.center,
           children: [
+            // Background line
             Container(
               height: 4,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: const Color(0xFF5D3EBC), // Always purple line
+                color: const Color(0xFFE5E7EB),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
+            // Active progress fill
             Positioned(
               left: 0,
               child: Container(
                 height: 4,
-                width: constraints.maxWidth * (currentBalance.clamp(0, 50) / 50),
-                decoration: const BoxDecoration(
-                  color: Colors.transparent, // Background is already purple
+                width: constraints.maxWidth * progressRatio,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2B0F6B),
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
+            // Milestone circles
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: steps.map((step) {
-                bool isCompleted = step < currentBalance;
-                bool isActiveTarget = step >= currentBalance && step == steps.firstWhere((s) => s >= currentBalance, orElse: () => steps.last);
+                final bool isReached = currentBalance >= step;
                 
-                Color bgColor = const Color(0xFF5D3EBC); // Always purple
-                Color borderColor = const Color(0xFF5D3EBC);
-                Color textColor = Colors.white; // Always white
-
                 return Container(
-                  width: 26,
-                  height: 26,
+                  width: 24,
+                  height: 24,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: bgColor,
+                    color: isReached ? const Color(0xFF2B0F6B) : Colors.white,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: borderColor,
-                      width: isActiveTarget ? 2.0 : 1.5,
+                      color: isReached ? const Color(0xFF2B0F6B) : const Color(0xFFD1D5DB),
+                      width: 1.5,
                     ),
+                    boxShadow: [
+                      if (isReached)
+                        BoxShadow(
+                          color: const Color(0xFF2B0F6B).withValues(alpha: 0.2),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                    ],
                   ),
                   child: Text(
                     step.toString(),
-                    style: TextStyle(
-                      color: textColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 10,
+                    style: GoogleFonts.inter(
+                      color: isReached ? Colors.white : const Color(0xFF6B7280),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 9.5,
                     ),
                   ),
                 );

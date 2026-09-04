@@ -1,7 +1,7 @@
 import 'dart:math';
 
 /// İki GPS koordinatı arasındaki mesafeyi km cinsinden hesaplar.
-/// Haversine formülü kullanır — ek bir kütüphane gerekmez.
+/// Haversine formülü kullanır.
 class DistanceHelper {
   static const double _earthRadiusKm = 6371.0;
 
@@ -42,8 +42,6 @@ class DistanceHelper {
   }
 
   /// Ray-Casting algoritması: Verilen noktanın çokgenin içinde olup olmadığını kontrol eder.
-  /// [lat], [lng] -> Kontrol edilecek nokta (Kullanıcı konumu)
-  /// [polygon] -> Çokgenin köşe koordinatları listesi
   static bool isPointInPolygon(double lat, double lng, List<Map<String, double>> polygon) {
     if (polygon.isEmpty) return false;
 
@@ -60,5 +58,32 @@ class DistanceHelper {
     }
 
     return isInside;
+  }
+
+  /// Türkmenistan şehir/etrap koordinat varsayılanları (GPS konumu olmadığında hatalı 170-400 km hesaplamasını önler)
+  static (double, double) getCityCoordinates(String? name) {
+    if (name == null || name.isEmpty) return (37.96, 58.32);
+    final norm = name.toLowerCase()
+        .replaceAll('ş', 's')
+        .replaceAll('ý', 'y')
+        .replaceAll('ı', 'i')
+        .replaceAll('ö', 'o')
+        .replaceAll('ü', 'u')
+        .replaceAll('ç', 'c')
+        .replaceAll('ä', 'a');
+    
+    if (norm.contains('serdar') || norm.contains('gyzylarbat')) return (38.97, 56.27);
+    if (norm.contains('balkanabat') || norm.contains('nebitdag')) return (39.51, 54.36);
+    if (norm.contains('turkmenbasi') || norm.contains('awaza') || norm.contains('hazar')) return (40.02, 52.96);
+    if (norm.contains('bereket') || norm.contains('gazanjyk')) return (39.24, 55.51);
+    if (norm.contains('etrek') || norm.contains('gyzyletrek')) return (37.65, 54.76);
+    if (norm.contains('magtymguly') || norm.contains('garagala')) return (38.43, 56.28);
+    if (norm.contains('mary') || norm.contains('bayramaly') || norm.contains('murgap') || norm.contains('yoloten') || norm.contains('sakarcage')) return (37.59, 61.83);
+    if (norm.contains('turkmenabat') || norm.contains('lebap') || norm.contains('carjew') || norm.contains('kerki') || norm.contains('sayat')) return (39.08, 63.57);
+    if (norm.contains('dasoguz') || norm.contains('koneurgenc') || norm.contains('boldumsaz') || norm.contains('gubadag')) return (41.83, 59.96);
+    if (norm.contains('tejen') || norm.contains('baherden') || norm.contains('gokdepe') || norm.contains('kaka') || norm.contains('sarahs') || norm.contains('ahal')) return (37.90, 58.50);
+    if (norm.contains('balkan')) return (39.51, 54.36);
+    
+    return (37.96, 58.32); // Aşgabat center
   }
 }

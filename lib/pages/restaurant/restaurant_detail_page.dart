@@ -134,13 +134,17 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
   Widget _buildSmartImage(String url, {double? width, double? height}) {
     final cleanUrl = url.trim();
     if (cleanUrl.startsWith('http')) {
-      return CachedNetworkImage(
-        imageUrl: cleanUrl,
+      return Image.network(
+        cleanUrl,
         width: width,
         height: height,
         fit: BoxFit.cover,
-        errorWidget: (context, url, error) =>
-            _errorWidget("Link Bozuk"),
+        errorBuilder: (context, error, stackTrace) =>
+            _errorWidget("Görsel Yüklenemedi"),
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2B0F6B)));
+        },
       );
     } else {
       return Image.asset(
@@ -181,40 +185,52 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
         slivers: [
           // Header Image with Back Button and Actions
           SliverAppBar(
-            expandedHeight: 250,
+            expandedHeight: 290,
             pinned: true,
             elevation: 0,
             backgroundColor: Colors.white,
-            foregroundColor: AppColors.textPrimary,
+            foregroundColor: const Color(0xFF1E0A45),
             leading: Padding(
               padding: const EdgeInsets.all(8.0),
               child: Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10)],
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.15),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
                 child: IconButton(
-                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.black87, size: 22),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF1E0A45), size: 18),
                   onPressed: () => Navigator.pop(context),
                 ),
               ),
             ),
             actions: [
-
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
                     shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10)],
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
                   child: Stack(
                     alignment: Alignment.center,
+                    clipBehavior: Clip.none,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.shopping_cart_outlined, color: Colors.black87, size: 22),
+                        icon: const Icon(Icons.shopping_cart_outlined, color: Color(0xFF1E0A45), size: 21),
                         onPressed: () {
                           Navigator.push(
                             context,
@@ -223,15 +239,23 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                         },
                       ),
                       Positioned(
-                        right: 4,
-                        top: 4,
+                        right: 2,
+                        top: 2,
                         child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(color: Color(0xFF56AA86), shape: BoxShape.circle),
-                          constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                          padding: const EdgeInsets.all(3.5),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF59E0B), // Golden orange badge
+                            shape: BoxShape.circle,
+                          ),
+                          constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
                           child: Text(
                             context.watch<CartProvider>().items.length.toString(),
-                            style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w900,
+                            ),
                             textAlign: TextAlign.center,
                           ),
                         ),
@@ -254,8 +278,8 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
           SliverToBoxAdapter(
             child: Container(
               decoration: const BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+                color: Color(0xFFFBFBFD),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,10 +287,10 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                   if (!_currentRestaurant.isOpen)
                     Container(
                       width: double.infinity,
-                      margin: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-                      padding: const EdgeInsets.all(16),
+                      margin: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: AppColors.error.withOpacity(0.1),
+                        color: AppColors.error.withOpacity(0.08),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: AppColors.error.withOpacity(0.2)),
                       ),
@@ -287,205 +311,372 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                         ],
                       ),
                     ),
-                   // Info Section
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+
+                  // Info Section
+                  Builder(
+                    builder: (context) {
+                      final addressProvider = context.watch<AddressProvider>();
+                      final userLat = addressProvider.defaultAddress?.latitude;
+                      final userLng = addressProvider.defaultAddress?.longitude;
+                      
+                      final authProvider = context.watch<AuthProvider>();
+                      final regionProvider = context.watch<RegionProvider>();
+                      String? currentRegion;
+                      String? currentDistrict;
+                      if (authProvider.isLoggedIn && addressProvider.defaultAddress != null) {
+                        currentRegion = addressProvider.defaultAddress!.city;
+                        currentDistrict = addressProvider.defaultAddress!.district;
+                      } else {
+                        currentRegion = regionProvider.selectedGuestRegion;
+                      }
+                      
+                      final activeZone = _currentRestaurant.getActiveZone(userLat, userLng, userRegion: currentRegion, userDistrict: currentDistrict);
+                      double displayMinOrder = activeZone != null ? activeZone.minOrder : _currentRestaurant.minOrderAmount;
+                      String displayDeliveryTime = activeZone != null && activeZone.deliveryTime.isNotEmpty
+                          ? activeZone.deliveryTime 
+                          : (_currentRestaurant.deliveryTime.isNotEmpty ? _currentRestaurant.deliveryTime : "30–45 dk");
+                      if (!displayDeliveryTime.contains("dk") && !displayDeliveryTime.contains("min")) {
+                        displayDeliveryTime = "$displayDeliveryTime dk";
+                      }
+
+                      String displayAddress = _currentRestaurant.address;
+                      if (displayAddress.isEmpty) displayAddress = _currentRestaurant.city;
+                      if (displayAddress.isEmpty) displayAddress = "Aşgabat";
+
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text(
-                                _currentRestaurant.name,
-                                style: const TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.black87,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Builder(
-                              builder: (context) {
-                                final addressProvider = context.watch<AddressProvider>();
-                                final userLat = addressProvider.defaultAddress?.latitude;
-                                final userLng = addressProvider.defaultAddress?.longitude;
-                                
-                                final authProvider = context.watch<AuthProvider>();
-                                final regionProvider = context.watch<RegionProvider>();
-                                String? currentRegion;
-                                String? currentDistrict;
-                                if (authProvider.isLoggedIn && addressProvider.defaultAddress != null) {
-                                  currentRegion = addressProvider.defaultAddress!.city;
-                                  currentDistrict = addressProvider.defaultAddress!.district;
-                                } else {
-                                  currentRegion = regionProvider.selectedGuestRegion;
-                                }
-                                
-                                final activeZone = _currentRestaurant.getActiveZone(userLat, userLng, userRegion: currentRegion, userDistrict: currentDistrict);
-                                double displayMinOrder = activeZone != null ? activeZone.minOrder : _currentRestaurant.minOrderAmount;
-                                
-                                return _buildInfoChip(
-                                  Icons.shopping_basket_rounded,
-                                  "Min: ${displayMinOrder.toStringAsFixed(0)} TMT",
-                                  Colors.orange,
-                                );
-                              }
-                            ),
-                            const SizedBox(width: 8),
-                            _buildInfoChip(Icons.star_rounded, "${_currentRestaurant.rating}", AppColors.warning),
-                          ],
-                        ),
-                        Builder(
-                          builder: (context) {
-                            String displayAddress = _currentRestaurant.address;
-                            if (displayAddress.isEmpty) displayAddress = _currentRestaurant.city;
-                            if (displayAddress.isEmpty) displayAddress = "Aşkabat";
-
-                            final addressProvider = context.watch<AddressProvider>();
-                            final userAddress = addressProvider.defaultAddress;
-                            final userLat = userAddress?.latitude ?? 37.935;
-                            final userLng = userAddress?.longitude ?? 58.390;
-
-                            String distanceStr = "";
-                            final resLat = _currentRestaurant.latitude ?? (37.935 + ((_currentRestaurant.id.hashCode % 100) / 1000.0 - 0.05));
-                            final resLng = _currentRestaurant.longitude ?? (58.390 + (((_currentRestaurant.id.hashCode ~/ 100) % 100) / 1000.0 - 0.05));
-                            
-                            double distance = DistanceCalculator.calculateDistanceKm(
-                              userLat,
-                              userLng,
-                              resLat,
-                              resLng,
-                            );
-                            distanceStr = " (${distance.toStringAsFixed(1)} km)";
-                            
-                            return Column(
+                            // Top Row: Restaurant Name & Location on left, Min Order & Rating on right
+                            Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const SizedBox(height: 6),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 1),
-                                      child: Icon(Icons.location_on_rounded, color: Colors.grey, size: 15),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        "$displayAddress$distanceStr",
+                                // Left Column: Name & Location
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _currentRestaurant.name,
                                         style: const TextStyle(
-                                          color: Colors.grey,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w500,
+                                          fontFamily: 'Inter',
+                                          fontSize: 24,
+                                          fontWeight: FontWeight.w900,
+                                          color: Color(0xFF1E0A45),
+                                          letterSpacing: -0.5,
                                         ),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.location_on_rounded, color: Color(0xFF5D24C6), size: 18),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: Text(
+                                              displayAddress,
+                                              style: const TextStyle(
+                                                fontFamily: 'Inter',
+                                                color: Color(0xFF4B5563),
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+
+                                // Right Column: Two Vertical Cards (Min. sargyt & Puan)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    // Min. sargyt Card
+                                    Container(
+                                      width: 82,
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(color: const Color(0xFFF3F4F6), width: 1.2),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(alpha: 0.02),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.shopping_bag_outlined, color: Color(0xFFF59E0B), size: 18),
+                                          const SizedBox(height: 3),
+                                          const Text(
+                                            "Min. sargyt",
+                                            style: TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 10,
+                                              color: Color(0xFF6B7280),
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                            maxLines: 1,
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            "${displayMinOrder.toStringAsFixed(0)} TMT",
+                                            style: const TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w900,
+                                              color: Color(0xFF1E0A45),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+
+                                    // Puan / Rating Card
+                                    Container(
+                                      width: 72,
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(color: const Color(0xFFF3F4F6), width: 1.2),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(alpha: 0.02),
+                                            blurRadius: 8,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 20),
+                                          const SizedBox(height: 3),
+                                          const Text(
+                                            "Puan",
+                                            style: TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 10,
+                                              color: Color(0xFF6B7280),
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            _currentRestaurant.rating.isNotEmpty ? _currentRestaurant.rating : "4.5",
+                                            style: const TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w900,
+                                              color: Color(0xFF1E0A45),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
                               ],
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        Builder(
-                          builder: (context) {
-                            final addressProvider = context.watch<AddressProvider>();
-                            final userLat = addressProvider.defaultAddress?.latitude;
-                            final userLng = addressProvider.defaultAddress?.longitude;
-                            
-                            final authProvider = context.watch<AuthProvider>();
-                            final regionProvider = context.watch<RegionProvider>();
-                            String? currentRegion;
-                            String? currentDistrict;
-                            if (authProvider.isLoggedIn && addressProvider.defaultAddress != null) {
-                              currentRegion = addressProvider.defaultAddress!.city;
-                              currentDistrict = addressProvider.defaultAddress!.district;
-                            } else {
-                              currentRegion = regionProvider.selectedGuestRegion;
-                            }
-                            
-                            final activeZone = _currentRestaurant.getActiveZone(userLat, userLng, userRegion: currentRegion, userDistrict: currentDistrict);
-                            double displayMinOrder = activeZone != null ? activeZone.minOrder : _currentRestaurant.minOrderAmount;
-                            String displayDeliveryTime = activeZone != null && activeZone.deliveryTime.isNotEmpty
-                                ? activeZone.deliveryTime 
-                                : _currentRestaurant.deliveryTime;
-                            
-                            return SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
+                            ),
+                            const SizedBox(height: 16),
+
+                            // Two Middle Cards: Eltip berme wagty & Iş wagty
+                            Row(
+                              children: [
+                                // Delivery Time Card
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(color: const Color(0xFFF3F4F6), width: 1.2),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.02),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 38,
+                                          height: 38,
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFFEDE9FE),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(Icons.access_time_rounded, color: Color(0xFF5D24C6), size: 20),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              const Text(
+                                                "Eltip berme wagty",
+                                                style: TextStyle(
+                                                  fontFamily: 'Inter',
+                                                  fontSize: 11,
+                                                  color: Color(0xFF6B7280),
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                displayDeliveryTime,
+                                                style: const TextStyle(
+                                                  fontFamily: 'Inter',
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: Color(0xFF1E0A45),
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+
+                                // Working Hours Card
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(color: const Color(0xFFF3F4F6), width: 1.2),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.02),
+                                          blurRadius: 8,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 38,
+                                          height: 38,
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFFEDE9FE),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(Icons.access_time_rounded, color: Color(0xFF5D24C6), size: 20),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              const Text(
+                                                "Iş wagty",
+                                                style: TextStyle(
+                                                  fontFamily: 'Inter',
+                                                  fontSize: 11,
+                                                  color: Color(0xFF6B7280),
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                "${_currentRestaurant.openingTime ?? '09:00'} – ${_currentRestaurant.closingTime ?? '23:00'}",
+                                                style: const TextStyle(
+                                                  fontFamily: 'Inter',
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: Color(0xFF1E0A45),
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+
+                            // Payment Badge ("Gapyda nagt töleg")
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0FDF4),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: const Color(0xFFDCFCE7), width: 1),
+                              ),
                               child: Row(
-                                children: [
-                                  _buildInfoChip(Icons.access_time_filled_rounded, "Eltip berme wagty $displayDeliveryTime", AppColors.primary),
-                                  const SizedBox(width: 12),
-                                  _buildInfoChip(
-                                    Icons.alarm_rounded,
-                                    "${_currentRestaurant.openingTime ?? '09:00'} - ${_currentRestaurant.closingTime ?? '23:00'}",
-                                    Colors.blueAccent,
+                                children: const [
+                                  Icon(Icons.payments_rounded, color: Color(0xFF16A34A), size: 22),
+                                  SizedBox(width: 10),
+                                  Text(
+                                    "Gapyda nagt töleg",
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      color: Color(0xFF15803D),
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14,
+                                    ),
                                   ),
                                 ],
                               ),
-                            );
-                          }
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF56AA86).withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF56AA86).withOpacity(0.2)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(Icons.payments_outlined, color: Color(0xFF56AA86), size: 18),
-                          SizedBox(width: 8),
-                          Text(
-                            "Gapyda nagt töleg",
-                            style: TextStyle(
-                              color: Color(0xFF56AA86),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
-                  const SizedBox(height: 16),
-
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: Divider(height: 1, color: Color(0xFFEEEEEE)),
-                  ),
+                  const SizedBox(height: 8),
 
                   // Review Section
                   Padding(
-                    padding: const EdgeInsets.only(top: 8, bottom: 20),
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 16),
                     child: ReviewSection(
                       restaurantId: _currentRestaurant.id,
                       docId: _currentRestaurant.docId,
                     ),
                   ),
 
-                  // Menu Section
+                  // Menu Section Title
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
                     child: Text(
                       langProvider.translate('highlights'),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 22,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontWeight: FontWeight.w900,
+                        fontSize: 20,
+                        color: Color(0xFF1E0A45),
                         letterSpacing: -0.5,
                       ),
                     ),

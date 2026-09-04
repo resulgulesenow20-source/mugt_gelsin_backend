@@ -13,6 +13,7 @@ import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/pages/home/widgets/banner_slider.dart';
 import 'package:mugut_gelsin/pages/home/widgets/category_list.dart';
+import 'package:mugut_gelsin/pages/home/all_categories_page.dart';
 import 'package:mugut_gelsin/pages/home/widgets/daily_offer_widget.dart';
 import 'package:mugut_gelsin/pages/home/daily_offers_page.dart';
 import 'package:mugut_gelsin/pages/home/widgets/wallet_progress_widget.dart';
@@ -34,6 +35,7 @@ import 'package:mugut_gelsin/pages/home/category_restaurants_page.dart';
 import 'package:mugut_gelsin/providers/region_provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart';
 import 'package:mugut_gelsin/pages/home/widgets/region_selection_dialog.dart';
+import 'package:mugut_gelsin/utils/distance_helper.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -73,7 +75,9 @@ class _HomePageState extends State<HomePage> {
         .replaceAll('ü', 'u')
         .replaceAll('ş', 's')
         .replaceAll('ğ', 'g')
-        .replaceAll('ç', 'c');
+        .replaceAll('ç', 'c')
+        .replaceAll('ä', 'a')
+        .replaceAll('ý', 'y');
         
     if (normalized.contains('askabat')) {
       normalized = normalized.replaceAll('askabat', 'asgabat');
@@ -109,12 +113,21 @@ class _HomePageState extends State<HomePage> {
       final addressProvider = context.read<AddressProvider>();
       final regionProvider = context.read<RegionProvider>();
       
+      // Ensure guest region is completely loaded from local storage before checking
+      if (!regionProvider.isInitialized) {
+        await regionProvider.loadGuestRegion();
+      }
+
       if (authProvider.isLoggedIn) {
         await addressProvider.fetchAddresses();
       }
       
-      if (mounted && (!authProvider.isLoggedIn || addressProvider.addresses.isEmpty)) {
-        if (regionProvider.selectedGuestRegion == null) {
+      if (mounted) {
+        final hasSavedAddress = authProvider.isLoggedIn && addressProvider.addresses.isNotEmpty;
+        final hasSavedRegion = regionProvider.selectedGuestRegion != null && regionProvider.selectedGuestRegion!.isNotEmpty;
+        
+        // Show region selection ONLY on very first entry if no address and no saved region exists
+        if (!hasSavedAddress && !hasSavedRegion) {
           RegionSelectionDialog.show(context);
         }
       }
@@ -127,25 +140,101 @@ class _HomePageState extends State<HomePage> {
     final authProvider = context.read<AuthProvider>();
     
     String? currentRegion;
+    String? currentDistrict;
+    double? userLat;
+    double? userLng;
+
     if (authProvider.isLoggedIn && addressProvider.defaultAddress != null) {
       currentRegion = addressProvider.defaultAddress!.city;
+      currentDistrict = addressProvider.defaultAddress!.district;
+      userLat = addressProvider.defaultAddress!.latitude;
+      userLng = addressProvider.defaultAddress!.longitude;
     } else {
       currentRegion = regionProvider.selectedGuestRegion;
+      currentDistrict = regionProvider.selectedGuestDistrict;
     }
     
-    if (currentRegion == null || currentRegion.isEmpty) return sourceList;
+    if ((currentRegion == null || currentRegion.isEmpty) && 
+        (currentDistrict == null || currentDistrict.isEmpty)) {
+      return sourceList;
+    }
     
-    final normCurrent = _normalizeString(currentRegion);
-    
+    final normRegion = currentRegion != null ? _normalizeString(currentRegion) : '';
+    final normDistrict = currentDistrict != null ? _normalizeString(currentDistrict) : '';
+
+    // GPS koordinatları yoksa şehir/etrap merkezini alarak 170 km hatalı mesafe hesaplarını önle
+    if (userLat == null || userLng == null) {
+      final fallbackCoords = DistanceHelper.getCityCoordinates(normDistrict.isNotEmpty ? normDistrict : normRegion);
+      userLat = fallbackCoords.$1;
+      userLng = fallbackCoords.$2;
+    }
+
     return sourceList.where((r) {
       final normCity = _normalizeString(r.city);
-      if (normCity.contains(normCurrent) || normCurrent.contains(normCity)) return true;
-      
-      for (var district in r.deliveryDistricts) {
-        final normDistrict = _normalizeString(district);
-        if (normDistrict.contains(normCurrent) || normCurrent.contains(normDistrict)) return true;
+      final normAddress = _normalizeString(r.address);
+      final List<String> normDeliveryDistricts = r.deliveryDistricts.map((d) => _normalizeString(d)).toList();
+      final List<String> normZoneNames = r.deliveryZones.map((z) => _normalizeString(z.name)).toList();
+
+      // 1. ÖZEL ETRAP / İLÇE FİLTRESİ (Kullanıcı "Serdar", "Balkanabat", "Bereket" vb. bir etrap seçtiyse)
+      if (normDistrict.isNotEmpty) {
+        // A. Restoran panelinden "Bolgeler" veya "deliveryDistricts" olarak bu bölge/etrap seçilmiş mi?
+        bool deliversToDistrict = normDeliveryDistricts.any((d) => 
+            d == normDistrict || d.contains(normDistrict) || normDistrict.contains(d)) ||
+            normZoneNames.any((z) => 
+            z == normDistrict || z.contains(normDistrict) || normDistrict.contains(z));
+
+        // B. Restoran panelinden haritada çizilen poligon teslimat bölgesinin içinde mi?
+        bool inPolygonZone = r.deliveryZones.any((z) => 
+            z.polygonPoints.isNotEmpty && 
+            DistanceHelper.isPointInPolygon(userLat!, userLng!, z.polygonPoints));
+
+        if (deliversToDistrict || inPolygonZone) {
+          return true; // Restoran panelinden bu bölgeye teslimat açılmışsa kesinlikle göster
+        }
+
+        // C. Restoran panelinde belirli teslimat bölgeleri/etrap seçilmişse ve bu bölge onların içinde yoksa REDDET
+        if (normDeliveryDistricts.isNotEmpty || normZoneNames.isNotEmpty) {
+          return false;
+        }
+
+        // D. Restoran panelinde hiçbir özel bölge seçilmemişse, restoranın kendi bulunduğu konum bu etrap ile aynı mı?
+        bool locatedInDistrict = normCity == normDistrict || 
+                                 normCity.contains(normDistrict) || 
+                                 normDistrict.contains(normCity) || 
+                                 normAddress.contains(normDistrict);
+
+        if (locatedInDistrict) {
+          return true;
+        }
+
+        // E. Mesafe Kontrolü: Restoran başka bir şehirde ise (örn: 170 km uzaktaki Balkanabat), REDDET!
+        double resLat = r.latitude ?? DistanceHelper.getCityCoordinates(normCity).$1;
+        double resLng = r.longitude ?? DistanceHelper.getCityCoordinates(normCity).$2;
+        double distKm = DistanceHelper.calculateDistance(userLat!, userLng!, resLat, resLng);
+
+        // Şehirler arası teslimat olmayacağı için max yerel menzil 25 km
+        if (distKm > 25.0) {
+          return false;
+        }
+
+        if (normRegion.isNotEmpty && (normCity.contains(normRegion) || normRegion.contains(normCity))) {
+          return true;
+        }
+
+        return false;
       }
-      return false;
+
+      // 2. GENEL WELAÝAT / BÖLGE FİLTRESİ (Kullanıcı sadece welaýat seçtiyse)
+      if (normRegion.isNotEmpty) {
+        bool matchesRegion = normCity.contains(normRegion) || 
+                             normRegion.contains(normCity) || 
+                             normAddress.contains(normRegion) ||
+                             normDeliveryDistricts.any((d) => d.contains(normRegion) || normRegion.contains(d)) ||
+                             normZoneNames.any((d) => d.contains(normRegion) || normRegion.contains(d));
+        if (!matchesRegion) return false;
+      }
+
+      return true;
     }).toList();
   }
 
@@ -358,18 +447,18 @@ class _HomePageState extends State<HomePage> {
                     child: Column(
                       children: [
 
-                        // --- YENİ BEYAZ BAŞLIK (EKRAN GÖRÜNTÜSÜ BİREBİR) ---
+                        // --- SLIM, ELEGANT PURPLE TOP APP BAR ---
                         Container(
                           padding: EdgeInsets.only(
-                            top: MediaQuery.of(context).padding.top + 8,
-                            bottom: 24, // Padding at bottom of the purple header
+                            top: MediaQuery.of(context).padding.top > 0 ? (MediaQuery.of(context).padding.top + 2) : 10,
+                            bottom: 8, // Slim, compact bottom padding
                             left: 16,
                             right: 16,
                           ),
                           decoration: BoxDecoration(
                             color: const Color(0xFF2B0F6B), // Dark Purple
                             borderRadius: BorderRadius.vertical(
-                              bottom: Radius.elliptical(MediaQuery.of(context).size.width, 20),
+                              bottom: Radius.elliptical(MediaQuery.of(context).size.width, 14),
                             ),
                           ),
                           child: Row(
@@ -378,39 +467,38 @@ class _HomePageState extends State<HomePage> {
                             children: [
                               // Sol: Menü İkonu
                               IconButton(
-                                icon: const Icon(Icons.menu, color: Colors.white, size: 30),
+                                icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 26),
                                 onPressed: () {
-                                  Scaffold.of(context).openDrawer(); // If you have a drawer, else do nothing for now
+                                  Scaffold.of(context).openDrawer();
                                 },
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(),
                               ),
                               // Orta: Logo
-                              // Orta: Logo Çizimi
                               Padding(
-                                padding: const EdgeInsets.only(left: 20.0),
+                                padding: const EdgeInsets.only(left: 10.0),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Transform.translate(
-                                      offset: const Offset(-8.0, 0),
+                                      offset: const Offset(-5.0, 0),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         crossAxisAlignment: CrossAxisAlignment.center,
                                         children: [
                                           Padding(
-                                            padding: const EdgeInsets.only(right: 6.0, top: 10.0),
+                                            padding: const EdgeInsets.only(right: 4.0, top: 6.0),
                                             child: Column(
                                               mainAxisSize: MainAxisSize.min,
                                               crossAxisAlignment: CrossAxisAlignment.end,
                                               children: [
-                                                Container(width: 12, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
-                                                const SizedBox(height: 4),
-                                                Container(width: 8, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
-                                                const SizedBox(height: 4),
-                                                Container(width: 16, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
+                                                Container(width: 9, height: 3, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(1.5))),
+                                                const SizedBox(height: 2.5),
+                                                Container(width: 6, height: 3, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(1.5))),
+                                                const SizedBox(height: 2.5),
+                                                Container(width: 12, height: 3, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(1.5))),
                                               ],
                                             ),
                                           ),
@@ -419,9 +507,9 @@ class _HomePageState extends State<HomePage> {
                                             style: GoogleFonts.nunito(
                                               color: const Color(0xFF6BCC5E),
                                               fontWeight: FontWeight.w800,
-                                              fontSize: 52,
+                                              fontSize: 34,
                                               height: 0.9,
-                                              letterSpacing: -2.0,
+                                              letterSpacing: -1.5,
                                             ),
                                           ),
                                         ],
@@ -431,9 +519,9 @@ class _HomePageState extends State<HomePage> {
                                       text: TextSpan(
                                         style: GoogleFonts.nunito(
                                           fontWeight: FontWeight.w900,
-                                          fontSize: 34,
+                                          fontSize: 22,
                                           height: 0.85,
-                                          letterSpacing: -1.0,
+                                          letterSpacing: -0.8,
                                         ),
                                         children: const [
                                           TextSpan(text: "gels", style: TextStyle(color: Color(0xFF6BCC5E))),
@@ -455,23 +543,23 @@ class _HomePageState extends State<HomePage> {
                                     ),
                                   );
                                 },
-                                borderRadius: BorderRadius.circular(24),
+                                borderRadius: BorderRadius.circular(20),
                                 child: Container(
-                                  width: 48,
-                                  height: 48,
+                                  width: 40,
+                                  height: 40,
                                   alignment: Alignment.center,
                                   child: Stack(
                                     alignment: Alignment.center,
                                     clipBehavior: Clip.none,
                                     children: [
-                                      const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 34),
+                                      const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 26),
                                       Positioned(
-                                        top: 2,
-                                        right: 2,
+                                        top: 3,
+                                        right: 3,
                                         child: Container(
-                                          padding: const EdgeInsets.all(4),
+                                          padding: const EdgeInsets.all(3.5),
                                           decoration: const BoxDecoration(color: Color(0xFFFFD700), shape: BoxShape.circle),
-                                          child: const Text("3", style: TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.bold)),
+                                          child: const Text("3", style: TextStyle(color: Colors.black, fontSize: 9.5, fontWeight: FontWeight.bold)),
                                         ),
                                       ),
                                     ],
@@ -563,13 +651,43 @@ class _HomePageState extends State<HomePage> {
                                   onCategorySelected: _filterByCategory,
                                 ),
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                                  child: Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      langProvider.translate('categories') == 'categories' ? "Kategoriler" : langProvider.translate('categories'),
-                                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.5),
-                                    ),
+                                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      GestureDetector(
+                                        onTap: () async {
+                                          final selectedCat = await Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (context) => AllCategoriesPage(
+                                                categories: _topCategories,
+                                                allRestaurants: allRestaurants,
+                                                onCategorySelected: _filterByCategory,
+                                              ),
+                                            ),
+                                          );
+                                          if (selectedCat != null && selectedCat is String) {
+                                            _filterByCategory(selectedCat);
+                                          }
+                                        },
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              langProvider.selectedLang == 'TM' ? "Ählisi" : (langProvider.selectedLang == 'TR' ? "Tümü" : "Все"),
+                                              style: GoogleFonts.inter(
+                                                color: const Color(0xFF5D3EBC),
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 2),
+                                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 18),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
 
@@ -587,13 +705,25 @@ class _HomePageState extends State<HomePage> {
                                   )
                                 else ...[
                                   Padding(
-                                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
                                     child: Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
                                       children: [
-                                        Text(
-                                          langProvider.translate('highlights'),
-                                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.5),
+                                        Row(
+                                          children: [
+                                            Text(
+                                              langProvider.translate('highlights'),
+                                              style: GoogleFonts.inter(
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 18,
+                                                color: const Color(0xFF130A2A),
+                                                letterSpacing: -0.4,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            const Text("⭐", style: TextStyle(fontSize: 17)),
+                                          ],
                                         ),
                                         GestureDetector(
                                           onTap: () {
@@ -604,13 +734,20 @@ class _HomePageState extends State<HomePage> {
                                               ),
                                             );
                                           },
-                                          child: Text(
-                                            "Ählisi (${_currentDisplayedRestaurants.length})",
-                                            style: const TextStyle(
-                                              color: AppColors.primary,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 14,
-                                            ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                "Ählisi (${_currentDisplayedRestaurants.length})",
+                                                style: GoogleFonts.inter(
+                                                  color: const Color(0xFF5D3EBC),
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 2),
+                                              const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 18),
+                                            ],
                                           ),
                                         ),
                                       ],
@@ -619,13 +756,27 @@ class _HomePageState extends State<HomePage> {
                                   HorizontalRestaurantList(restaurants: _currentDisplayedRestaurants),
                                   
                                   Padding(
-                                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
                                     child: Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
                                       children: [
-                                        Text(
-                                          langProvider.translate('cheapest'),
-                                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.5),
+                                        Row(
+                                          children: [
+                                            Text(
+                                              langProvider.selectedLang == 'TM'
+                                                  ? "Amatly Tagamlar"
+                                                  : (langProvider.selectedLang == 'TR' ? "Avantajlı Lezzetler" : "Выгодные Блюда"),
+                                              style: GoogleFonts.inter(
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 18,
+                                                color: const Color(0xFF130A2A),
+                                                letterSpacing: -0.4,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 5),
+                                            const Text("🔥", style: TextStyle(fontSize: 17)),
+                                          ],
                                         ),
                                         GestureDetector(
                                           onTap: () {
@@ -637,13 +788,20 @@ class _HomePageState extends State<HomePage> {
                                               ),
                                             );
                                           },
-                                          child: Text(
-                                            "Ählisi (${_currentMatchedFoods.isNotEmpty ? _currentMatchedFoods.length : cheapestFoods.where((f) => _currentDisplayedRestaurants.any((r) => r.id == f.restaurantId)).length})",
-                                            style: const TextStyle(
-                                              color: AppColors.primary,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 14,
-                                            ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                "Ählisi (${_currentMatchedFoods.isNotEmpty ? _currentMatchedFoods.length : cheapestFoods.where((f) => _currentDisplayedRestaurants.any((r) => r.id == f.restaurantId)).length})",
+                                                style: GoogleFonts.inter(
+                                                  color: const Color(0xFF5D3EBC),
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 2),
+                                              const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 18),
+                                            ],
                                           ),
                                         ),
                                       ],
@@ -655,13 +813,46 @@ class _HomePageState extends State<HomePage> {
                                   ),
                                   
                                   Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                                    child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        langProvider.translate('restaurants'),
-                                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.5),
-                                      ),
+                                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          langProvider.translate('restaurants'),
+                                          style: GoogleFonts.inter(
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 18,
+                                            color: const Color(0xFF130A2A),
+                                            letterSpacing: -0.4,
+                                          ),
+                                        ),
+                                        GestureDetector(
+                                          onTap: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (context) => AllRestaurantsPage(restaurants: _currentDisplayedRestaurants),
+                                              ),
+                                            );
+                                          },
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                langProvider.selectedLang == 'TM' ? "Ählisini gör" : (langProvider.selectedLang == 'TR' ? "Tümünü gör" : "Смотреть все"),
+                                                style: GoogleFonts.inter(
+                                                  color: const Color(0xFF5D3EBC),
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 2),
+                                              const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 18),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                   RestaurantGrid(restaurants: _currentDisplayedRestaurants),

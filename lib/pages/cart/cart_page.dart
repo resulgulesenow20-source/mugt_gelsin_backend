@@ -8,55 +8,166 @@ import 'package:mugut_gelsin/pages/cart/checkout_page.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/pages/home/widgets/logo_mark_widget.dart';
+import 'package:mugut_gelsin/pages/cart/widgets/animated_cart_mascot.dart';
+import 'package:mugut_gelsin/models/restaurant_model.dart';
+import 'package:mugut_gelsin/services/api_service.dart';
+import 'package:mugut_gelsin/utils/dummy_data.dart';
+import 'package:mugut_gelsin/presentation/common/cards/compact_food_card.dart';
 
-class CartPage extends StatelessWidget {
+class _AppBarLogo extends StatelessWidget {
+  const _AppBarLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Transform.translate(
+          offset: const Offset(-8.0, 0),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 6.0, top: 10.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Container(width: 12, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
+                    const SizedBox(height: 4),
+                    Container(width: 8, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
+                    const SizedBox(height: 4),
+                    Container(width: 16, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
+                  ],
+                ),
+              ),
+              Text(
+                "m",
+                style: GoogleFonts.nunito(
+                  color: const Color(0xFF6BCC5E),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 40,
+                  height: 0.9,
+                  letterSpacing: -2.0,
+                ),
+              ),
+            ],
+          ),
+        ),
+        RichText(
+          text: TextSpan(
+            style: GoogleFonts.nunito(
+              fontWeight: FontWeight.w800,
+              fontSize: 26,
+              letterSpacing: -0.8,
+              height: 0.85,
+            ),
+            children: const [
+              TextSpan(text: "gel", style: TextStyle(color: Color(0xFF6BCC5E))),
+              TextSpan(text: "s", style: TextStyle(color: Color(0xFFFFC824))),
+              TextSpan(text: "in", style: TextStyle(color: Color(0xFF6BCC5E))),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class CartPage extends StatefulWidget {
   const CartPage({super.key});
+
+  @override
+  State<CartPage> createState() => _CartPageState();
+}
+
+class _CartPageState extends State<CartPage> {
+  List<Restaurant> _allRestaurants = [];
+  bool _isLoadingSuggestions = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRestaurants();
+  }
+
+  Future<void> _loadRestaurants() async {
+    setState(() => _isLoadingSuggestions = true);
+    try {
+      final apiService = ApiService();
+      final restaurants = await apiService.fetchRestaurants();
+      final resList = restaurants.isNotEmpty ? restaurants : dummyRestaurants;
+
+      if (mounted) {
+        setState(() {
+          _allRestaurants = resList;
+          _isLoadingSuggestions = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _allRestaurants = dummyRestaurants;
+          _isLoadingSuggestions = false;
+        });
+      }
+    }
+  }
+
+  List<FoodWithRestaurant> _getSameRestaurantSuggestions(String? currentResId, String? currentResName, List<dynamic> cartItems) {
+    if (_allRestaurants.isEmpty) return [];
+
+    // Find the current restaurant
+    Restaurant? restaurant;
+    if (currentResId != null && currentResId.isNotEmpty) {
+      try {
+        restaurant = _allRestaurants.firstWhere((r) => r.id == currentResId);
+      } catch (_) {}
+    }
+    if (restaurant == null && currentResName != null && currentResName.isNotEmpty) {
+      try {
+        restaurant = _allRestaurants.firstWhere((r) => r.name.toLowerCase() == currentResName.toLowerCase());
+      } catch (_) {}
+    }
+
+    if (restaurant == null || restaurant.menu.isEmpty) return [];
+
+    final inCartNames = cartItems.map((e) => e.food.name.toLowerCase()).toSet();
+
+    final List<FoodWithRestaurant> availableFoods = [];
+    for (var food in restaurant.menu) {
+      if (!inCartNames.contains(food.name.toLowerCase())) {
+        availableFoods.add(FoodWithRestaurant(
+          food: food,
+          restaurantId: restaurant.id,
+          restaurantName: restaurant.name,
+        ));
+      }
+    }
+
+    // Sort cheapest first
+    availableFoods.sort((a, b) => a.food.price.compareTo(b.food.price));
+    return availableFoods;
+  }
 
   @override
   Widget build(BuildContext context) {
     final cartProvider = context.watch<CartProvider>();
     final langProvider = context.watch<LanguageProvider>();
     final cartItems = cartProvider.items;
+    final sameResSuggestions = _getSameRestaurantSuggestions(cartProvider.restaurantId, cartProvider.restaurantName, cartItems);
 
     return Scaffold(
       backgroundColor: const Color(0xFF2B0F6B),
       appBar: AppBar(
         backgroundColor: const Color(0xFF2B0F6B),
         elevation: 0,
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const LogoMarkWidget(size: 36, color: Color(0xFF6BCC5E)),
-            const SizedBox(width: 8),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Mugut",
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                    height: 1.0,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                Text(
-                  "gelsin",
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                    height: 1.0,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+        centerTitle: true,
+        toolbarHeight: 75,
+        title: const _AppBarLogo(),
         actions: [
           if (cartItems.isNotEmpty)
             IconButton(
@@ -76,22 +187,30 @@ class CartPage extends StatelessWidget {
         ),
         child: cartItems.isEmpty
             ? _buildEmptyCart(context, langProvider)
-            : Column(
-                children: [
-                  const SizedBox(height: 24),
-                  const Text(
-                    "Sebedim",
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      color: Color(0xFF130A2A),
-                      fontWeight: FontWeight.w900,
-                      fontSize: 24,
+            : SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 16),
+                    const Center(
+                      child: Text(
+                        "Sebedim",
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          color: Color(0xFF130A2A),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 22,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                    const SizedBox(height: 8),
+
+                    // 1. Sepetteki Ürünler
+                    ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
                       itemCount: cartItems.length,
                       itemBuilder: (context, index) {
                         final item = cartItems[index];
@@ -112,9 +231,81 @@ class CartPage extends StatelessWidget {
                         );
                       },
                     ),
-                  ),
-                  _buildOrderSummary(context, cartProvider, langProvider),
-                ],
+
+                    // 2. Sadece O Restorana Ait Yana Kayan En Ucuz Menüler / İçecekler
+                    if (sameResSuggestions.isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFD500).withOpacity(0.2),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.local_fire_department_rounded, color: Color(0xFFE65100), size: 18),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    "Ýanyna goşup bilersiňiz 🔥",
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 15,
+                                      color: Color(0xFF130A2A),
+                                    ),
+                                  ),
+                                  Text(
+                                    "${cartProvider.restaurantName ?? 'Restoran'} menýusyndan amatly teklipler",
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 11,
+                                      color: Colors.grey,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 205,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: sameResSuggestions.length,
+                          itemBuilder: (context, index) {
+                            final item = sameResSuggestions[index];
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 12.0),
+                              child: CompactFoodCard(
+                                food: item.food,
+                                restaurantId: item.restaurantId,
+                                restaurantName: item.restaurantName,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 16),
+
+                    // 3. Sipariş Özeti ve Buton
+                    _buildOrderSummary(context, cartProvider, langProvider),
+                  ],
+                ),
               ),
       ),
     );
@@ -162,18 +353,40 @@ class CartPage extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: CachedNetworkImage(
-              imageUrl: item.food.imageUrl,
-              width: 90,
-              height: 90,
-              fit: BoxFit.cover,
-              errorWidget: (context, url, error) => Container(
-                width: 90,
-                height: 90,
-                color: Colors.grey[100],
-                child: const Icon(Icons.fastfood, color: Colors.grey, size: 24),
-              ),
-            ),
+            child: (item.food.imageUrl != null && item.food.imageUrl.isNotEmpty)
+                ? Image.network(
+                    item.food.imageUrl,
+                    width: 90,
+                    height: 90,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => Container(
+                      width: 90,
+                      height: 90,
+                      color: const Color(0xFFF3F2F8),
+                      child: const Icon(Icons.restaurant_menu, color: Color(0xFF2B0F6B), size: 28),
+                    ),
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return Container(
+                        width: 90,
+                        height: 90,
+                        color: const Color(0xFFF3F2F8),
+                        child: const Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2B0F6B)),
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                : Container(
+                    width: 90,
+                    height: 90,
+                    color: const Color(0xFFF3F2F8),
+                    child: const Icon(Icons.restaurant_menu, color: Color(0xFF2B0F6B), size: 28),
+                  ),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -287,17 +500,7 @@ class CartPage extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          width: 260,
-                          height: 260,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFF6F4FA),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Center(
-                            child: Icon(Icons.shopping_basket_rounded, size: 80, color: const Color(0xFF2B0F6B).withOpacity(0.2)),
-                          ),
-                        ),
+                        const AnimatedCartMascot(size: 240),
                         const SizedBox(height: 32),
                         const Text(
                           "Sebediňiz entek boş!",
@@ -388,16 +591,16 @@ class CartPage extends StatelessWidget {
     final bool isBelowMinOrder = subtotal < minOrderAmount;
 
     return Container(
-      margin: const EdgeInsets.all(20),
-      padding: const EdgeInsets.all(24),
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 88),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withOpacity(0.06),
             blurRadius: 15,
-            offset: const Offset(0, 5),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -407,22 +610,22 @@ class CartPage extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Jemi", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF130A2A))),
-              Text("${subtotal.toStringAsFixed(2)} TMT", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF130A2A))),
+              const Text("Jemi", style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF666666))),
+              Text("${subtotal.toStringAsFixed(2)} TMT", style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF130A2A))),
             ],
           ),
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 20),
+            padding: EdgeInsets.symmetric(vertical: 6),
             child: Divider(color: Color(0xFFEEEEEE), thickness: 1, height: 1),
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text("Umumy baha", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF130A2A))),
+              const Text("Umumy baha", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF130A2A))),
               Text(
                 "${subtotal.toStringAsFixed(2)} TMT",
                 style: const TextStyle(
-                  fontSize: 24,
+                  fontSize: 20,
                   fontWeight: FontWeight.w900,
                   color: Color(0xFF130A2A),
                 ),
@@ -430,9 +633,9 @@ class CartPage extends StatelessWidget {
             ],
           ),
           if (isBelowMinOrder) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: Colors.red.shade50,
                 borderRadius: BorderRadius.circular(10),
@@ -440,24 +643,24 @@ class CartPage extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline, color: Colors.red, size: 20),
-                  const SizedBox(width: 8),
+                  const Icon(Icons.info_outline, color: Colors.red, size: 16),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       lang.get('min_order_warning')
                           .replaceAll('{min}', minOrderAmount.toStringAsFixed(0))
                           .replaceAll('{rem}', (minOrderAmount - subtotal).toStringAsFixed(2)),
-                      style: const TextStyle(color: Colors.red, fontSize: 13),
+                      style: const TextStyle(color: Colors.red, fontSize: 12),
                     ),
                   ),
                 ],
               ),
             ),
           ],
-          const SizedBox(height: 24),
+          const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            height: 56,
+            height: 50,
             child: ElevatedButton(
               onPressed: isBelowMinOrder
                   ? null
@@ -470,7 +673,7 @@ class CartPage extends StatelessWidget {
                 backgroundColor: const Color(0xFFFFD500),
                 disabledBackgroundColor: Colors.grey.shade300,
                 foregroundColor: const Color(0xFF130A2A),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 elevation: 0,
               ),
               child: const Row(
@@ -480,12 +683,12 @@ class CartPage extends StatelessWidget {
                     "Sargydy tamamla",
                     style: TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                   SizedBox(width: 8),
                   Icon(
-                    Icons.arrow_forward,
+                    Icons.arrow_forward_rounded,
                     size: 20,
                   ),
                 ],
