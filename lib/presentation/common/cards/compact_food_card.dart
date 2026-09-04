@@ -76,52 +76,59 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 1. Food Image
-                ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                  child: SizedBox(
-                    key: _imageKey,
-                    width: double.infinity,
-                    height: 96,
-                    child: restaurantIsOpen
-                        ? Image.network(
-                            food.imageUrl,
-                            fit: BoxFit.cover,
-                            alignment: Alignment.center,
-                            errorBuilder: (context, error, stackTrace) => Container(
-                              color: const Color(0xFFF8FAFC),
-                              child: const Icon(Icons.fastfood_rounded, color: Color(0xFF5D3EBC), size: 28),
-                            ),
-                            loadingBuilder: (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return Container(
-                                color: const Color(0xFFF8FAFC),
-                                child: const Center(
-                                  child: SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
+                // 1. Food Image Container with uniform aspect ratio & scale
+                Container(
+                  height: 100,
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(6.0),
+                      child: SizedBox(
+                        key: _imageKey,
+                        child: restaurantIsOpen
+                            ? Image.network(
+                                food.imageUrl,
+                                fit: BoxFit.contain,
+                                alignment: Alignment.center,
+                                errorBuilder: (context, error, stackTrace) => const Icon(
+                                  Icons.fastfood_rounded,
+                                  color: Color(0xFF5D3EBC),
+                                  size: 28,
+                                ),
+                                loadingBuilder: (context, child, loadingProgress) {
+                                  if (loadingProgress == null) return child;
+                                  return const Center(
+                                    child: SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
+                                    ),
+                                  );
+                                },
+                              )
+                            : ColorFiltered(
+                                colorFilter: const ColorFilter.matrix(<double>[
+                                  0.2126, 0.7152, 0.0722, 0, 0,
+                                  0.2126, 0.7152, 0.0722, 0, 0,
+                                  0.2126, 0.7152, 0.0722, 0, 0,
+                                  0,      0,      0,      1, 0,
+                                ]),
+                                child: Opacity(
+                                  opacity: 0.6,
+                                  child: Image.network(
+                                    food.imageUrl,
+                                    fit: BoxFit.contain,
+                                    alignment: Alignment.center,
                                   ),
                                 ),
-                              );
-                            },
-                          )
-                        : ColorFiltered(
-                            colorFilter: const ColorFilter.matrix(<double>[
-                              0.2126, 0.7152, 0.0722, 0, 0,
-                              0.2126, 0.7152, 0.0722, 0, 0,
-                              0.2126, 0.7152, 0.0722, 0, 0,
-                              0,      0,      0,      1, 0,
-                            ]),
-                            child: Opacity(
-                              opacity: 0.6,
-                              child: Image.network(
-                                food.imageUrl,
-                                fit: BoxFit.cover,
-                                alignment: Alignment.center,
                               ),
-                            ),
-                          ),
+                      ),
+                    ),
                   ),
                 ),
 
@@ -138,10 +145,10 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13.0,
-                          color: const Color(0xFF0F172A),
-                          letterSpacing: -0.2,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
+                          color: const Color(0xFF1E293B),
+                          letterSpacing: -0.1,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -153,8 +160,8 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           color: const Color(0xFF94A3B8),
-                          fontSize: 11.0,
-                          fontWeight: FontWeight.w500,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w400,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -183,8 +190,8 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                                 "${food.price.toStringAsFixed(food.price % 1 == 0 ? 0 : 2)} TMT",
                                 style: GoogleFonts.inter(
                                   color: const Color(0xFF0F172A),
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12.0,
                                   letterSpacing: -0.2,
                                 ),
                               ),

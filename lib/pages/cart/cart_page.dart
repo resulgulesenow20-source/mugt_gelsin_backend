@@ -192,7 +192,7 @@ class _CartPageState extends State<CartPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 6),
                     const Center(
                       child: Text(
                         "Sebedim",
@@ -200,17 +200,17 @@ class _CartPageState extends State<CartPage> {
                           fontFamily: 'Inter',
                           color: Color(0xFF130A2A),
                           fontWeight: FontWeight.w900,
-                          fontSize: 22,
+                          fontSize: 20,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
 
                     // 1. Sepetteki Ürünler
                     ListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      padding: EdgeInsets.zero,
                       itemCount: cartItems.length,
                       itemBuilder: (context, index) {
                         final item = cartItems[index];
@@ -326,40 +326,41 @@ class _CartPageState extends State<CartPage> {
 
   Widget _buildCartItemCard(CartProvider cartProvider, dynamic item, LanguageProvider langProvider) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.04),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
             child: (item.food.imageUrl != null && item.food.imageUrl.isNotEmpty)
                 ? Image.network(
                     item.food.imageUrl,
-                    width: 90,
-                    height: 90,
+                    width: 85,
+                    height: 85,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => Container(
-                      width: 90,
-                      height: 90,
+                      width: 85,
+                      height: 85,
                       color: const Color(0xFFF3F2F8),
                       child: const Icon(Icons.restaurant_menu, color: Color(0xFF2B0F6B), size: 28),
                     ),
                     loadingBuilder: (context, child, loadingProgress) {
                       if (loadingProgress == null) return child;
                       return Container(
-                        width: 90,
-                        height: 90,
+                        width: 85,
+                        height: 85,
                         color: const Color(0xFFF3F2F8),
                         child: const Center(
                           child: SizedBox(
@@ -372,21 +373,36 @@ class _CartPageState extends State<CartPage> {
                     },
                   )
                 : Container(
-                    width: 90,
-                    height: 90,
+                    width: 85,
+                    height: 85,
                     color: const Color(0xFFF3F2F8),
                     child: const Icon(Icons.restaurant_menu, color: Color(0xFF2B0F6B), size: 28),
                   ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   item.food.name,
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF130A2A)),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF130A2A)),
                 ),
+                if (item.food.description != null && item.food.description.toString().trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    item.food.description.toString().trim(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11.5,
+                      color: Colors.grey.shade600,
+                      fontWeight: FontWeight.w400,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 Text(
                   "${item.food.price.toStringAsFixed(2)} TMT",
@@ -398,23 +414,23 @@ class _CartPageState extends State<CartPage> {
                 ),
                 if (item.note != null && item.note!.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.only(top: 3),
                     child: Text(
                       "${langProvider.get('order_note')}: ${item.note}",
                       style: const TextStyle(
                         color: Colors.orange,
-                        fontSize: 12,
+                        fontSize: 11,
                         fontStyle: FontStyle.italic,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   decoration: BoxDecoration(
                     border: Border.all(color: Colors.grey.withOpacity(0.2)),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -425,10 +441,10 @@ class _CartPageState extends State<CartPage> {
                         onPressed: () => cartProvider.removeFromCart(item),
                       ),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         child: Text(
                           "${item.quantity}",
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF130A2A)),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF130A2A)),
                         ),
                       ),
                       _buildQuantityBtn(
