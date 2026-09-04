@@ -11,6 +11,7 @@ class Food {
   final bool isCampaign; // ✅ Kampanyalı mı
   final double? oldPrice; // ✅ Eski fiyatı
   final bool isDailyOffer; // ✅ Günün teklifi mi
+  final String category; // ✅ Kategori bilgisi (Pizza, Döner, Çorba, İçecek vb.)
 
   Food({
     required this.id,
@@ -21,6 +22,7 @@ class Food {
     this.isCampaign = false,
     this.oldPrice,
     this.isDailyOffer = false,
+    this.category = '',
   });
 
   Map<String, dynamic> toJson() => {
@@ -32,6 +34,7 @@ class Food {
     'isCampaign': isCampaign,
     'oldPrice': oldPrice,
     'isDailyOffer': isDailyOffer,
+    'category': category,
   };
 
   factory Food.fromJson(Map<String, dynamic> json) => Food(
@@ -43,6 +46,7 @@ class Food {
     isCampaign: json['isCampaign'] == true,
     oldPrice: (json['oldPrice'] as num?)?.toDouble(),
     isDailyOffer: json['isDailyOffer'] == true,
+    category: json['category'] ?? json['kategori'] ?? json['Kategori'] ?? '',
   );
 
   @override

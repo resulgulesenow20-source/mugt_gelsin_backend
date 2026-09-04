@@ -17,6 +17,302 @@ import 'package:mugut_gelsin/utils/distance_calculator.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart';
 import 'package:mugut_gelsin/providers/region_provider.dart';
 
+class MenuCategoryDef {
+  final String key;
+  final String emoji;
+  final IconData icon;
+  final String titleTm;
+  final String titleRu;
+  final String titleTr;
+
+  const MenuCategoryDef({
+    required this.key,
+    required this.emoji,
+    required this.icon,
+    required this.titleTm,
+    required this.titleRu,
+    required this.titleTr,
+  });
+
+  String getTitle(String langCode) {
+    if (langCode == 'TM') return titleTm;
+    if (langCode == 'RU') return titleRu;
+    return titleTr;
+  }
+}
+
+const List<MenuCategoryDef> kMenuCategories = [
+  MenuCategoryDef(
+    key: 'pizza',
+    emoji: '🍕',
+    icon: Icons.local_pizza_rounded,
+    titleTm: 'Pizzalar',
+    titleRu: 'Пицца',
+    titleTr: 'Pizzalar',
+  ),
+  MenuCategoryDef(
+    key: 'doner',
+    emoji: '🥙',
+    icon: Icons.kebab_dining_rounded,
+    titleTm: 'Dönerler & Dürümler',
+    titleRu: 'Донер и Шаурма',
+    titleTr: 'Döner & Dürüm',
+  ),
+  MenuCategoryDef(
+    key: 'burger',
+    emoji: '🍔',
+    icon: Icons.lunch_dining_rounded,
+    titleTm: 'Burgerler & Fast food',
+    titleRu: 'Бургеры и Фастфуд',
+    titleTr: 'Burgerler & Fast Food',
+  ),
+  MenuCategoryDef(
+    key: 'soup',
+    emoji: '🍲',
+    icon: Icons.soup_kitchen_rounded,
+    titleTm: 'Çorbalar',
+    titleRu: 'Супы',
+    titleTr: 'Çorbalar',
+  ),
+  MenuCategoryDef(
+    key: 'main',
+    emoji: '🥩',
+    icon: Icons.dinner_dining_rounded,
+    titleTm: 'Esasy tagamlar & Naharlar',
+    titleRu: 'Основные блюда',
+    titleTr: 'Ana Yemekler',
+  ),
+  MenuCategoryDef(
+    key: 'salad',
+    emoji: '🥗',
+    icon: Icons.eco_rounded,
+    titleTm: 'Salatlar',
+    titleRu: 'Салаты',
+    titleTr: 'Salatalar',
+  ),
+  MenuCategoryDef(
+    key: 'dessert',
+    emoji: '🍰',
+    icon: Icons.cake_rounded,
+    titleTm: 'Desertler & Süýjülikler',
+    titleRu: 'Десерты и Сладости',
+    titleTr: 'Tatlılar & Pastalar',
+  ),
+  MenuCategoryDef(
+    key: 'other',
+    emoji: '🍽️',
+    icon: Icons.restaurant_rounded,
+    titleTm: 'Başga tagamlar',
+    titleRu: 'Другие блюда',
+    titleTr: 'Diğer Yemekler',
+  ),
+  MenuCategoryDef(
+    key: 'drinks',
+    emoji: '🥤',
+    icon: Icons.local_drink_rounded,
+    titleTm: 'Içgiler',
+    titleRu: 'Напитки',
+    titleTr: 'İçecekler',
+  ),
+];
+
+String detectFoodCategory(Food food) {
+  final explicitCat = food.category.trim().toLowerCase();
+  final name = food.name.toLowerCase();
+  final desc = food.description.toLowerCase();
+  final text = "$explicitCat $name $desc";
+
+  // 1. Drinks / Içgiler (Checked first so drinks are never classified as meals)
+  if (explicitCat.contains('içgi') ||
+      explicitCat.contains('içecek') ||
+      explicitCat.contains('drink') ||
+      explicitCat.contains('напит') ||
+      explicitCat.contains('beverage') ||
+      text.contains('pepsi') ||
+      text.contains('coca') ||
+      text.contains('cola') ||
+      text.contains('fanta') ||
+      text.contains('sprite') ||
+      text.contains('fuse tea') ||
+      text.contains('fusetea') ||
+      text.contains('lipton') ||
+      text.contains('red bull') ||
+      text.contains('redbull') ||
+      text.contains('ayran') ||
+      text.contains('aýran') ||
+      text.contains('suw') ||
+      text.contains(' su ') ||
+      text.startsWith('su ') ||
+      text.contains('şire') ||
+      text.contains('sok') ||
+      text.contains('limonad') ||
+      text.contains('meyve suyu') ||
+      text.contains('kompot') ||
+      text.contains('çay') ||
+      text.contains('kofe') ||
+      text.contains('kahve') ||
+      text.contains('coffee') ||
+      text.contains('latte') ||
+      text.contains('cappuccino') ||
+      text.contains('espresso') ||
+      text.contains('borjomi') ||
+      text.contains('1 lt') ||
+      text.contains('1.5 lt') ||
+      text.contains('0.5 lt') ||
+      text.contains('0.33') ||
+      text.contains('2 lt') ||
+      text.contains('gazly') ||
+      text.contains('gazsyz') ||
+      text.contains('soda')) {
+    return 'drinks';
+  }
+
+  // 2. Pizza
+  if (explicitCat.contains('pizza') ||
+      explicitCat.contains('пицц') ||
+      text.contains('pizza') ||
+      text.contains('margarita') ||
+      text.contains('peperoni') ||
+      text.contains('pepperoni') ||
+      text.contains('mazzero') ||
+      text.contains('calzone')) {
+    return 'pizza';
+  }
+
+  // 3. Döner / Dürüm / Şawarma
+  if (explicitCat.contains('döner') ||
+      explicitCat.contains('doner') ||
+      explicitCat.contains('dürüm') ||
+      explicitCat.contains('durum') ||
+      explicitCat.contains('шаурм') ||
+      explicitCat.contains('донер') ||
+      text.contains('döner') ||
+      text.contains('doner') ||
+      text.contains('dürüm') ||
+      text.contains('durum') ||
+      text.contains('şawarma') ||
+      text.contains('shawarma') ||
+      text.contains('iskender') ||
+      text.contains('lawaş') ||
+      text.contains('lavash') ||
+      text.contains('tombik')) {
+    return 'doner';
+  }
+
+  // 4. Burger / Fast food / Sandviç
+  if (explicitCat.contains('burger') ||
+      explicitCat.contains('бургер') ||
+      explicitCat.contains('sandvi') ||
+      explicitCat.contains('sandwi') ||
+      text.contains('burger') ||
+      text.contains('hamburger') ||
+      text.contains('cheeseburger') ||
+      text.contains('çizburger') ||
+      text.contains('whopper') ||
+      text.contains('sandviç') ||
+      text.contains('sandwich') ||
+      text.contains('sandwiç') ||
+      text.contains('tost') ||
+      text.contains('hot dog') ||
+      text.contains('hotdog') ||
+      text.contains('nuggets') ||
+      text.contains('naggets')) {
+    return 'burger';
+  }
+
+  // 5. Soup / Çorbalar
+  if (explicitCat.contains('çorba') ||
+      explicitCat.contains('corba') ||
+      explicitCat.contains('soup') ||
+      explicitCat.contains('суп') ||
+      text.contains('çorba') ||
+      text.contains('corba') ||
+      text.contains('merjimek') ||
+      text.contains('mercimek') ||
+      text.contains('ezogelin') ||
+      text.contains('kelle paça') ||
+      text.contains('kelle paca') ||
+      text.contains('un aşy') ||
+      text.contains('dograma') ||
+      text.contains('toý çorba') ||
+      text.contains('sup') ||
+      text.contains('lagman')) {
+    return 'soup';
+  }
+
+  // 6. Salad / Salatlar
+  if (explicitCat.contains('salat') ||
+      explicitCat.contains('салат') ||
+      text.contains('salat') ||
+      text.contains('salata') ||
+      text.contains('sezar') ||
+      text.contains('caesar') ||
+      text.contains('çoban') ||
+      text.contains('akpamyk') ||
+      text.contains('vinegret') ||
+      text.contains('oliviye') ||
+      text.contains('zeytun') ||
+      text.contains('gavurdağı')) {
+    return 'salad';
+  }
+
+  // 7. Dessert / Süýjülikler / Tatlılar
+  if (explicitCat.contains('desert') ||
+      explicitCat.contains('tatlı') ||
+      explicitCat.contains('tatli') ||
+      explicitCat.contains('десерт') ||
+      explicitCat.contains('süýji') ||
+      text.contains('desert') ||
+      text.contains('tatlı') ||
+      text.contains('tatli') ||
+      text.contains('süýji') ||
+      text.contains('süýjülik') ||
+      text.contains('tort') ||
+      text.contains('pasta') ||
+      text.contains('künefe') ||
+      text.contains('kunefe') ||
+      text.contains('baklava') ||
+      text.contains('dondurma') ||
+      text.contains('cheesecake') ||
+      text.contains('puding') ||
+      text.contains('waffle') ||
+      text.contains('keks') ||
+      text.contains('donut')) {
+    return 'dessert';
+  }
+
+  // 8. Main Meals / Esasy tagamlar
+  if (explicitCat.contains('nahar') ||
+      explicitCat.contains('tagam') ||
+      explicitCat.contains('yemek') ||
+      explicitCat.contains('kebap') ||
+      explicitCat.contains('kebab') ||
+      text.contains('kebap') ||
+      text.contains('kebab') ||
+      text.contains('şiş') ||
+      text.contains('lülä') ||
+      text.contains('pilaw') ||
+      text.contains('palow') ||
+      text.contains('aş') ||
+      text.contains('etli') ||
+      text.contains('towuk') ||
+      text.contains('tavuk') ||
+      text.contains('pirzola') ||
+      text.contains('köfte') ||
+      text.contains('biftek') ||
+      text.contains('manti') ||
+      text.contains('mantı') ||
+      text.contains('somsa') ||
+      text.contains('gutap') ||
+      text.contains('fitçi') ||
+      text.contains('steak') ||
+      text.contains('grill')) {
+    return 'main';
+  }
+
+  return 'other';
+}
+
 class RestaurantDetailPage extends StatefulWidget {
   final Restaurant restaurant;
   const RestaurantDetailPage({super.key, required this.restaurant});
@@ -28,6 +324,7 @@ class RestaurantDetailPage extends StatefulWidget {
 class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
   late Restaurant _currentRestaurant;
   StreamSubscription? _restaurantSub;
+  String _selectedCategoryKey = 'all';
 
   String _getHoursLabel(String langCode) {
     switch (langCode) {
@@ -669,20 +966,43 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
 
                   // Menu Section Title
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
-                    child: Text(
-                      langProvider.translate('highlights'),
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontWeight: FontWeight.w900,
-                        fontSize: 20,
-                        color: Color(0xFF1E0A45),
-                        letterSpacing: -0.5,
-                      ),
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          langProvider.selectedLang == 'TM'
+                              ? 'Menýu'
+                              : (langProvider.selectedLang == 'RU' ? 'Меню' : 'Menü'),
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.w900,
+                            fontSize: 21,
+                            color: Color(0xFF1E0A45),
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEDE9FE),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            "${_currentRestaurant.menu.length} ${langProvider.selectedLang == 'TM' ? 'tagam' : (langProvider.selectedLang == 'RU' ? 'блюд' : 'ürün')}",
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF5D24C6),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
 
-                  // Menu List
+                  // Menu List with Dynamic Categories
                   Builder(
                     builder: (context) {
                       final addressProvider = context.watch<AddressProvider>();
@@ -702,22 +1022,41 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                       
                       final activeZone = _currentRestaurant.getActiveZone(userLat, userLng, userRegion: currentRegion, userDistrict: currentDistrict);
                       double displayMinOrder = activeZone != null ? activeZone.minOrder : _currentRestaurant.minOrderAmount;
-                      return ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        itemCount: _currentRestaurant.menu.length,
-                        itemBuilder: (context, index) {
-                          final food = _currentRestaurant.menu[index];
-                          return FoodCard(
-                            food: food,
-                            restaurantId: _currentRestaurant.id,
-                            restaurantName: _currentRestaurant.name,
-                            minOrderAmount: displayMinOrder,
-                            deliveryFee: 0.0,
-                            restaurantIsOpen: _currentRestaurant.isOpen,
-                          );
-                        },
+
+                      // Group foods by category
+                      final Map<String, List<Food>> groupedFoods = {};
+                      for (var cat in kMenuCategories) {
+                        groupedFoods[cat.key] = [];
+                      }
+
+                      for (var food in _currentRestaurant.menu) {
+                        final catKey = detectFoodCategory(food);
+                        if (!groupedFoods.containsKey(catKey)) {
+                          groupedFoods[catKey] = [];
+                        }
+                        groupedFoods[catKey]!.add(food);
+                      }
+
+                      // Ordered list of available categories
+                      final availableCategories = kMenuCategories
+                          .where((c) => (groupedFoods[c.key]?.isNotEmpty ?? false))
+                          .toList();
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Horizontal Category Bar
+                          _buildCategorySelector(langProvider, availableCategories, groupedFoods),
+                          
+                          // Menu List
+                          _buildMenuList(
+                            context,
+                            langProvider,
+                            availableCategories,
+                            groupedFoods,
+                            displayMinOrder,
+                          ),
+                        ],
                       );
                     },
                   ),
@@ -728,6 +1067,274 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildCategorySelector(
+    LanguageProvider langProvider,
+    List<MenuCategoryDef> availableCategories,
+    Map<String, List<Food>> groupedFoods,
+  ) {
+    if (availableCategories.isEmpty) return const SizedBox.shrink();
+
+    final allTitle = langProvider.selectedLang == 'TM'
+        ? 'Ählisi'
+        : (langProvider.selectedLang == 'RU' ? 'Все' : 'Tümü');
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        itemCount: availableCategories.length + 1,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            final isSelected = _selectedCategoryKey == 'all';
+            return _buildCategoryChip(
+              isSelected: isSelected,
+              label: allTitle,
+              count: _currentRestaurant.menu.length,
+              emoji: '🌟',
+              onTap: () => setState(() => _selectedCategoryKey = 'all'),
+            );
+          }
+
+          final cat = availableCategories[index - 1];
+          final isSelected = _selectedCategoryKey == cat.key;
+          final count = groupedFoods[cat.key]?.length ?? 0;
+
+          return _buildCategoryChip(
+            isSelected: isSelected,
+            label: cat.getTitle(langProvider.selectedLang),
+            count: count,
+            emoji: cat.emoji,
+            onTap: () => setState(() => _selectedCategoryKey = cat.key),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildCategoryChip({
+    required bool isSelected,
+    required String label,
+    required int count,
+    required String emoji,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFF2B0F6B) : Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: isSelected ? const Color(0xFF2B0F6B) : const Color(0xFFE5E7EB),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: isSelected
+                    ? const Color(0xFF2B0F6B).withValues(alpha: 0.25)
+                    : Colors.black.withValues(alpha: 0.02),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(emoji, style: const TextStyle(fontSize: 14)),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? Colors.white : const Color(0xFF1E0A45),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? Colors.white.withValues(alpha: 0.22)
+                      : const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  "$count",
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: isSelected ? Colors.white : const Color(0xFF6B7280),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategorySectionHeader(String emoji, String title, int count) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEDE9FE),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(emoji, style: const TextStyle(fontSize: 16)),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            title,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontWeight: FontWeight.w900,
+              fontSize: 17,
+              color: Color(0xFF1E0A45),
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF3F4F6),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              "$count",
+              style: const TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF6B7280),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMenuList(
+    BuildContext context,
+    LanguageProvider langProvider,
+    List<MenuCategoryDef> availableCategories,
+    Map<String, List<Food>> groupedFoods,
+    double displayMinOrder,
+  ) {
+    if (_currentRestaurant.menu.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Center(
+          child: Column(
+            children: [
+              Icon(Icons.restaurant_rounded, size: 48, color: Colors.grey.shade300),
+              const SizedBox(height: 12),
+              Text(
+                langProvider.selectedLang == 'TM'
+                    ? 'Menýu heniz goşulmadyk'
+                    : (langProvider.selectedLang == 'RU' ? 'Меню пока пусто' : 'Henüz menü eklenmemiş'),
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  color: Colors.grey.shade500,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_selectedCategoryKey != 'all') {
+      final foods = groupedFoods[_selectedCategoryKey] ?? [];
+      if (foods.isEmpty) {
+        return Padding(
+          padding: const EdgeInsets.all(32.0),
+          child: Center(
+            child: Text(
+              langProvider.selectedLang == 'TM'
+                  ? 'Bu kategoriýada tagam ýok'
+                  : 'Bu kategoride ürün bulunamadı',
+              style: TextStyle(fontFamily: 'Inter', color: Colors.grey.shade500),
+            ),
+          ),
+        );
+      }
+      return ListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        itemCount: foods.length,
+        itemBuilder: (context, index) {
+          final food = foods[index];
+          return FoodCard(
+            food: food,
+            restaurantId: _currentRestaurant.id,
+            restaurantName: _currentRestaurant.name,
+            minOrderAmount: displayMinOrder,
+            deliveryFee: 0.0,
+            restaurantIsOpen: _currentRestaurant.isOpen,
+          );
+        },
+      );
+    }
+
+    // "All" view -> Sections with headers, Drinks always at bottom
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: availableCategories.map((cat) {
+        final foods = groupedFoods[cat.key] ?? [];
+        if (foods.isEmpty) return const SizedBox.shrink();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildCategorySectionHeader(
+              cat.emoji,
+              cat.getTitle(langProvider.selectedLang),
+              foods.length,
+            ),
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              itemCount: foods.length,
+              itemBuilder: (context, index) {
+                final food = foods[index];
+                return FoodCard(
+                  food: food,
+                  restaurantId: _currentRestaurant.id,
+                  restaurantName: _currentRestaurant.name,
+                  minOrderAmount: displayMinOrder,
+                  deliveryFee: 0.0,
+                  restaurantIsOpen: _currentRestaurant.isOpen,
+                );
+              },
+            ),
+          ],
+        );
+      }).toList(),
     );
   }
 

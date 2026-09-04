@@ -316,6 +316,7 @@ class ApiService {
              imageUrl: foodImageUrl,
              isCampaign: item['isCampaign'] == true || item['is_campaign'] == true,
              oldPrice: double.tryParse(item['oldPrice']?.toString() ?? item['old_price']?.toString() ?? ''),
+             category: item['category']?.toString() ?? item['kategori']?.toString() ?? item['Kategori']?.toString() ?? '',
           );
         }
         return Food(id: 'unknown', name: 'Bilinmeyen Ürün', description: '', price: 0.0, imageUrl: '');
