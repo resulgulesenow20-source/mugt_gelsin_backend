@@ -383,57 +383,32 @@ class _HomePageState extends State<HomePage> {
                               ),
                               // Orta: Logo
                               Padding(
-                                padding: const EdgeInsets.only(left: 10.0),
-                                child: Column(
+                                padding: const EdgeInsets.only(left: 6.0),
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.center,
-                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Transform.translate(
-                                      offset: const Offset(-5.0, 0),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment: CrossAxisAlignment.center,
-                                        children: [
-                                          Padding(
-                                            padding: const EdgeInsets.only(right: 4.0, top: 6.0),
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment: CrossAxisAlignment.end,
-                                              children: [
-                                                Container(width: 9, height: 3, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(1.5))),
-                                                const SizedBox(height: 2.5),
-                                                Container(width: 6, height: 3, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(1.5))),
-                                                const SizedBox(height: 2.5),
-                                                Container(width: 12, height: 3, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(1.5))),
-                                              ],
-                                            ),
-                                          ),
-                                          Text(
-                                            "m",
-                                            style: GoogleFonts.nunito(
-                                              color: const Color(0xFF6BCC5E),
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 34,
-                                              height: 0.9,
-                                              letterSpacing: -1.5,
-                                            ),
-                                          ),
-                                        ],
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Image.asset(
+                                        'assets/images/app_logo.png',
+                                        width: 34,
+                                        height: 34,
+                                        fit: BoxFit.cover,
                                       ),
                                     ),
+                                    const SizedBox(width: 8),
                                     RichText(
                                       text: TextSpan(
                                         style: GoogleFonts.nunito(
                                           fontWeight: FontWeight.w900,
-                                          fontSize: 22,
-                                          height: 0.85,
-                                          letterSpacing: -0.8,
+                                          fontSize: 21,
+                                          height: 1.0,
+                                          letterSpacing: -0.5,
                                         ),
                                         children: const [
-                                          TextSpan(text: "gels", style: TextStyle(color: Color(0xFF6BCC5E))),
-                                          TextSpan(text: "i", style: TextStyle(color: Color(0xFFFFC824))),
-                                          TextSpan(text: "n", style: TextStyle(color: Color(0xFF6BCC5E))),
+                                          TextSpan(text: "mugt", style: TextStyle(color: Colors.white)),
+                                          TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
                                         ],
                                       ),
                                     ),

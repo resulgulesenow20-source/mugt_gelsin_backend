@@ -187,7 +187,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
               child: Text(
                 "m",
                 style: GoogleFonts.nunito(
-                  color: const Color(0xFF6BCC5E),
+                  color: const Color(0xFFFFD500), // Yellow lowercase m
                   fontWeight: FontWeight.w900,
                   fontSize: 62,
                   height: 0.9,
@@ -246,28 +246,28 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
               children: [
                 _buildWalkingLetter(
                   char: "g",
-                  color: const Color(0xFF6BCC5E),
+                  color: Colors.white,
                   beginInterval: 0.32,
                   endInterval: 0.62,
                   fromLeft: true,
                 ),
                 _buildWalkingLetter(
                   char: "e",
-                  color: const Color(0xFF6BCC5E),
+                  color: Colors.white,
                   beginInterval: 0.40,
                   endInterval: 0.70,
                   fromLeft: false,
                 ),
                 _buildWalkingLetter(
                   char: "l",
-                  color: const Color(0xFF6BCC5E),
+                  color: Colors.white,
                   beginInterval: 0.48,
                   endInterval: 0.78,
                   fromLeft: true,
                 ),
                 _buildWalkingLetter(
                   char: "s",
-                  color: const Color(0xFFFFC824),
+                  color: const Color(0xFFFFD500),
                   beginInterval: 0.56,
                   endInterval: 0.86,
                   fromLeft: false,
@@ -275,14 +275,14 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
                 ),
                 _buildWalkingLetter(
                   char: "i",
-                  color: const Color(0xFF6BCC5E),
+                  color: const Color(0xFFFFD500),
                   beginInterval: 0.64,
                   endInterval: 0.92,
                   fromLeft: false,
                 ),
                 _buildWalkingLetter(
                   char: "n",
-                  color: const Color(0xFF6BCC5E),
+                  color: Colors.white,
                   beginInterval: 0.72,
                   endInterval: 0.98,
                   fromLeft: true,

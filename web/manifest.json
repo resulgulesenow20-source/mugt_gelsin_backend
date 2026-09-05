@@ -1,11 +1,11 @@
 {
-    "name": "mugut_gelsin",
-    "short_name": "mugut_gelsin",
+    "name": "Mugt Gelsin",
+    "short_name": "Mugt Gelsin",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#2B0F6B",
     "theme_color": "#2B0F6B",
-    "description": "A new Flutter project.",
+    "description": "Mugt Gelsin - 25 TMT Sowgat Balans we Mugt Eltip Bermek",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
