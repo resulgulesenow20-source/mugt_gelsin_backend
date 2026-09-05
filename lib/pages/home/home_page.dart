@@ -35,7 +35,9 @@ import 'package:mugut_gelsin/pages/home/category_restaurants_page.dart';
 import 'package:mugut_gelsin/providers/region_provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart';
 import 'package:mugut_gelsin/pages/home/widgets/region_selection_dialog.dart';
+import 'package:mugut_gelsin/pages/home/widgets/guest_welcome_overlay.dart';
 import 'package:mugut_gelsin/utils/distance_helper.dart';
+import 'package:mugut_gelsin/utils/region_filter_helper.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -69,20 +71,7 @@ class _HomePageState extends State<HomePage> {
   }
   
   String _normalizeString(String text) {
-    String normalized = text.toLowerCase()
-        .replaceAll('ı', 'i')
-        .replaceAll('ö', 'o')
-        .replaceAll('ü', 'u')
-        .replaceAll('ş', 's')
-        .replaceAll('ğ', 'g')
-        .replaceAll('ç', 'c')
-        .replaceAll('ä', 'a')
-        .replaceAll('ý', 'y');
-        
-    if (normalized.contains('askabat')) {
-      normalized = normalized.replaceAll('askabat', 'asgabat');
-    }
-    return normalized;
+    return RegionFilterHelper.normalize(text);
   }
 
   void _showAllFoods() {
@@ -105,7 +94,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _loadData(); // âœ… Veriyi servisten çek
+    _loadData(); // ✅ Veriyi servisten çek
     
     // Adresleri de yükle ki ana sayfada hemen görüksün
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -126,8 +115,23 @@ class _HomePageState extends State<HomePage> {
         final hasSavedAddress = authProvider.isLoggedIn && addressProvider.addresses.isNotEmpty;
         final hasSavedRegion = regionProvider.selectedGuestRegion != null && regionProvider.selectedGuestRegion!.isNotEmpty;
         
-        // Show region selection ONLY on very first entry if no address and no saved region exists
-        if (!hasSavedAddress && !hasSavedRegion) {
+        if (!authProvider.isLoggedIn) {
+          // Kullanıcı giriş yapmamışsa İLK GİRİŞTE kayıt / telefon karşılama ekranını aç
+          await Future.delayed(const Duration(milliseconds: 600));
+          if (!mounted) return;
+          
+          await GuestWelcomeOverlay.show(context);
+          
+          // Karşılama ekranı kapatıldıktan sonra (veya kayıt sonrası) henüz bölge seçilmemişse bölge seçiciyi aç
+          if (mounted) {
+            final updatedHasSavedRegion = regionProvider.selectedGuestRegion != null && regionProvider.selectedGuestRegion!.isNotEmpty;
+            final updatedHasSavedAddress = authProvider.isLoggedIn && addressProvider.addresses.isNotEmpty;
+            if (!updatedHasSavedAddress && !updatedHasSavedRegion) {
+              RegionSelectionDialog.show(context);
+            }
+          }
+        } else if (!hasSavedAddress && !hasSavedRegion) {
+          // Giriş yapmış kullanıcı için kayıtlı adres ve bölge yoksa bölge seçiciyi aç
           RegionSelectionDialog.show(context);
         }
       }
@@ -135,107 +139,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   List<Restaurant> _getRegionFilteredRestaurants(List<Restaurant> sourceList) {
-    final addressProvider = context.read<AddressProvider>();
-    final regionProvider = context.read<RegionProvider>();
-    final authProvider = context.read<AuthProvider>();
-    
-    String? currentRegion;
-    String? currentDistrict;
-    double? userLat;
-    double? userLng;
-
-    if (authProvider.isLoggedIn && addressProvider.defaultAddress != null) {
-      currentRegion = addressProvider.defaultAddress!.city;
-      currentDistrict = addressProvider.defaultAddress!.district;
-      userLat = addressProvider.defaultAddress!.latitude;
-      userLng = addressProvider.defaultAddress!.longitude;
-    } else {
-      currentRegion = regionProvider.selectedGuestRegion;
-      currentDistrict = regionProvider.selectedGuestDistrict;
-    }
-    
-    if ((currentRegion == null || currentRegion.isEmpty) && 
-        (currentDistrict == null || currentDistrict.isEmpty)) {
-      return sourceList;
-    }
-    
-    final normRegion = currentRegion != null ? _normalizeString(currentRegion) : '';
-    final normDistrict = currentDistrict != null ? _normalizeString(currentDistrict) : '';
-
-    // GPS koordinatları yoksa şehir/etrap merkezini alarak 170 km hatalı mesafe hesaplarını önle
-    if (userLat == null || userLng == null) {
-      final fallbackCoords = DistanceHelper.getCityCoordinates(normDistrict.isNotEmpty ? normDistrict : normRegion);
-      userLat = fallbackCoords.$1;
-      userLng = fallbackCoords.$2;
-    }
-
-    return sourceList.where((r) {
-      final normCity = _normalizeString(r.city);
-      final normAddress = _normalizeString(r.address);
-      final List<String> normDeliveryDistricts = r.deliveryDistricts.map((d) => _normalizeString(d)).toList();
-      final List<String> normZoneNames = r.deliveryZones.map((z) => _normalizeString(z.name)).toList();
-
-      // 1. ÖZEL ETRAP / İLÇE FİLTRESİ (Kullanıcı "Serdar", "Balkanabat", "Bereket" vb. bir etrap seçtiyse)
-      if (normDistrict.isNotEmpty) {
-        // A. Restoran panelinden "Bolgeler" veya "deliveryDistricts" olarak bu bölge/etrap seçilmiş mi?
-        bool deliversToDistrict = normDeliveryDistricts.any((d) => 
-            d == normDistrict || d.contains(normDistrict) || normDistrict.contains(d)) ||
-            normZoneNames.any((z) => 
-            z == normDistrict || z.contains(normDistrict) || normDistrict.contains(z));
-
-        // B. Restoran panelinden haritada çizilen poligon teslimat bölgesinin içinde mi?
-        bool inPolygonZone = r.deliveryZones.any((z) => 
-            z.polygonPoints.isNotEmpty && 
-            DistanceHelper.isPointInPolygon(userLat!, userLng!, z.polygonPoints));
-
-        if (deliversToDistrict || inPolygonZone) {
-          return true; // Restoran panelinden bu bölgeye teslimat açılmışsa kesinlikle göster
-        }
-
-        // C. Restoran panelinde belirli teslimat bölgeleri/etrap seçilmişse ve bu bölge onların içinde yoksa REDDET
-        if (normDeliveryDistricts.isNotEmpty || normZoneNames.isNotEmpty) {
-          return false;
-        }
-
-        // D. Restoran panelinde hiçbir özel bölge seçilmemişse, restoranın kendi bulunduğu konum bu etrap ile aynı mı?
-        bool locatedInDistrict = normCity == normDistrict || 
-                                 normCity.contains(normDistrict) || 
-                                 normDistrict.contains(normCity) || 
-                                 normAddress.contains(normDistrict);
-
-        if (locatedInDistrict) {
-          return true;
-        }
-
-        // E. Mesafe Kontrolü: Restoran başka bir şehirde ise (örn: 170 km uzaktaki Balkanabat), REDDET!
-        double resLat = r.latitude ?? DistanceHelper.getCityCoordinates(normCity).$1;
-        double resLng = r.longitude ?? DistanceHelper.getCityCoordinates(normCity).$2;
-        double distKm = DistanceHelper.calculateDistance(userLat!, userLng!, resLat, resLng);
-
-        // Şehirler arası teslimat olmayacağı için max yerel menzil 25 km
-        if (distKm > 25.0) {
-          return false;
-        }
-
-        if (normRegion.isNotEmpty && (normCity.contains(normRegion) || normRegion.contains(normCity))) {
-          return true;
-        }
-
-        return false;
-      }
-
-      // 2. GENEL WELAÝAT / BÖLGE FİLTRESİ (Kullanıcı sadece welaýat seçtiyse)
-      if (normRegion.isNotEmpty) {
-        bool matchesRegion = normCity.contains(normRegion) || 
-                             normRegion.contains(normCity) || 
-                             normAddress.contains(normRegion) ||
-                             normDeliveryDistricts.any((d) => d.contains(normRegion) || normRegion.contains(d)) ||
-                             normZoneNames.any((d) => d.contains(normRegion) || normRegion.contains(d));
-        if (!matchesRegion) return false;
-      }
-
-      return true;
-    }).toList();
+    return RegionFilterHelper.filterRestaurants(
+      restaurants: sourceList,
+      context: context,
+    );
   }
 
   List<Restaurant> get _currentDisplayedRestaurants {
@@ -359,13 +266,13 @@ class _HomePageState extends State<HomePage> {
         displayedRestaurants = List<Restaurant>.from(allRestaurants);
       });
     } else {
-      // Diğer kategorilerde yeni sayfaya git
+      // Diğer kategorilerde yeni sayfaya git (aktif şehre göre filtrelenmiş restoranları gönder)
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (context) => CategoryRestaurantsPage(
             categoryName: categoryName,
-            allRestaurants: allRestaurants,
+            allRestaurants: _getRegionFilteredRestaurants(allRestaurants),
           ),
         ),
       );
@@ -662,7 +569,7 @@ class _HomePageState extends State<HomePage> {
                                             MaterialPageRoute(
                                               builder: (context) => AllCategoriesPage(
                                                 categories: _topCategories,
-                                                allRestaurants: allRestaurants,
+                                                allRestaurants: _getRegionFilteredRestaurants(allRestaurants),
                                                 onCategorySelected: _filterByCategory,
                                               ),
                                             ),

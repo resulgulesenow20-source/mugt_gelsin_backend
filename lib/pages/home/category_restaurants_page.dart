@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:mugut_gelsin/pages/home/widgets/restaurant_grid.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
-import 'package:mugut_gelsin/pages/home/widgets/home_empty_state.dart';
+import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/utils/region_filter_helper.dart';
+import 'package:provider/provider.dart';
 
-class CategoryRestaurantsPage extends StatefulWidget {
+class CategoryRestaurantsPage extends StatelessWidget {
   final String categoryName;
   final List<Restaurant> allRestaurants;
 
@@ -15,47 +17,44 @@ class CategoryRestaurantsPage extends StatefulWidget {
   });
 
   @override
-  State<CategoryRestaurantsPage> createState() => _CategoryRestaurantsPageState();
-}
+  Widget build(BuildContext context) {
+    final langProvider = Provider.of<LanguageProvider>(context);
 
-class _CategoryRestaurantsPageState extends State<CategoryRestaurantsPage> {
-  List<Restaurant> _filteredRestaurants = [];
+    // 1. Önce aktif şehir/bölgeye göre filtrele (listen: true ile konum değişirse sayfa anında güncellenir)
+    final regionFiltered = RegionFilterHelper.filterRestaurants(
+      restaurants: allRestaurants,
+      context: context,
+      listen: true,
+    );
 
-  @override
-  void initState() {
-    super.initState();
-    _filterData();
-  }
+    // 2. Kategori adına veya menü içeriğine göre filtrele
+    final query = RegionFilterHelper.normalize(categoryName);
+    final List<Restaurant> filteredRestaurants;
 
-  String _normalizeString(String text) {
-    return text.toLowerCase()
-        .replaceAll('ı', 'i')
-        .replaceAll('ö', 'o')
-        .replaceAll('ü', 'u')
-        .replaceAll('ş', 's')
-        .replaceAll('ğ', 'g')
-        .replaceAll('ç', 'c');
-  }
-
-  void _filterData() {
-    final query = _normalizeString(widget.categoryName);
-    
-    if (widget.categoryName.toLowerCase() == "hepsi") {
-      _filteredRestaurants = List.from(widget.allRestaurants);
+    if (categoryName.toLowerCase() == "hepsi") {
+      filteredRestaurants = List.from(regionFiltered);
     } else {
-      _filteredRestaurants = widget.allRestaurants.where((res) {
-        final catMatch = _normalizeString(res.category).contains(query);
+      filteredRestaurants = regionFiltered.where((res) {
+        final catMatch = RegionFilterHelper.normalize(res.category).contains(query);
         final foodMatch = res.menu.any((food) => 
-          _normalizeString(food.name).contains(query) || 
-          _normalizeString(food.description).contains(query)
+          RegionFilterHelper.normalize(food.name).contains(query) || 
+          RegionFilterHelper.normalize(food.description).contains(query)
         );
         return catMatch || foodMatch;
       }).toList();
     }
-  }
 
-  @override
-  Widget build(BuildContext context) {
+    final isTurkmen = langProvider.selectedLang == 'TM';
+    final isRussian = langProvider.selectedLang == 'RU';
+
+    final emptyMessage = isTurkmen
+        ? "Bu kategoriýada restoran tapylmady."
+        : (isRussian ? "В этой категории ресторанов не найдено." : "Bu kategoride restoran bulunamadı.");
+
+    final backButtonText = isTurkmen
+        ? "Yza dolan"
+        : (isRussian ? "Назад" : "Geri Dön");
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -67,7 +66,7 @@ class _CategoryRestaurantsPageState extends State<CategoryRestaurantsPage> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          widget.categoryName.toUpperCase(),
+          categoryName.toUpperCase(),
           style: const TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.w800,
@@ -76,7 +75,7 @@ class _CategoryRestaurantsPageState extends State<CategoryRestaurantsPage> {
           ),
         ),
       ),
-      body: _filteredRestaurants.isEmpty
+      body: filteredRestaurants.isEmpty
           ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -84,7 +83,7 @@ class _CategoryRestaurantsPageState extends State<CategoryRestaurantsPage> {
                   Icon(Icons.search_off_rounded, size: 80, color: Colors.grey.shade400),
                   const SizedBox(height: 16),
                   Text(
-                    "Bu kategoride restoran bulunamadı.",
+                    emptyMessage,
                     style: TextStyle(
                       fontSize: 16,
                       color: Colors.grey.shade600,
@@ -99,7 +98,7 @@ class _CategoryRestaurantsPageState extends State<CategoryRestaurantsPage> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                     ),
-                    child: const Text("Geri Dön", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    child: Text(backButtonText, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   )
                 ],
               ),
@@ -108,7 +107,7 @@ class _CategoryRestaurantsPageState extends State<CategoryRestaurantsPage> {
               child: Column(
                 children: [
                   const SizedBox(height: 16),
-                  RestaurantGrid(restaurants: _filteredRestaurants),
+                  RestaurantGrid(restaurants: filteredRestaurants),
                   const SizedBox(height: 40),
                 ],
               ),

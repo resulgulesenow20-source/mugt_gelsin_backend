@@ -38,17 +38,7 @@ class _MainScreenState extends State<MainScreen> {
     // ✅ Navigasyon sinyallerini dinle
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final navProvider = context.read<NavigationProvider>();
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
-
-      // Uygulama açıldıktan 5 saniye sonra kullanıcı giriş yapmamışsa karşılama ekranını göster
-      if (!authProvider.isLoggedIn) {
-        Future.delayed(const Duration(seconds: 5), () {
-          if (mounted && !authProvider.isLoggedIn) {
-            GuestWelcomeOverlay.show(context);
-          }
-        });
-      }
-
+      // Navigasyon bildirimlerini dinle
       navProvider.addListener(() {
         if (!mounted) return;
         final orderId = navProvider.orderToTrack;

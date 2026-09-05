@@ -9,18 +9,14 @@ import 'package:mugut_gelsin/pages/auth/register_page.dart';
 class GuestWelcomeOverlay extends StatefulWidget {
   const GuestWelcomeOverlay({super.key});
 
-  static void show(BuildContext context) {
-    showModalBottomSheet(
+  static Future<void> show(BuildContext context) {
+    return showDialog(
       context: context,
-      isScrollControlled: true,
-      isDismissible: false,
-      enableDrag: false,
-      backgroundColor: Colors.transparent,
+      barrierDismissible: true,
+      useRootNavigator: true,
+      barrierColor: Colors.black.withOpacity(0.55),
       builder: (context) {
-        return Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          child: const GuestWelcomeOverlay(),
-        );
+        return const GuestWelcomeOverlay();
       },
     );
   }
@@ -32,6 +28,8 @@ class GuestWelcomeOverlay extends StatefulWidget {
 class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
   final _phoneController = TextEditingController();
   final _codeController = TextEditingController();
+  final FocusNode _phoneFocusNode = FocusNode();
+  final FocusNode _codeFocusNode = FocusNode();
   bool _isLoading = false;
   bool _codeSent = false;
   String _selectedRegion = "Aşkabat"; // Default region
@@ -47,6 +45,8 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
 
   @override
   void dispose() {
+    _phoneFocusNode.dispose();
+    _codeFocusNode.dispose();
     _phoneController.dispose();
     _codeController.dispose();
     super.dispose();
@@ -111,7 +111,7 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
       await regionProvider.setGuestRegion(_selectedRegion);
       
       if (mounted) {
-        Navigator.pop(context); // Close the bottom sheet
+        Navigator.of(context, rootNavigator: true).pop(); // Close dialog
       }
     } catch (e) {
       if (mounted) {
@@ -140,259 +140,297 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
       }
     }
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(32),
-          topRight: Radius.circular(32),
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      elevation: 0,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 400),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF2E1A47).withOpacity(0.22),
+              blurRadius: 30,
+              offset: const Offset(0, 12),
+            ),
+          ],
         ),
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Drag handle
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 24),
-            
-            // Close Button Row
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.close, color: Colors.black54),
-                  onPressed: () => Navigator.pop(context),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                )
-              ],
-            ),
-            
-            // Language Toggle
-            Container(
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade200),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Top Bar: Language Toggle on left, Close button on right
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildLangButton(context, 'TM', 'TM', '+993'),
-                  _buildLangButton(context, 'RU', 'RU', '+7'),
+                  // Language Toggle
+                  Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey.shade200),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildLangButton(context, 'TM', 'TM', '+993'),
+                        _buildLangButton(context, 'RU', 'RU', '+7'),
+                      ],
+                    ),
+                  ),
+
+                  // Close Button with generous touch area
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => Navigator.of(context, rootNavigator: true).pop(),
+                      borderRadius: BorderRadius.circular(24),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.close_rounded, color: Colors.black87, size: 22),
+                      ),
+                    ),
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(height: 32),
-            
-            // Title
-            Text(
-              _codeSent ? langProvider.get('verify_code') : "Hoş geldiňiz",
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 28,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF2E1A47),
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 8),
-            
-            // Subtitle
-            Text(
-              _codeSent 
-                ? langProvider.get('sms_sent_to').replaceAll('{phone}', "$_countryCode${_phoneController.text}") 
-                : "Sargytlaryňyz gapyňyza çalt we ýyly gelsin.",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 32),
-            
-            // Input Field
-            if (!_codeSent) 
+              const SizedBox(height: 20),
+
+              // App Icon / Graphic Badge
               Container(
-                height: 56,
+                width: 60,
+                height: 60,
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(16),
+                  color: const Color(0xFFFFD500).withOpacity(0.2),
+                  shape: BoxShape.circle,
                 ),
-                child: Row(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        _countryCode,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF2E1A47),
+                child: const Icon(
+                  Icons.phone_android_rounded,
+                  color: Color(0xFF2E1A47),
+                  size: 32,
+                ),
+              ),
+              const SizedBox(height: 16),
+              
+              // Title
+              Text(
+                _codeSent ? langProvider.get('verify_code') : "Hoş geldiňiz",
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF2E1A47),
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+              
+              // Subtitle
+              Text(
+                _codeSent 
+                  ? langProvider.get('sms_sent_to').replaceAll('{phone}', "$_countryCode${_phoneController.text}") 
+                  : "Sargytlaryňyz gapyňyza çalt we ýyly gelsin.",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 14,
+                  color: Colors.grey[600],
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 24),
+              
+              // Input Field
+              if (!_codeSent) 
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _phoneFocusNode.requestFocus(),
+                  child: Container(
+                    height: 56,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey.shade300, width: 1.2),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Text(
+                            _countryCode,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF2E1A47),
+                            ),
+                          ),
+                        ),
+                        Container(width: 1, height: 24, color: Colors.grey.shade300),
+                        const Padding(
+                          padding: EdgeInsets.only(left: 12, right: 8),
+                          child: Icon(Icons.phone_rounded, color: Color(0xFF6B528B), size: 20),
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: _phoneController,
+                            focusNode: _phoneFocusNode,
+                            keyboardType: TextInputType.phone,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF2E1A47),
+                            ),
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              hintText: langProvider.translate('phone_hint') != 'phone_hint' ? langProvider.translate('phone_hint') : "Telefon belgiňiz",
+                              hintStyle: TextStyle(
+                                fontFamily: 'Inter',
+                                color: Colors.grey[400],
+                                fontWeight: FontWeight.normal,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else 
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _codeFocusNode.requestFocus(),
+                  child: Container(
+                    height: 56,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey.shade300, width: 1.2),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: TextField(
+                      controller: _codeController,
+                      focusNode: _codeFocusNode,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      maxLength: 6,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF2E1A47),
+                        letterSpacing: 8,
+                      ),
+                      decoration: InputDecoration(
+                        counterText: "",
+                        border: InputBorder.none,
+                        hintText: "******",
+                        hintStyle: TextStyle(
+                          color: Colors.grey[300],
+                          letterSpacing: 8,
                         ),
                       ),
                     ),
-                    Container(width: 1, height: 24, color: Colors.grey.shade300),
-                    const Padding(
-                      padding: EdgeInsets.only(left: 16, right: 8),
-                      child: Icon(Icons.phone_rounded, color: Color(0xFF6B528B), size: 20),
+                  ),
+                ),
+                
+              const SizedBox(height: 20),
+              
+              // Button
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : (_codeSent ? _submitCode : _verifyPhone),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFD500), // Yellow
+                    foregroundColor: const Color(0xFF2E1A47), // Dark Purple text
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    Expanded(
-                      child: TextField(
-                        controller: _phoneController,
-                        keyboardType: TextInputType.phone,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF2E1A47),
-                        ),
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          hintText: langProvider.translate('phone_hint') != 'phone_hint' ? langProvider.translate('phone_hint') : "Telefon belgiňiz",
-                          hintStyle: TextStyle(
+                    elevation: 0,
+                  ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(color: Color(0xFF2E1A47), strokeWidth: 3),
+                        )
+                      : Text(
+                          _codeSent ? langProvider.get('verify') : "Kod iber",
+                          style: const TextStyle(
                             fontFamily: 'Inter',
-                            color: Colors.grey[400],
-                            fontWeight: FontWeight.normal,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
                           ),
+                        ),
+                ),
+              ),
+              
+              if (_codeSent) ...[
+                const SizedBox(height: 14),
+                TextButton(
+                  onPressed: () => setState(() => _codeSent = false),
+                  child: Text(
+                    "Telefon belgisini üýtget", 
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      color: Colors.grey[600],
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+              
+              if (!_codeSent) ...[
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.verified_user_outlined, size: 16, color: Colors.grey[500]),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: RichText(
+                        textAlign: TextAlign.center,
+                        text: TextSpan(
+                          style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: Colors.grey[600]),
+                          children: const [
+                             TextSpan(text: "Dowam etmek bilen "),
+                             TextSpan(text: "şertleri", style: TextStyle(fontWeight: FontWeight.bold)),
+                             TextSpan(text: " kabul edýärsiňiz."),
+                          ],
                         ),
                       ),
                     ),
                   ],
                 ),
-              )
-            else 
-              Container(
-                height: 56,
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.shade300),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: TextField(
-                  controller: _codeController,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  maxLength: 6,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF2E1A47),
-                    letterSpacing: 8,
-                  ),
-                  decoration: InputDecoration(
-                    counterText: "",
-                    border: InputBorder.none,
-                    hintText: "******",
-                    hintStyle: TextStyle(
-                      color: Colors.grey[300],
-                      letterSpacing: 8,
-                    ),
-                  ),
-                ),
-              ),
-              
-            const SizedBox(height: 24),
-            
-            // Button
-            SizedBox(
-              width: double.infinity,
-              height: 56,
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : (_codeSent ? _submitCode : _verifyPhone),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFFD500), // Yellow
-                  foregroundColor: const Color(0xFF2E1A47), // Dark Purple text
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 0,
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(color: Color(0xFF2E1A47), strokeWidth: 3),
-                      )
-                    : Text(
-                        _codeSent ? langProvider.get('verify') : "Kod iber",
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-              ),
-            ),
-            
-            if (_codeSent) ...[
-              const SizedBox(height: 16),
-              TextButton(
-                onPressed: () => setState(() => _codeSent = false),
-                child: Text(
-                  "Telefon belgisini üýtget", 
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    color: Colors.grey[600],
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-            
-            if (!_codeSent) ...[
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.verified_user_outlined, size: 16, color: Colors.grey[500]),
-                  const SizedBox(width: 6),
-                  RichText(
-                    text: TextSpan(
-                      style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: Colors.grey[600]),
-                      children: const [
-                         TextSpan(text: "Dowam etmek bilen "),
-                         TextSpan(text: "şertleri", style: TextStyle(fontWeight: FontWeight.bold)),
-                         TextSpan(text: " kabul edýärsiňiz."),
+                
+                const SizedBox(height: 16),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.of(context, rootNavigator: true).pop(); // Close dialog
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const RegisterPage()),
+                    );
+                  },
+                  child: RichText(
+                    text: const TextSpan(
+                      style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF6B7280)),
+                      children: [
+                        TextSpan(text: "Hasabyňyz ýokmy? "),
+                        TextSpan(text: "Hasap açyň", style: TextStyle(color: Color(0xFF2E1A47), fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
-                ],
-              ),
-              
-              const SizedBox(height: 24),
-              GestureDetector(
-                onTap: () {
-                  Navigator.pop(context); // Close bottom sheet
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const RegisterPage()),
-                  );
-                },
-                child: RichText(
-                  text: const TextSpan(
-                    style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF6B7280)),
-                    children: [
-                      TextSpan(text: "Hasabyňyz ýokmy? "),
-                      TextSpan(text: "Hasap açyň", style: TextStyle(color: Color(0xFF2E1A47), fontWeight: FontWeight.bold)),
-                    ],
-                  ),
                 ),
-              ),
+              ],
+              const SizedBox(height: 4),
             ],
-            const SizedBox(height: 32),
-          ],
+          ),
         ),
       ),
     );
