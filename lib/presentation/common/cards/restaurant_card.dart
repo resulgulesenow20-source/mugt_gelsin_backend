@@ -71,24 +71,12 @@ class RestaurantCard extends StatelessWidget {
           }
         }
       }
-      final lang = langProvider.selectedLang;
+      final isRu = langProvider.selectedLang == 'RU';
       if (maxDiscount > 0) {
         final percent = maxDiscount.toStringAsFixed(0);
-        if (lang == 'TR') {
-          campaignText = "%$percent'e Varan İndirim!";
-        } else if (lang == 'TM') {
-          campaignText = "%$percent-e çenli arzanlaşyk!";
-        } else {
-          campaignText = "Скидка до $percent%!";
-        }
+        campaignText = isRu ? "Скидка до $percent%!" : "%$percent-e çenli arzanlaşyk!";
       } else if (res.menu.any((f) => f.isCampaign)) {
-        if (lang == 'TR') {
-          campaignText = "Sana Özel İndirimler!";
-        } else if (lang == 'TM') {
-          campaignText = "Saňa ýörite arzanlaşyk!";
-        } else {
-          campaignText = "Специальные скидки!";
-        }
+        campaignText = isRu ? "Специальные скидки!" : "Saňa ýörite arzanlaşyk!";
       }
     }
 
@@ -125,38 +113,53 @@ class RestaurantCard extends StatelessWidget {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
-                      child: res.isOpen
-                        ? Image.network(
-                            res.imageUrl,
-                            height: imageHeight ?? 140,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
-                            loadingBuilder: (context, child, loadingProgress) {
-                              if (loadingProgress == null) return child;
-                              return Container(
+                      child: res.imageUrl.startsWith('http')
+                        ? (res.isOpen
+                            ? Image.network(
+                                res.imageUrl,
                                 height: imageHeight ?? 140,
-                                color: AppColors.surfaceSubtle,
-                                child: const Center(
-                                  child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                loadingBuilder: (context, child, loadingProgress) {
+                                  if (loadingProgress == null) return child;
+                                  return Container(
+                                    height: imageHeight ?? 140,
+                                    color: AppColors.surfaceSubtle,
+                                    child: const Center(
+                                      child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
+                                    ),
+                                  );
+                                },
+                                errorBuilder: (context, error, stackTrace) => Container(
+                                  height: imageHeight ?? 140,
+                                  color: AppColors.surfaceSubtle,
+                                  child: const Icon(Icons.fastfood_rounded, color: AppColors.textTertiary, size: 40),
                                 ),
-                              );
-                            },
-                            errorBuilder: (context, error, stackTrace) => Container(
-                              height: imageHeight ?? 140,
-                              color: AppColors.surfaceSubtle,
-                              child: const Icon(Icons.fastfood_rounded, color: AppColors.textTertiary, size: 40),
-                            ),
-                          )
-                        : ColorFiltered(
-                            colorFilter: const ColorFilter.matrix(<double>[
-                              0.2126, 0.7152, 0.0722, 0, 0,
-                              0.2126, 0.7152, 0.0722, 0, 0,
-                              0.2126, 0.7152, 0.0722, 0, 0,
-                              0,      0,      0,      1, 0,
-                            ]),
-                            child: Opacity(
-                              opacity: 0.6,
-                              child: Image.network(
+                              )
+                            : ColorFiltered(
+                                colorFilter: const ColorFilter.matrix(<double>[
+                                  0.2126, 0.7152, 0.0722, 0, 0,
+                                  0.2126, 0.7152, 0.0722, 0, 0,
+                                  0.2126, 0.7152, 0.0722, 0, 0,
+                                  0,      0,      0,      1, 0,
+                                ]),
+                                child: Opacity(
+                                  opacity: 0.6,
+                                  child: Image.network(
+                                    res.imageUrl,
+                                    height: imageHeight ?? 140,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) => Container(
+                                      height: imageHeight ?? 140,
+                                      color: AppColors.surfaceSubtle,
+                                      child: const Icon(Icons.fastfood_rounded, color: AppColors.textTertiary, size: 40),
+                                    ),
+                                  ),
+                                ),
+                              ))
+                        : (res.isOpen
+                            ? Image.asset(
                                 res.imageUrl,
                                 height: imageHeight ?? 140,
                                 width: double.infinity,
@@ -166,9 +169,29 @@ class RestaurantCard extends StatelessWidget {
                                   color: AppColors.surfaceSubtle,
                                   child: const Icon(Icons.fastfood_rounded, color: AppColors.textTertiary, size: 40),
                                 ),
-                              ),
-                            ),
-                          ),
+                              )
+                            : ColorFiltered(
+                                colorFilter: const ColorFilter.matrix(<double>[
+                                  0.2126, 0.7152, 0.0722, 0, 0,
+                                  0.2126, 0.7152, 0.0722, 0, 0,
+                                  0.2126, 0.7152, 0.0722, 0, 0,
+                                  0,      0,      0,      1, 0,
+                                ]),
+                                child: Opacity(
+                                  opacity: 0.6,
+                                  child: Image.asset(
+                                    res.imageUrl,
+                                    height: imageHeight ?? 140,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) => Container(
+                                      height: imageHeight ?? 140,
+                                      color: AppColors.surfaceSubtle,
+                                      child: const Icon(Icons.fastfood_rounded, color: AppColors.textTertiary, size: 40),
+                                    ),
+                                  ),
+                                ),
+                              )),
                   ),
 
                   // Campaign Tag (Top Left)
@@ -341,8 +364,19 @@ class RestaurantCard extends StatelessWidget {
                                     ? activeZone.deliveryTime 
                                     : res.deliveryTime;
                                 
+                                final lang = Provider.of<LanguageProvider>(context, listen: false).selectedLang;
+                                String formattedDeliveryTime = displayDeliveryTime;
+                                if (lang == 'RU') {
+                                  formattedDeliveryTime = formattedDeliveryTime.replaceAll(RegExp(r'\s*(dk|min|минут)\b', caseSensitive: false), ' мин');
+                                } else if (lang == 'TM' || lang == 'EN') {
+                                  formattedDeliveryTime = formattedDeliveryTime.replaceAll(RegExp(r'\s*(dk|мин|минут)\b', caseSensitive: false), ' min');
+                                } else {
+                                  formattedDeliveryTime = formattedDeliveryTime.replaceAll(RegExp(r'\s*(min|мин|минут)\b', caseSensitive: false), ' dk');
+                                }
+                                final minLabel = lang == 'RU' ? 'Мин' : 'Min';
+
                                 return Text(
-                                  "$displayDeliveryTime • Min ${displayMinOrder.toStringAsFixed(0)} TMT",
+                                  "$formattedDeliveryTime • $minLabel ${displayMinOrder.toStringAsFixed(0)} TMT",
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w500,

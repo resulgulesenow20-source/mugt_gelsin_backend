@@ -716,8 +716,8 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                                         children: [
                                           const Icon(Icons.shopping_bag_outlined, color: Color(0xFFF59E0B), size: 18),
                                           const SizedBox(height: 3),
-                                          const Text(
-                                            "Min. sargyt",
+                                          Text(
+                                            langProvider.selectedLang == 'RU' ? "Мин. заказ" : "Min. sargyt",
                                             style: TextStyle(
                                               fontFamily: 'Inter',
                                               fontSize: 10,
@@ -762,8 +762,8 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                                         children: [
                                           const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 20),
                                           const SizedBox(height: 3),
-                                          const Text(
-                                            "Puan",
+                                          Text(
+                                            langProvider.selectedLang == 'RU' ? "Рейтинг" : "Reýting",
                                             style: TextStyle(
                                               fontFamily: 'Inter',
                                               fontSize: 10,
@@ -933,11 +933,11 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                                 border: Border.all(color: const Color(0xFFDCFCE7), width: 1),
                               ),
                               child: Row(
-                                children: const [
-                                  Icon(Icons.payments_rounded, color: Color(0xFF16A34A), size: 22),
-                                  SizedBox(width: 10),
+                                children: [
+                                  const Icon(Icons.payments_rounded, color: Color(0xFF16A34A), size: 22),
+                                  const SizedBox(width: 10),
                                   Text(
-                                    "Gapyda nagt töleg",
+                                    langProvider.selectedLang == 'RU' ? "Оплата наличными при получении" : "Gapyda nagyt töleg",
                                     style: TextStyle(
                                       fontFamily: 'Inter',
                                       color: Color(0xFF15803D),
@@ -971,9 +971,7 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          langProvider.selectedLang == 'TM'
-                              ? 'Menýu'
-                              : (langProvider.selectedLang == 'RU' ? 'Меню' : 'Menü'),
+                          langProvider.selectedLang == 'RU' ? 'Меню' : 'Menýu',
                           style: const TextStyle(
                             fontFamily: 'Inter',
                             fontWeight: FontWeight.w900,
@@ -989,7 +987,7 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            "${_currentRestaurant.menu.length} ${langProvider.selectedLang == 'TM' ? 'tagam' : (langProvider.selectedLang == 'RU' ? 'блюд' : 'ürün')}",
+                            "${_currentRestaurant.menu.length} ${langProvider.selectedLang == 'RU' ? 'блюд' : 'tagam'}",
                             style: const TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 12,
@@ -1077,9 +1075,7 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
   ) {
     if (availableCategories.isEmpty) return const SizedBox.shrink();
 
-    final allTitle = langProvider.selectedLang == 'TM'
-        ? 'Ählisi'
-        : (langProvider.selectedLang == 'RU' ? 'Все' : 'Tümü');
+    final allTitle = langProvider.selectedLang == 'RU' ? 'Все' : 'Ählisi';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -1251,9 +1247,9 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
               Icon(Icons.restaurant_rounded, size: 48, color: Colors.grey.shade300),
               const SizedBox(height: 12),
               Text(
-                langProvider.selectedLang == 'TM'
-                    ? 'Menýu heniz goşulmadyk'
-                    : (langProvider.selectedLang == 'RU' ? 'Меню пока пусто' : 'Henüz menü eklenmemiş'),
+                langProvider.selectedLang == 'RU'
+                    ? 'Меню пока пусто'
+                    : 'Menýu heniz goşulmadyk',
                 style: TextStyle(
                   fontFamily: 'Inter',
                   color: Colors.grey.shade500,
@@ -1273,9 +1269,9 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
           padding: const EdgeInsets.all(32.0),
           child: Center(
             child: Text(
-              langProvider.selectedLang == 'TM'
-                  ? 'Bu kategoriýada tagam ýok'
-                  : 'Bu kategoride ürün bulunamadı',
+              langProvider.selectedLang == 'RU'
+                  ? 'В этой категории нет блюд'
+                  : 'Bu kategoriýada tagam ýok',
               style: TextStyle(fontFamily: 'Inter', color: Colors.grey.shade500),
             ),
           ),

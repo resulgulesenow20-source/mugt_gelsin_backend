@@ -44,13 +44,9 @@ class CampaignMenusPage extends StatelessWidget {
       }
     }
 
-    final String tabBanners = langProvider.selectedLang == 'TR'
-        ? "Restoran Fırsatları"
-        : (langProvider.selectedLang == 'TM' ? "Restoran Teklipleri" : "Акции ресторанов");
-
-    final String tabFoods = langProvider.selectedLang == 'TR'
-        ? "Kampanyalı Yemekler"
-        : (langProvider.selectedLang == 'TM' ? "Aksiýaly Tagamlar" : "Блюда по акции");
+    final bool isRu = langProvider.selectedLang == 'RU';
+    final String tabBanners = isRu ? "Акции ресторанов" : "Restoran Teklipleri";
+    final String tabFoods = isRu ? "Блюда по акции" : "Aksiýaly Tagamlar";
 
     return DefaultTabController(
       length: 2,
@@ -103,9 +99,9 @@ class CampaignMenusPage extends StatelessWidget {
           },
           backgroundColor: AppColors.accent,
           icon: const Icon(Icons.dashboard, color: Colors.black),
-          label: const Text(
-            "Fırsatlara Dön",
-            style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+          label: Text(
+            isRu ? "К акциям" : "Tekliplere dolan",
+            style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
           ),
         ),
       ),
@@ -171,11 +167,9 @@ class CampaignMenusPage extends StatelessWidget {
             Icon(Icons.discount_outlined, size: 80, color: Colors.grey.shade300),
             const SizedBox(height: 16),
             Text(
-              langProvider.selectedLang == 'TR'
-                  ? "Şu anda kampanyalı menü bulunmuyor."
-                  : (langProvider.selectedLang == 'TM'
-                      ? "Häzirki wagtda aksiýaly tagam ýok."
-                      : "В настоящее время нет акционных блюд."),
+              langProvider.selectedLang == 'RU'
+                  ? "В настоящее время нет акционных блюд."
+                  : "Häzirki wagtda aksiýaly tagam ýok.",
               style: GoogleFonts.inter(
                 color: Colors.grey,
                 fontWeight: FontWeight.w500,
@@ -212,9 +206,14 @@ class CampaignMenusPage extends StatelessWidget {
     Restaurant? restaurant,
     LanguageProvider langProvider,
   ) {
-    final String discountText = campaign.type == 'percentage'
-        ? "%${campaign.value.toInt()} İndirim"
-        : "${campaign.value.toInt()} TMT İndirim";
+    final isRu = langProvider.selectedLang == 'RU';
+    final String discountText = isRu
+        ? (campaign.type == 'percentage'
+            ? "Скидка %${campaign.value.toInt()}"
+            : "Скидка ${campaign.value.toInt()} TMT")
+        : (campaign.type == 'percentage'
+            ? "%${campaign.value.toInt()} Arzanladyş"
+            : "${campaign.value.toInt()} TMT Arzanladyş");
 
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
@@ -338,14 +337,14 @@ class CampaignMenusPage extends StatelessWidget {
                           GestureDetector(
                             onTap: () {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text("Kupon kodu kopyalandı!"),
-                                  duration: Duration(seconds: 1),
+                                SnackBar(
+                                  content: Text(isRu ? "Промокод скопирован!" : "Kupon kody göçürildi!"),
+                                  duration: const Duration(seconds: 1),
                                 ),
                               );
                             },
                             child: Text(
-                              "Kopyala",
+                              isRu ? "Скопировать" : "Göçür",
                               style: GoogleFonts.inter(
                                 color: Colors.blue,
                                 fontWeight: FontWeight.bold,
@@ -376,8 +375,8 @@ class CampaignMenusPage extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 campaign.shopId.isEmpty
-                                    ? 'Sistem Genelinde (Tüm Restoranlar)'
-                                    : (restaurant?.name ?? 'mugut Gelsin Restoranı'),
+                                    ? (isRu ? 'Для всех ресторанов' : 'Ähli restoranlar üçin')
+                                    : (restaurant?.name ?? 'mugt Gelsin'),
                                 style: GoogleFonts.inter(
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.textPrimary,
@@ -410,7 +409,7 @@ class CampaignMenusPage extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           ),
                           child: Text(
-                            "İncele",
+                            isRu ? "Посмотреть" : "Gör",
                             style: GoogleFonts.inter(
                               fontWeight: FontWeight.bold,
                               fontSize: 12,

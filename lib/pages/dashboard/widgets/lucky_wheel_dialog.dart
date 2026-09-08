@@ -26,14 +26,26 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
   bool _isSpinning = false;
   String? _wonPrize;
 
-  final List<WheelItem> _items = [
-    WheelItem(title: "15 TMT", subtitle: "Kupon", color: const Color(0xFFFFD500), textColor: const Color(0xFF2B0F6B), icon: Icons.card_giftcard),
-    WheelItem(title: "Mugt", subtitle: "Kola", color: const Color(0xFFE53935), textColor: Colors.white, icon: Icons.local_drink),
-    WheelItem(title: "%20", subtitle: "Arzanladyş", color: const Color(0xFF2B0F6B), textColor: Colors.white, icon: Icons.percent),
-    WheelItem(title: "Mugt", subtitle: "Eltip bermek", color: const Color(0xFF00B4D8), textColor: Colors.white, icon: Icons.delivery_dining),
-    WheelItem(title: "10 TMT", subtitle: "Balans", color: const Color(0xFF2EC4B6), textColor: Colors.white, icon: Icons.account_balance_wallet),
-    WheelItem(title: "5 TMT", subtitle: "Sowgat", color: const Color(0xFFFF9F1C), textColor: Colors.white, icon: Icons.stars),
-  ];
+  List<WheelItem> _getItems(bool isRu) {
+    if (isRu) {
+      return [
+        WheelItem(title: "15 TMT", subtitle: "Купон", color: const Color(0xFFFFD500), textColor: const Color(0xFF2B0F6B), icon: Icons.card_giftcard),
+        WheelItem(title: "Бесплатно", subtitle: "Кола", color: const Color(0xFFE53935), textColor: Colors.white, icon: Icons.local_drink),
+        WheelItem(title: "%20", subtitle: "Скидка", color: const Color(0xFF2B0F6B), textColor: Colors.white, icon: Icons.percent),
+        WheelItem(title: "Бесплатно", subtitle: "Доставка", color: const Color(0xFF00B4D8), textColor: Colors.white, icon: Icons.delivery_dining),
+        WheelItem(title: "10 TMT", subtitle: "Баланс", color: const Color(0xFF2EC4B6), textColor: Colors.white, icon: Icons.account_balance_wallet),
+        WheelItem(title: "5 TMT", subtitle: "Подарок", color: const Color(0xFFFF9F1C), textColor: Colors.white, icon: Icons.stars),
+      ];
+    }
+    return [
+      WheelItem(title: "15 TMT", subtitle: "Kupon", color: const Color(0xFFFFD500), textColor: const Color(0xFF2B0F6B), icon: Icons.card_giftcard),
+      WheelItem(title: "Mugt", subtitle: "Kola", color: const Color(0xFFE53935), textColor: Colors.white, icon: Icons.local_drink),
+      WheelItem(title: "%20", subtitle: "Arzanladyş", color: const Color(0xFF2B0F6B), textColor: Colors.white, icon: Icons.percent),
+      WheelItem(title: "Mugt", subtitle: "Eltip bermek", color: const Color(0xFF00B4D8), textColor: Colors.white, icon: Icons.delivery_dining),
+      WheelItem(title: "10 TMT", subtitle: "Balans", color: const Color(0xFF2EC4B6), textColor: Colors.white, icon: Icons.account_balance_wallet),
+      WheelItem(title: "5 TMT", subtitle: "Sowgat", color: const Color(0xFFFF9F1C), textColor: Colors.white, icon: Icons.stars),
+    ];
+  }
 
   @override
   void initState() {
@@ -52,7 +64,8 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
       if (status == AnimationStatus.completed) {
         setState(() {
           _isSpinning = false;
-          _calculateResult();
+          final isRu = Provider.of<LanguageProvider>(context, listen: false).selectedLang == 'RU';
+          _calculateResult(isRu);
         });
       }
     });
@@ -77,11 +90,12 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
     _controller.forward();
   }
 
-  void _calculateResult() {
+  void _calculateResult(bool isRu) {
+    final items = _getItems(isRu);
     final normalized = (2 * pi - (_targetAngle % (2 * pi))) % (2 * pi);
-    final segmentAngle = (2 * pi) / _items.length;
-    final index = (normalized / segmentAngle).floor() % _items.length;
-    _wonPrize = "${_items[index].title} ${_items[index].subtitle}";
+    final segmentAngle = (2 * pi) / items.length;
+    final index = (normalized / segmentAngle).floor() % items.length;
+    _wonPrize = "${items[index].title} ${items[index].subtitle}";
   }
 
   @override
@@ -189,7 +203,7 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
                       angle: currentAngle,
                       child: CustomPaint(
                         size: const Size(230, 230),
-                        painter: WheelPainter(items: _items),
+                        painter: WheelPainter(items: _getItems(lang.selectedLang == 'RU')),
                       ),
                     );
                   },
@@ -215,7 +229,7 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
                     ),
                     child: Center(
                       child: Text(
-                        _isSpinning ? "..." : "AÝLA",
+                        _isSpinning ? "..." : (lang.selectedLang == 'RU' ? "КРУТИТЬ" : "AÝLA"),
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontWeight: FontWeight.w900,
@@ -253,14 +267,20 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
                 ),
                 child: Column(
                   children: [
-                    const Text("🎉 GUTLAÝARYS! 🎉", style: TextStyle(color: Color(0xFFFFD500), fontWeight: FontWeight.w900, fontSize: 14)),
+                    Text(
+                      lang.selectedLang == 'RU' ? "🎉 ПОЗДРАВЛЯЕМ! 🎉" : "🎉 GUTLAÝARYS! 🎉", 
+                      style: const TextStyle(color: Color(0xFFFFD500), fontWeight: FontWeight.w900, fontSize: 14),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       _wonPrize!,
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
                     ),
                     const SizedBox(height: 2),
-                    const Text("Kuponyňyz hasabyňyza goşuldy!", style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    Text(
+                      lang.selectedLang == 'RU' ? "Купон добавлен в ваш аккаунт!" : "Kuponyňyz hasabyňyza goşuldy!", 
+                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
                   ],
                 ),
               ),
@@ -281,7 +301,7 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
                   ),
                 ),
                 child: Text(
-                  _isSpinning ? "Aýlanýar..." : lang.get('spin_now'),
+                  _isSpinning ? (lang.selectedLang == 'RU' ? "Вращается..." : "Aýlanýar...") : lang.get('spin_now'),
                   style: const TextStyle(
                     fontFamily: 'Inter',
                     fontWeight: FontWeight.w900,

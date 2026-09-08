@@ -91,8 +91,8 @@ class _RegionSelectionDialogState extends State<RegionSelectionDialog> {
             const SizedBox(height: 12),
             Text(
               _selectedRegion == null
-                  ? (langProvider.selectedLang == 'TM' ? "Welaýatyňyzy Saýlaň" : (langProvider.selectedLang == 'TR' ? "Bölgenizi Seçin" : "Выберите регион"))
-                  : "${_selectedRegion!.name} - ${langProvider.selectedLang == 'TM' ? "Etraby Saýlaň" : (langProvider.selectedLang == 'TR' ? "İlçenizi Seçin" : "Выберите район")}",
+                  ? (langProvider.selectedLang == 'RU' ? "Выберите регион" : "Welaýatyňyzy Saýlaň")
+                  : "${_selectedRegion!.name} - ${langProvider.selectedLang == 'RU' ? "Выберите район" : "Etraby Saýlaň"}",
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w900,
@@ -103,8 +103,8 @@ class _RegionSelectionDialogState extends State<RegionSelectionDialog> {
             const SizedBox(height: 6),
             Text(
               _selectedRegion == null
-                  ? (langProvider.selectedLang == 'TM' ? "Size golaý restoranlary görmek üçin welaýat saýlaň" : (langProvider.selectedLang == 'TR' ? "Size en yakın restoranları görmek için bölgenizi seçin" : "Выберите регион для отображения ближайших ресторанов"))
-                  : (langProvider.selectedLang == 'TM' ? "Diňe bu etraba eltip berýän restoranlar görkeziler" : (langProvider.selectedLang == 'TR' ? "Sadece bu ilçeye teslimat yapan restoranlar listelenecektir" : "Будут показаны рестораны с доставкой в этот район")),
+                  ? (langProvider.selectedLang == 'RU' ? "Выберите регион для отображения ближайших ресторанов" : "Size golaý restoranlary görmek üçin welaýat saýlaň")
+                  : (langProvider.selectedLang == 'RU' ? "Будут показаны рестораны с доставкой в этот район" : "Diňe bu etraba eltip berýän restoranlar görkeziler"),
               style: TextStyle(
                 fontSize: 12,
                 color: Colors.grey.shade600,

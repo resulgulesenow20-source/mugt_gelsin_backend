@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/services/chat_service.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 
@@ -17,6 +19,7 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
   final ScrollController _scrollController = ScrollController();
   final ChatService _chatService = ChatService();
   final User? currentUser = FirebaseAuth.instance.currentUser;
+  bool get isRu => Provider.of<LanguageProvider>(context, listen: false).isRu;
 
   @override
   void initState() {
@@ -47,10 +50,13 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = Provider.of<LanguageProvider>(context);
+    final isRu = langProvider.selectedLang == 'RU';
+
     if (currentUser == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text("mugut Destek")),
-        body: const Center(child: Text("Lütfen giriş yapın.")),
+        appBar: AppBar(title: Text(isRu ? "mugt Поддержка" : "mugt Goldaw")),
+        body: Center(child: Text(isRu ? "Пожалуйста, войдите в аккаунт." : "Ulama girmegiňizi haýyş edýäris.")),
       );
     }
 
@@ -59,7 +65,7 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
       appBar: AppBar(
         title: Column(
           children: [
-            const Text("mugut Destek", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            Text(isRu ? "mugt Поддержка" : "mugt Goldaw", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -69,7 +75,7 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
                   decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle),
                 ),
                 const SizedBox(width: 4),
-                const Text("Çevrimiçi", style: TextStyle(fontSize: 12, color: Colors.green)),
+                Text(isRu ? "В сети" : "Onlaýn", style: const TextStyle(fontSize: 12, color: Colors.green)),
               ],
             ),
           ],
@@ -96,8 +102,10 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
                       children: [
                         Icon(Icons.chat_outlined, size: 80, color: Colors.grey.shade300),
                         const SizedBox(height: 16),
-                        const Text("Size nasıl yardımcı olabiliriz?",
-                            style: TextStyle(color: Colors.grey, fontSize: 16)),
+                        Text(
+                          isRu ? "Чем мы можем вам помочь?" : "Size nähili kömek edip bileris?",
+                          style: const TextStyle(color: Colors.grey, fontSize: 16),
+                        ),
                       ],
                     ),
                   );
@@ -204,8 +212,8 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
                 ),
                 child: TextField(
                   controller: _messageController,
-                  decoration: const InputDecoration(
-                    hintText: "Mesajınızı yazın...",
+                  decoration: InputDecoration(
+                    hintText: isRu ? "Напишите сообщение..." : "Hatyňyzy ýazyň...",
                     border: InputBorder.none,
                   ),
                   onSubmitted: (_) => _sendMessage(),

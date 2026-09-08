@@ -32,7 +32,7 @@ class AllCategoriesPage extends StatelessWidget {
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
         title: Text(
-          langProvider.selectedLang == 'TM' ? "Kategoriýalar" : (langProvider.selectedLang == 'TR' ? "Kategoriler" : "Категории"),
+          langProvider.selectedLang == 'RU' ? "Категории" : "Kategoriýalar",
           style: const TextStyle(
             color: AppColors.textTitle,
             fontWeight: FontWeight.w800,
@@ -113,7 +113,7 @@ class AllCategoriesPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        cat.title,
+                        langProvider.getCategoryName(cat.title),
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,

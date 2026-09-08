@@ -57,43 +57,46 @@ class HomeAddressBar extends StatelessWidget {
           RegionSelectionDialog.show(context);
         }
       },
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(18),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6.0),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(6),
+              padding: const EdgeInsets.all(5.0),
               decoration: BoxDecoration(
-                color: const Color(0xFF2B0F6B).withOpacity(0.08),
+                color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.location_on_rounded, color: Color(0xFF2B0F6B), size: 20),
+              child: const Icon(Icons.location_on_rounded, color: Color(0xFF2B0F6B), size: 17),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 9),
             Expanded(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    langProvider.selectedLang == 'TM' ? "Gowşuryş Salgysy" : (langProvider.selectedLang == 'TR' ? "Teslimat Adresi" : "Адрес доставки"),
+                    langProvider.translate('delivery_address'),
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: 10.5,
+                      fontSize: 10.0,
+                      height: 1.05,
                       color: Colors.grey,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1.5),
                   Text(
                     addressText,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
+                      fontSize: 12.5,
+                      height: 1.15,
                       color: Color(0xFF130A2A),
                     ),
                     maxLines: 1,
@@ -102,7 +105,7 @@ class HomeAddressBar extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.black87, size: 22),
+            const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.black87, size: 20),
           ],
         ),
       ),

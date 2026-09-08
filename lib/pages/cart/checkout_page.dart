@@ -78,7 +78,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
         if (customerUid != null) {
           final pastOrders = await FirebaseFirestore.instance.collection('Emirler').where('customerUid', isEqualTo: customerUid).get();
           if (pastOrders.docs.isNotEmpty) {
-            throw "Bu kupon sadece ilk siparişinizde geçerlidir!";
+            throw lang.selectedLang == 'RU'
+                ? "Этот промокод действует только на первый заказ!"
+                : "Bu kupon diňe ilkinji sargydyňyzda ulanylyp bilner!";
           }
         }
         
@@ -90,8 +92,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
           _appliedCampaign = Campaign(
             id: 'ilk_siparis',
             shopId: cart.restaurantId ?? '',
-            title: 'İlk Sipariş İndirimi',
-            description: 'İlk siparişinize özel 5 TMT indirim',
+            title: lang.selectedLang == 'RU' ? 'Скидка на первый заказ' : 'Ilkinji sargyt arzanladyşy',
+            description: lang.selectedLang == 'RU' ? 'Скидка 5 TMT на ваш первый заказ' : 'Ilkinji sargydyňyza ýörite 5 TMT arzanladyş',
             type: 'fixed',
             value: 5.0,
             code: code,
@@ -197,7 +199,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       final customerUid = authProvider.user?.uid;
       
       if (customerName.isEmpty || customerName == 'Kullanıcı') {
-        throw "Adyňyz we Familiýaňyz giriziň";
+        throw lang.translate('customer_name_label');
       }
 
       final storedName = authProvider.userData?['name']?.toString() ?? "";
@@ -299,20 +301,20 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     Icon(earnedReward > 0 ? Icons.stars : Icons.check_circle, 
                          color: earnedReward > 0 ? Colors.amber : const Color(0xFF6BCC5E), size: 28),
                     const SizedBox(width: 8),
-                    Text(earnedReward > 0 ? "Tebrikler!" : "Sargyt Alyndy", 
+                    Text(earnedReward > 0 ? lang.translate('order_congrats_title') : lang.translate('order_success_title'), 
                          style: const TextStyle(color: Color(0xFF130A2A), fontWeight: FontWeight.bold)),
                   ],
                 ),
                 content: Text(
                   earnedReward > 0 
-                    ? "Bizi saýlanyňyz üçin minnetdar, gazanan 2 TMT bol-bol üýşüriň!"
-                    : "Sargydyňyz üstünlikli alyndy. Bizi saýlanyňyz üçin minnetdar!",
+                    ? lang.translate('order_congrats_desc')
+                    : lang.translate('order_success_desc'),
                   style: const TextStyle(fontSize: 15, color: Color(0xFF130A2A)),
                 ),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(dialogContext),
-                    child: const Text("Tamam", style: TextStyle(color: Color(0xFF2B0F6B), fontWeight: FontWeight.bold)),
+                    child: Text(lang.translate('ok'), style: const TextStyle(color: Color(0xFF2B0F6B), fontWeight: FontWeight.bold)),
                   ),
                 ],
               );
@@ -353,9 +355,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F7FC),
       appBar: AppBar(
-        title: const Text(
-          "Sargydy tamamla",
-          style: TextStyle(
+        title: Text(
+          langProvider.translate('complete_order'),
+          style: const TextStyle(
             fontWeight: FontWeight.w900,
             fontSize: 20,
             letterSpacing: -0.5,
@@ -386,19 +388,19 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       const SizedBox(height: 16),
 
                       // Section 2: Töleg usullarym
-                      _buildPaymentMethodsSection(context),
+                      _buildPaymentMethodsSection(context, langProvider),
                       const SizedBox(height: 16),
 
                       // Section 3: Adyňyz we Familiýaňyz
-                      _buildCustomerNameCard(),
+                      _buildCustomerNameCard(langProvider),
                       const SizedBox(height: 14),
 
                       // Section 4: Telefon Belgisi
-                      _buildPhoneCard(),
+                      _buildPhoneCard(langProvider),
                       const SizedBox(height: 14),
 
                       // Section 5: Sargyt belgi (Bellik)
-                      _buildOrderNoteCard(),
+                      _buildOrderNoteCard(langProvider),
                       const SizedBox(height: 14),
 
                       // Section 6: Kupon
@@ -406,11 +408,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       const SizedBox(height: 14),
 
                       // Section 7: Cüzdan Bakiyesi
-                      _buildWalletCard(context.read<app_auth.AuthProvider>()),
+                      _buildWalletCard(context.read<app_auth.AuthProvider>(), langProvider),
                       const SizedBox(height: 14),
 
                       // Section 8: Sargyt jemi
-                      _buildOrderSummaryCard(cartProvider),
+                      _buildOrderSummaryCard(cartProvider, langProvider),
                       const SizedBox(height: 24),
                     ],
                   ),
@@ -448,9 +450,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Eltip bermeli adres",
-            style: TextStyle(
+          Text(
+            lang.translate('delivery_address'),
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w900,
               color: Color(0xFF130A2A),
@@ -547,7 +549,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          selectedAddress != null ? selectedAddress.title : "Başga",
+                          selectedAddress != null ? selectedAddress.title : (lang.selectedLang == 'RU' ? "Другое" : "Başga"),
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w900,
@@ -576,16 +578,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  Widget _buildPaymentMethodsSection(BuildContext context) {
+  Widget _buildPaymentMethodsSection(BuildContext context, LanguageProvider langProvider) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              "Töleg usullarym",
-              style: TextStyle(
+            Text(
+              langProvider.translate('payment_methods'),
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w900,
                 color: Color(0xFF130A2A),
@@ -596,7 +598,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 Icon(Icons.lock_outline, size: 15, color: Colors.grey.shade600),
                 const SizedBox(width: 4),
                 Text(
-                  "Howpsuz töleg",
+                  langProvider.translate('safe_payment'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -625,19 +627,19 @@ class _CheckoutPageState extends State<CheckoutPage> {
             children: [
               _buildPaymentOptionRow(
                 value: 'kapida_nakit',
-                title: "Gapda Nagt",
+                title: langProvider.translate('payment_cash_door'),
                 isSelected: _paymentMethod == 'kapida_nakit',
               ),
               const Divider(color: Color(0xFFF0EFF5), height: 1, thickness: 1),
               _buildPaymentOptionRow(
                 value: 'kapida_kart',
-                title: "Gapda Kredi Karty",
+                title: langProvider.translate('payment_card_door'),
                 isSelected: _paymentMethod == 'kapida_kart',
               ),
               const Divider(color: Color(0xFFF0EFF5), height: 1, thickness: 1),
               _buildPaymentOptionRow(
                 value: 'online_kart',
-                title: "Onlaýn Töleg",
+                title: langProvider.translate('payment_card_online'),
                 isSelected: _paymentMethod == 'online_kart',
               ),
             ],
@@ -728,7 +730,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  Widget _buildCustomerNameCard() {
+  Widget _buildCustomerNameCard(LanguageProvider langProvider) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -758,7 +760,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
               controller: _nameController,
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF130A2A)),
               decoration: InputDecoration(
-                hintText: "Adyňyz we Familiýaňyz",
+                hintText: langProvider.translate('customer_name_label'),
                 hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -770,11 +772,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  Widget _buildPhoneCard() {
+  Widget _buildPhoneCard(LanguageProvider langProvider) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle("Telefon Belgisi"),
+        _buildSectionTitle(langProvider.translate('phone')),
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -819,11 +821,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  Widget _buildOrderNoteCard() {
+  Widget _buildOrderNoteCard(LanguageProvider langProvider) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle("Sargyt belgi"),
+        _buildSectionTitle(langProvider.translate('order_note_label')),
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -888,7 +890,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
               controller: _couponController,
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF130A2A)),
               decoration: InputDecoration(
-                hintText: "Kupon kodyňyz bar bolsa giriziň",
+                hintText: lang.translate('coupon_input_hint'),
                 hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13.5),
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -905,7 +907,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Text(
-                  _appliedCampaign != null ? "AÝYR" : "ULAN",
+                  _appliedCampaign != null ? lang.translate('remove_coupon_btn') : lang.translate('apply_coupon_btn'),
                   style: const TextStyle(
                     color: Color(0xFFFFB800),
                     fontWeight: FontWeight.w900,
@@ -920,7 +922,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  Widget _buildWalletCard(app_auth.AuthProvider auth) {
+  Widget _buildWalletCard(app_auth.AuthProvider auth, LanguageProvider langProvider) {
     final double balance = auth.walletBalance;
 
     return Container(
@@ -945,9 +947,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Cüzdan Bakiyesini Kullan",
-                  style: TextStyle(
+                Text(
+                  langProvider.translate('use_wallet_balance'),
+                  style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
                     color: Color(0xFF130A2A),
@@ -955,7 +957,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  "Kullanılabilir Bakiye: ${balance.toStringAsFixed(2)} TMT",
+                  langProvider.translate('available_balance_label').replaceAll('{bal}', balance.toStringAsFixed(2)),
                   style: TextStyle(
                     color: Colors.grey.shade600,
                     fontSize: 12,
@@ -982,11 +984,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  Widget _buildOrderSummaryCard(CartProvider cart) {
+  Widget _buildOrderSummaryCard(CartProvider cart, LanguageProvider langProvider) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionTitle("Sargyt jemi"),
+        _buildSectionTitle(langProvider.translate('order_summary_label')),
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -1093,9 +1095,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                const Text(
-                  "Umumy baha",
-                  style: TextStyle(
+                Text(
+                  lang.translate('total_price'),
+                  style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: Color(0xFF130A2A),
@@ -1115,7 +1117,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
             if (_discountAmount > 0) ...[
               const SizedBox(height: 4),
               Text(
-                "İndirim: -${_discountAmount.toStringAsFixed(2)} TMT",
+                lang.translate('discount_label').replaceAll('{amount}', _discountAmount.toStringAsFixed(2)),
                 style: const TextStyle(color: Colors.green, fontSize: 13, fontWeight: FontWeight.bold),
                 textAlign: TextAlign.right,
               ),
@@ -1141,7 +1143,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      isBelowMinOrder ? lang.get('below_min_amount') : "SARGYDY TAMAMLA",
+                      isBelowMinOrder ? lang.get('below_min_amount') : lang.translate('complete_order').toUpperCase(),
                       style: const TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w900,

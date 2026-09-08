@@ -5,6 +5,8 @@ class LanguageProvider with ChangeNotifier {
   String _selectedLang = 'TM'; // Varsayılan dil Türkmence
   
   String get selectedLang => _selectedLang;
+  bool get isRu => _selectedLang == 'RU';
+  String get currentLocale => _selectedLang.toLowerCase();
 
   LanguageProvider() {
     _loadLanguage();
@@ -13,16 +15,17 @@ class LanguageProvider with ChangeNotifier {
   // Kalıcı hafızadan dili yükle
   Future<void> _loadLanguage() async {
     final prefs = await SharedPreferences.getInstance();
-    _selectedLang = prefs.getString('selected_lang') ?? 'TM';
+    final saved = prefs.getString('selected_lang') ?? 'TM';
+    _selectedLang = (saved == 'RU') ? 'RU' : 'TM';
     notifyListeners();
   }
 
   // Dili değiştir ve kaydet
   Future<void> setLanguage(String langCode) async {
-    _selectedLang = langCode;
+    _selectedLang = (langCode == 'RU') ? 'RU' : 'TM';
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('selected_lang', langCode);
+    await prefs.setString('selected_lang', _selectedLang);
   }
 
   // Çeviri Metinleri
@@ -41,19 +44,21 @@ class LanguageProvider with ChangeNotifier {
       'restaurants': 'Restoranlar',
       'search_hint': 'Restoran veya yemek arayın...',
       'nav_home': 'Ana Sayfa',
+      'nav_deals': 'Fırsatlar',
+      'nav_orders': 'Siparişler',
+      'nav_order_now': 'Sipariş Ver',
       'nav_favorites': 'Favoriler',
       'nav_cart': 'Sepetim',
       'nav_profile': 'Profil',
-      'products': 'Ürünler',
-      'no_fav_res': 'Favori restoran bulunamadı!',
-      'no_fav_prod': 'Favori ürün bulunamadı!',
-      'nav_orders': 'Siparişler',
+      'view_all': 'Tümünü gör',
+      'best_deals': 'Avantajlı Lezzetler',
       'orders': 'Siparişlerim',
       'addresses': 'Adreslerim',
       'payment_methods': 'Ödeme Yöntemlerim',
       'coupons': 'Kuponlarım',
       'help_support': 'Yardım & Destek',
       'mugut_support': 'mugut Destek',
+      'support': 'Destek',
       'logout': 'Çıkış Yap',
       'logout_confirm_title': 'Çıkış Yap',
       'logout_confirm_desc': 'Hesabınızdan çıkış yapmak istediğinize emin misiniz?',
@@ -193,6 +198,8 @@ class LanguageProvider with ChangeNotifier {
       'verify_code': 'Kodu Doğrula',
       'sms_sent_to': '{phone} numarasına bir SMS kodu gönderdik.',
       'verify_and_register': 'DOĞRULA VE KAYIT OL',
+      'welcome': 'Hoş Geldiniz',
+      'welcome_subtitle': 'Siparişleriniz kapınıza hızlı ve sıcak gelsin.',
       'unknown_customer': 'Bilinmeyen Müşteri',
       'unnamed_shop': 'İsimsiz Dükkan',
       'tagline_splash': 'Lezzet Kapınızda',
@@ -241,24 +248,26 @@ class LanguageProvider with ChangeNotifier {
       'no_account': 'Hasabyňyz ýokmy?',
       'signup': 'Hasap Aç',
       'address_select': 'Adres Saýlaň / Goşuň',
-      'highlights': 'Saýlanan Restoranlar',
+      'highlights': 'Saýlananlar',
       'cheapest': 'Amatly Tagamlar',
       'restaurants': 'Restoranlar',
       'search_hint': 'Restoran ýa-da tagam gözläň...',
       'nav_home': 'Baş Sahypa',
+      'nav_deals': 'Teklipler',
+      'nav_orders': 'Sargytlar',
+      'nav_order_now': 'Sargyt et',
       'nav_favorites': 'Halanlarym',
       'nav_cart': 'Sebedim',
       'nav_profile': 'Profilim',
-      'products': 'Önümler',
-      'no_fav_res': 'Halanýan restoran tapylmady!',
-      'no_fav_prod': 'Halanýan önüm tapylmady!',
-      'nav_orders': 'Sargytlar',
+      'view_all': 'Ählisini gör',
+      'best_deals': 'Amatly Tagamlar',
       'orders': 'Sargytlarym',
       'addresses': 'Adreslerim',
       'payment_methods': 'Töleg usullarym',
       'coupons': 'Kuponlarym',
       'help_support': 'Kömek we Goldaw',
       'mugut_support': 'mugut Goldaw',
+      'support': 'Goldaw',
       'logout': 'Hasapdan çyk',
       'logout_confirm_title': 'Hasapdan çyk',
       'logout_confirm_desc': 'Hasabyňyzdan çykmak isleýändigiňize ynanýarsyňyzmy?',
@@ -306,16 +315,11 @@ class LanguageProvider with ChangeNotifier {
       'description': 'Düşündiriş',
       'order_detail': 'Sargyt maglumatlary',
       'live_track': 'Canly yzarla',
-      'rate_order': 'Sargydy bahalandyr',
       'write_review': 'Teswir ýaz',
       'add_address': 'Täze adres goş',
-      'add_card': 'Täze kart goş',
       'order_tracking': 'Sargyt yzarlamak',
       'order_placed': 'Sargyt edildi',
-      'preparing': 'Taýýarlanýar',
       'on_the_way': 'Ýolda',
-      'delivered': 'Eltildi',
-      'cancelled': 'Bes edildi',
       'how_was_it': 'Nähili tapdyňyz?',
       'taste': 'Tagamy',
       'speed': 'Tizligi',
@@ -328,7 +332,6 @@ class LanguageProvider with ChangeNotifier {
       'campaigns': 'Aksiýalar',
       'all_products': 'Ähli önümler',
       'order_no': 'Sargyt No',
-      'order_received': 'Sargyt alyndy',
       'order_received_desc': 'Sargydyňyz dükana ýetirildi',
       'preparing_desc': 'Dükanda sargydyňyz taýýarlanýar',
       'on_the_way_desc': 'Kuryer sargydyňyzy eltip bermek üçin ýola çykdy',
@@ -342,7 +345,6 @@ class LanguageProvider with ChangeNotifier {
       'shop_closed': 'Restoran ýapyk',
       'shop_closed_warning': 'Bu restoran häzirki wagtda ýapyk. Sargyt edip bilmersiňiz.',
       'different_res_warning': 'Sebediňizde başga restoranyň önümi bar. Sebedi boşadyp, bu önümi goşmak isleýärsiňizmi?',
-      'cash_on_delivery': 'Gapıda Nagyt',
       'card_on_delivery': 'Gapıda Kredi Karty',
       'online_payment': 'Onlaýn Töleg',
       'below_min_amount': 'MINIMUM BAHADAN AZ',
@@ -369,8 +371,6 @@ class LanguageProvider with ChangeNotifier {
       'top_rated': 'Iň Ýokary Bahalylar',
       'coupon_applied': 'Kupon ulandyldy!',
       'please_add_address': 'Adres goşuň',
-      'matched_products': 'Gabat gelen önümler',
-      'matched_restaurants': 'Gabat gelen restoranlar',
       'filters': 'Süzgüç',
       'delivery_time': 'Eltip berme wagty',
       'rating': 'Bahalandyrma',
@@ -394,6 +394,8 @@ class LanguageProvider with ChangeNotifier {
       'verify_code': 'Koduny tassyklamak',
       'sms_sent_to': '{phone} belgisine SMS kody iberdik.',
       'verify_and_register': 'TASSYKLAMAK WE HASAP AÇMAK',
+      'welcome': 'Hoş geldiňiz',
+      'welcome_subtitle': 'Sargytlaryňyz gapyňyza çalt we ýyly gelsin.',
       'unknown_customer': 'Nätanyş müşderi',
       'unnamed_shop': 'Atsyz dükan',
       'tagline_splash': 'Lezzet Gapyňyzda',
@@ -439,34 +441,196 @@ class LanguageProvider with ChangeNotifier {
       'distance_km': '{dist} km',
       'apply_filter': 'Filtri Ullan',
       'no_restaurants_in_range': 'Bu aralykda restoran tapylmady. Aralygy artdyrmaga synanyşyň.',
+      'notifications': 'Bildirişler',
+      'no_notifications': 'Bildiriş ýok',
+      'no_notifications_desc': 'Size degişli täze bildirişler bu ýerde bolar',
+      'error_notice': 'Ýalňyşlyk ýüze çykdy',
+      'settings': 'Sazlamalar',
+      'manage_account': 'Hesabymy dolandyryň',
+      'user': 'Ulanyjy',
+      'where_to_deliver': 'Nire eltmeli?',
+      'where_today': 'Şu gün haýsy ýere?',
+      'choose_for_fast_delivery': 'Çalt eltip bermek üçin saýla',
+      'add_new_address': '+ Täze adres goş',
+      'edit_address': 'Salgyny üýtget',
+      'add_address_title': 'Täze Salgy Goş',
+      'save_address': 'Salgyny ýatda sakla',
+      'address_info': 'SALGY MAGLUMATLARY',
+      'address_type': 'SALGY GÖRNÜŞI',
+      'home': 'Öý',
+      'work': 'Iş',
+      'other': 'Başga',
+      'street_hint': 'Köçe / Şaýoly',
+      'building_hint': 'Bina...',
+      'floor_hint': 'Gat',
+      'door_hint': 'Gap...',
+      'address_detail_hint': 'Salgy Doly Maglumaty',
+      'delivery_ready_note': 'Hemme zat taýýar bolanda eltip bereris.',
+      'select_on_map': 'Kartada ýer saýla',
+      'location_selected': 'Ýer saýlandy ✓',
+      'primary_address': 'ESASY',
+      'all_orders_in_one': 'Ähli sargytlaryňyz bir ýerde',
+      'filter_all': 'Ählisi',
+      'filter_30days': 'Soňky 30 gün',
+      'filter_active': 'Aktiwwler',
+      'filter_completed': 'Tamamlanan',
+      'no_orders_found': 'Sargyt tapylmady',
+      'order_items_summary': 'Sargyt harytlary',
+      'order_details_btn': 'Giňişleýin gör',
+      'order_number': 'Sargyt № #',
+      'details': 'Jikme-jiklikler',
+      'order_received': 'Sargyt alyndy',
+      'preparing': 'Taýynlanýar',
+      'on_way': 'Ýolda',
+      'delivered': 'Gowşuryldy',
+      'cancelled': 'Ýatyryldy',
+      'status_pending_desc': 'Restoran sargydy tassyklady.',
+      'status_preparing_desc': 'Sargydyňyz taýynlanýar.',
+      'status_onway_desc': 'Sargydyňyz salgyňyza tarap ýolda.',
+      'status_delivered_desc': 'Sargydyňyz gowşuryldy. Işdäňiz açyk bolsun!',
+      'status_cancelled_desc': 'Bu sargyt ýatyryldy.',
+      'courier': 'Kuryer',
+      'order_confirm_title': 'Sargydyňyz Alyndy!',
+      'order_confirm_desc': 'Sargydyňyz üstünlikli döredildi.\nTaýynlanyp başlananda size habar bereris.',
+      'back_to_home': 'Baş Sahypa Dolan',
+      'rate_order': 'Sargydy Bahalandyryň',
+      'rate_order_desc': '{shop} restoranyny bahalandyryň',
+      'select_rating_star': 'Lütfen bir bal (ýyldyz) saýlaň.',
+      'review_hint': 'Sargyt barada pikirleriňiz nähili? (Hökmany däl)',
+      'send_review': 'IBER',
+      'review_error': 'Ýalňyşlyk ýüze çykdy, syn ugradylmady.',
+      'safe_payment': 'Howpsuz töleg',
+      'payment_cash_door': 'Gapda Nagt',
+      'payment_card_door': 'Gapda Kredi Karty',
+      'payment_card_online': 'Onlaýn Töleg',
+      'customer_name_label': 'Adyňyz we Familiýaňyz',
+      'order_note_label': 'Sargyt belligi',
+      'coupon_input_hint': 'Kupon kodyňyz bar bolsa giriziň',
+      'apply_coupon_btn': 'ULAN',
+      'remove_coupon_btn': 'AÝYR',
+      'use_wallet_balance': 'Mugt Balansyny Ulan',
+      'available_balance_label': 'Elýeterli Balans: {bal} TMT',
+      'order_summary_label': 'Sargyt jemi',
+      'order_success_title': 'Sargyt Alyndy',
+      'order_congrats_title': 'Tebrikler!',
+      'order_success_desc': 'Sargydyňyz üstünlikli alyndy. Bizi saýlanyňyz üçin sag boluň!',
+      'order_congrats_desc': 'Bizi saýlanyňyz üçin minnetdar, gazanan 2 TMT bol-bol üýşüriň!',
+      'ok': 'Tamam',
+      'discount_label': 'Arzanladyş: -{amount} TMT',
+      'edit_profile_title': 'Profili Üýtget',
+      'edit_profile_subtitle': 'Şahsy maglumatlaryňyzy täzeläň',
+      'name_required_error': 'Adyňyzy giriziň',
+      'phone_immutable_hint': 'Giriş edilen belgini üýtgedip bolmaýar',
+      'email_label': 'E-poçta',
+      'email_required_error': 'E-poçta giriziň',
+      'email_invalid_error': 'Dogry e-poçta giriziň',
+      'save_changes': 'ÜÝTGEDİŞLERI ÝATDA SAKLA',
+      'profile_updated_success': 'Profil üstünlikli täzelendi!',
+      'active_orders': 'Aktiw sargytlar',
+      'active_order': 'Aktiw sargyt',
+      'test_login': 'Synag üçin: ',
+      'test_login_code': '• Kod: 121212',
+      'change_phone': 'Telefon belgisini üýtget',
+      'accept_terms_continue': 'Dowam etmek bilen şertleri kabul edýärsiňiz.',
+      'send_code': 'Kod iber',
+      'terms_content': 'Ulanyjy şertnamasy',
+      'terms_rules': 'Kada we düzgünler',
+      'payment_methods_title': 'Töleg usullary',
+      'payment_methods_hero_desc': 'Mugt Gelsin arkaly sargydyňyz üçin tölegi aňsat we amatly görnüşde amala aşyryp bilersiňiz.',
+      'available_payment_methods': 'Elýeterli töleg görnüşleri',
+      'cash_payment_title': 'Nagt töleg',
+      'cash_door_badge': 'Gapyda nagt',
+      'cash_payment_desc': 'Sargydyňyz gapyňyza getirilende, tölegi nagt pul görnüşinde kuryere töläp bilersiňiz.',
+      'card_payment_title': 'Bank kartasy bilen töleg',
+      'card_door_badge': 'Terminal / Karta',
+      'card_payment_desc': 'Sargydyňyz eltilende, tölegi bank kartasy arkaly kuryere töläp bilersiňiz.',
+      'door_payment_title': 'Gapyda töleg',
+      'door_payment_badge': '100% Ygtybarly',
+      'door_payment_desc': 'Mugt Gelsin-de ähli tölegler sargyt gapyňyza eltilende amala aşyrylýar.',
+      'payment_notice_title': 'Üns beriň: ',
+      'payment_notice_text1': 'Häzirki wagtda Mugt Gelsin-de tölegiň iki görnüşi bar: ',
+      'payment_notice_text2': 'nagt pul we bank kartasy bilen gapyda töleg.',
+      'my_cards': 'Meniň bank kartlarym',
+      'add_card': 'Karta goş',
+      'no_saved_cards': 'Ýazga alnan kart ýok',
+      'no_saved_cards_desc': 'Tölegleri has çalt etmek üçin kart goşup bilersiňiz.',
+      'help_center_title': 'Kömek we Goldaw',
+      'help_center': 'Kömek merkezi',
+      'help_center_sub': 'Kömek, soraglar we goldaw',
+      'contact_us': 'Biziň bilen habarlaşyň',
+      'direct_support': 'Gönüden-göni goldaw',
+      'whatsapp_line': 'WhatsApp Goldaw Liniýasy',
+      'whatsapp_desc': 'Derrew çözgüt üçin bize ýazyň',
+      'call_support': 'Müşderi hyzmatyna jaň ediň',
+      'call_support_hours': 'Hepde içi 09:00 - 18:00',
+      'send_email': 'E-poçta iberiň',
+      'faq_title': 'Köp soralýan soraglar',
+      'faq_q1': 'Sargydym haçan geler?',
+      'faq_a1': 'Sargytlaryňyz dükanyň işjeňligine görä ortaça 30-45 minudyň dowamynda gowşurylýar.',
+      'faq_q2': 'Tölegi nädip edip bilerin?',
+      'faq_a2': 'Gapyda nagt ýa-da bank kartasy bilen töleg edip bilersiňiz.',
+      'live_support_sub': 'Müşderi wekili bilen derrew gürleşiň',
+      'faq_q3': 'Sargydy nädip ýatyryp bolar?',
+      'faq_a3': 'Restoran sargydy taýýarlap başlamanka, Müşderi Hyzmatlary arkaly ýatyryp bilersiňiz.',
+      'faq_q4': 'Adresimi nähili üýtgedip bilerin?',
+      'faq_a4': 'Profil bölümindäki "Adreslerim" sahypasyndan täze adres goşup ýa-da üýtgedip bilersiňiz.',
+      'min_order': 'Min. sargyt',
+      'working_hours': 'Iş wagty',
+      'cash_on_delivery': 'Gapyda nagt töleg',
+      'empty_cart_action': 'Sargyt etmäge başla',
+      'what_craving_today': 'Şu gün nämä isleyär?',
+      'pick_a_dish': 'Bir tagam saýla, keýpiňi göter.',
+      'matched_products': 'Gözlege laýyk harytlar',
+      'matched_restaurants': 'Gözlege laýyk restoranlar',
+      'admin_panel_title': 'Dolandyryş Paneli',
+      'admin_panel_sub': 'Ulgamy dolandyr',
+      'closed': 'ÝAPYK',
+      'popular': 'Meşhur',
+      'manage_delivery_addresses': 'Eltip bermeli salgylary dolandyryň',
+      'manage_payment_cards': 'Töleg kartlaryňyzy dolandyryň',
+      'about_orders_and_promos': 'Sargytlar we aksiýalar hakda',
+      'logout_menu': 'Hasapdan çykmak',
+      'wheel_spin': 'AÝLA',
+      'wheel_spinning': 'Aýlanýar...',
+      'congrats': '🎉 GUTLAÝARYS! 🎉',
+      'coupon_added_to_account': 'Kuponyňyz hasabyňyza goşuldy!',
+      'referral_promo_text': 'Mugt Gelsin bilen mugt eltip bermek we 25 TMT sowgat balans al! 🎁\nÇakylyk kodum: {code}\n\n👉 https://mugut-gelsin-com.web.app',
+      'wheel_coupon': 'Kupon',
+      'wheel_free': 'Mugt',
+      'wheel_discount': 'Arzanladyş',
+      'wheel_delivery': 'Eltip bermek',
+      'wheel_balance': 'Balans',
+      'wheel_gift': 'Sowgat',
     },
     'RU': {
       'app_name': 'mugut Gelsin',
       'tagline': 'Вы в одном шаге от вкуса',
       'login_button': 'Войти',
       'phone_label': 'Номер телефона',
-      'phone_hint': 'Прим: 5551234567',
+      'phone_hint': 'Прим: 65123456',
       'no_account': 'Нет аккаунта?',
       'signup': 'Регистрация',
       'address_select': 'Выбрать / Добавить адрес',
       'highlights': 'Рекомендуемое',
-      'cheapest': 'Самые дешевые блюда',
+      'cheapest': 'Выгодные Блюда',
       'restaurants': 'Рестораны',
       'search_hint': 'Поиск ресторанов или еды...',
       'nav_home': 'Главная',
+      'nav_deals': 'Акции',
+      'nav_orders': 'Заказы',
+      'nav_order_now': 'Заказать',
       'nav_favorites': 'Избранное',
       'nav_cart': 'Корзина',
       'nav_profile': 'Профиль',
-      'products': 'Продукты',
-      'no_fav_res': 'Любимых ресторанов не найдено!',
-      'no_fav_prod': 'Любимых продуктов не найдено!',
-      'nav_orders': 'Заказы',
+      'view_all': 'Смотреть все',
+      'best_deals': 'Выгодные Блюда',
       'orders': 'Мои заказы',
       'addresses': 'Мои адреса',
       'payment_methods': 'Способы оплаты',
       'coupons': 'Мои купоны',
       'help_support': 'Помощь и поддержка',
       'mugut_support': 'Мугт поддержка',
+      'support': 'Поддержка',
       'logout': 'Выйти',
       'logout_confirm_title': 'Выход',
       'logout_confirm_desc': 'Вы уверены, что хотите выйти из своего аккаунта?',
@@ -491,7 +655,7 @@ class LanguageProvider with ChangeNotifier {
       'cashback_badge': 'Кэшбэк 20%',
       'quick_add': '+ Добавить',
       'empty_cart_msg': 'В вашей корзине пока нет товаров!',
-      'empty_cart_desc': 'Выберите одно из вкусных блюд прямо сейчас\nand начните наполнять свою корзину.',
+      'empty_cart_desc': 'Выберите одно из вкусных блюд прямо сейчас\nи начните наполнять свою корзину.',
       'start_shopping': 'Начать покупки',
       'subtotal': 'Подытог',
       'delivery_fee': 'Стоимость доставки',
@@ -514,16 +678,11 @@ class LanguageProvider with ChangeNotifier {
       'description': 'Описание',
       'order_detail': 'Детали заказа',
       'live_track': 'Отследить',
-      'rate_order': 'Оценить заказ',
       'write_review': 'Написать отзыв',
       'add_address': 'Добавить адрес',
-      'add_card': 'Добавить карту',
       'order_tracking': 'Отслеживание заказа',
       'order_placed': 'Заказ размещен',
-      'preparing': 'Готовится',
       'on_the_way': 'В пути',
-      'delivered': 'Доставлено',
-      'cancelled': 'Отменено',
       'how_was_it': 'Как вам заказ?',
       'taste': 'Вкус',
       'speed': 'Скорость',
@@ -536,7 +695,6 @@ class LanguageProvider with ChangeNotifier {
       'campaigns': 'Акции',
       'all_products': 'Все продукты',
       'order_no': 'Заказ №',
-      'order_received': 'Заказ получен',
       'order_received_desc': 'Ваш заказ передан в магазин',
       'preparing_desc': 'Магазин готовит ваш заказ',
       'on_the_way_desc': 'Курьер уже в пути с вашим заказом',
@@ -550,7 +708,6 @@ class LanguageProvider with ChangeNotifier {
       'shop_closed': 'Ресторан закрыт',
       'shop_closed_warning': 'Этот ресторан сейчас закрыт. Вы не можете сделать заказ.',
       'different_res_warning': 'В вашей корзине есть товары из другого ресторана. Хотите очистить корзину и добавить этот товар?',
-      'cash_on_delivery': 'Наличными при получении',
       'card_on_delivery': 'Картой при получении',
       'online_payment': 'Онлайн оплата',
       'below_min_amount': 'НИЖЕ МИНИМУМА',
@@ -577,8 +734,6 @@ class LanguageProvider with ChangeNotifier {
       'top_rated': 'Лучшие по рейтингу',
       'coupon_applied': 'Купон применен!',
       'please_add_address': 'Пожалуйста, добавьте адрес',
-      'matched_products': 'Найденные продукты',
-      'matched_restaurants': 'Найденные рестораны',
       'filters': 'Фильтры',
       'delivery_time': 'Время доставки',
       'rating': 'Рейтинг',
@@ -602,6 +757,8 @@ class LanguageProvider with ChangeNotifier {
       'verify_code': 'Подтвердить код',
       'sms_sent_to': 'Мы отправили SMS-код на номер {phone}.',
       'verify_and_register': 'ПОДТВЕРДИТЬ И ЗАРЕГИСТРИРОВАТЬСЯ',
+      'welcome': 'Добро пожаловать',
+      'welcome_subtitle': 'Быстрая и горячая доставка прямо к вашей двери.',
       'unknown_customer': 'Неизвестный клиент',
       'unnamed_shop': 'Магазин без названия',
       'tagline_splash': 'Вкус у ваших дверей',
@@ -647,14 +804,327 @@ class LanguageProvider with ChangeNotifier {
       'distance_km': '{dist} км',
       'apply_filter': 'Применить фильтр',
       'no_restaurants_in_range': 'Рестораны в этом радиусе не найдены. Попробуйте увеличить расстояние.',
+      'notifications': 'Уведомления',
+      'no_notifications': 'Нет уведомлений',
+      'no_notifications_desc': 'Здесь будут появляться ваши уведомления',
+      'error_notice': 'Произошла ошибка',
+      'settings': 'Настройки',
+      'manage_account': 'Управление аккаунтом',
+      'user': 'Пользователь',
+      'where_to_deliver': 'Куда доставить?',
+      'where_today': 'Куда сегодня?',
+      'choose_for_fast_delivery': 'Выберите для быстрой доставки',
+      'add_new_address': '+ Добавить новый адрес',
+      'edit_address': 'Изменить адрес',
+      'add_address_title': 'Добавить новый адрес',
+      'save_address': 'Сохранить адрес',
+      'address_info': 'ДАННЫЕ АДРЕСА',
+      'address_type': 'ТИП АДРЕСА',
+      'home': 'Дом',
+      'work': 'Работа',
+      'other': 'Другое',
+      'street_hint': 'Улица / Проспект',
+      'building_hint': 'Дом/Строение...',
+      'floor_hint': 'Этаж',
+      'door_hint': 'Кв/Офис...',
+      'address_detail_hint': 'Подробный адрес',
+      'delivery_ready_note': 'Мы доставим, когда всё будет готово.',
+      'select_on_map': 'Выбрать на карте',
+      'location_selected': 'Место выбрано ✓',
+      'primary_address': 'ОСНОВНОЙ',
+      'all_orders_in_one': 'Все заказы в одном месте',
+      'filter_all': 'Все',
+      'filter_30days': 'За 30 дней',
+      'filter_active': 'Активные',
+      'filter_completed': 'Завершенные',
+      'no_orders_found': 'Заказов не найдено',
+      'order_items_summary': 'Товары заказа',
+      'order_details_btn': 'Подробнее',
+      'order_number': 'Заказ № #',
+      'details': 'Детали',
+      'order_received': 'Заказ принят',
+      'preparing': 'Готовится',
+      'on_way': 'В пути',
+      'delivered': 'Доставлен',
+      'cancelled': 'Отменен',
+      'status_pending_desc': 'Ресторан подтвердил заказ.',
+      'status_preparing_desc': 'Ваш заказ готовится.',
+      'status_onway_desc': 'Ваш заказ в пути к вам.',
+      'status_delivered_desc': 'Ваш заказ доставлен. Приятного аппетита!',
+      'status_cancelled_desc': 'Этот заказ отменен.',
+      'courier': 'Курьер',
+      'order_confirm_title': 'Ваш заказ принят!',
+      'order_confirm_desc': 'Ваш заказ успешно оформлен.\nМы уведомим вас, когда он начнет готовиться.',
+      'back_to_home': 'На главную',
+      'rate_order': 'Оценить заказ',
+      'rate_order_desc': 'Оцените ресторан {shop}',
+      'select_rating_star': 'Пожалуйста, выберите оценку (звезду).',
+      'review_hint': 'Что вы думаете о заказе? (Необязательно)',
+      'send_review': 'ОТПРАВИТЬ',
+      'review_error': 'Произошла ошибка, отзыв не отправлен.',
+      'safe_payment': 'Безопасная оплата',
+      'payment_cash_door': 'Наличными при получении',
+      'payment_card_door': 'Картой при получении',
+      'payment_card_online': 'Онлайн-оплата',
+      'customer_name_label': 'Имя и Фамилия',
+      'order_note_label': 'Примечание к заказу',
+      'coupon_input_hint': 'Введите промокод, если есть',
+      'apply_coupon_btn': 'ПРИМЕНИТЬ',
+      'remove_coupon_btn': 'УДАЛИТЬ',
+      'use_wallet_balance': 'Использовать баланс Mugt',
+      'available_balance_label': 'Доступный баланс: {bal} TMT',
+      'order_summary_label': 'Итого заказа',
+      'order_success_title': 'Заказ оформлен',
+      'order_congrats_title': 'Поздравляем!',
+      'order_success_desc': 'Ваш заказ успешно принят. Спасибо, что выбрали нас!',
+      'order_congrats_desc': 'Спасибо, что выбрали нас! Зачисленные 2 TMT сохранены на балансе!',
+      'ok': 'Хорошо',
+      'discount_label': 'Скидка: -{amount} TMT',
+      'edit_profile_title': 'Редактировать профиль',
+      'edit_profile_subtitle': 'Обновите личные данные',
+      'name_required_error': 'Введите ваше имя',
+      'phone_immutable_hint': 'Номер для входа нельзя изменить',
+      'email_label': 'Эл. почта',
+      'email_required_error': 'Введите эл. почту',
+      'email_invalid_error': 'Введите корректную эл. почту',
+      'save_changes': 'СОХРАНИТЬ ИЗМЕНЕНИЯ',
+      'profile_updated_success': 'Профиль успешно обновлен!',
+      'active_orders': 'Активные заказы',
+      'active_order': 'Активный заказ',
+      'test_login': 'Тестовый вход: ',
+      'test_login_code': '• Код: 121212',
+      'change_phone': 'Изменить номер',
+      'accept_terms_continue': 'Продолжая, вы принимаете условия.',
+      'send_code': 'Отправить код',
+      'terms_content': 'Пользовательское соглашение',
+      'terms_rules': 'Правила и соглашения',
+      'payment_methods_title': 'Способы оплаты',
+      'payment_methods_hero_desc': 'С Mugt Gelsin вы можете легко и удобно оплачивать свои заказы.',
+      'available_payment_methods': 'Доступные способы оплаты',
+      'cash_payment_title': 'Оплата наличными',
+      'cash_door_badge': 'Наличными курьеру',
+      'cash_payment_desc': 'При доставке заказа вы можете оплатить наличными курьеру.',
+      'card_payment_title': 'Оплата банковской картой',
+      'card_door_badge': 'Терминал / Карта',
+      'card_payment_desc': 'Вы можете оплатить заказ картой через терминал у курьера при доставке.',
+      'door_payment_title': 'Оплата при получении',
+      'door_payment_badge': '100% Надежно',
+      'door_payment_desc': 'В Mugt Gelsin все оплаты производятся при получении заказа у вашей двери.',
+      'payment_notice_title': 'Внимание: ',
+      'payment_notice_text1': 'В настоящее время в Mugt Gelsin доступно два способа оплаты: ',
+      'payment_notice_text2': 'оплата наличными и банковской картой при получении.',
+      'my_cards': 'Мои банковские карты',
+      'add_card': 'Добавить карту',
+      'no_saved_cards': 'Нет сохраненных карт',
+      'no_saved_cards_desc': 'Добавьте карту для более быстрой оплаты заказов.',
+      'help_center_title': 'Помощь и Поддержка',
+      'help_center': 'Центр помощи',
+      'help_center_sub': 'Вопросы, ответы и поддержка',
+      'contact_us': 'Свяжитесь с нами',
+      'direct_support': 'Прямая поддержка',
+      'whatsapp_line': 'Линия поддержки WhatsApp',
+      'whatsapp_desc': 'Напишите нам для быстрого решения',
+      'call_support': 'Позвоните в службу поддержки',
+      'call_support_hours': 'Будни 09:00 - 18:00',
+      'send_email': 'Отправьте эл. письмо',
+      'faq_title': 'Часто задаваемые вопросы',
+      'faq_q1': 'Когда прибудет мой заказ?',
+      'faq_a1': 'Ваши заказы доставляются в среднем за 30-45 минут в зависимости от загруженности заведения.',
+      'faq_q2': 'Как я могу оплатить?',
+      'faq_a2': 'Вы можете оплатить заказ курьеру наличными или картой при получении.',
+      'live_support_sub': 'Свяжитесь со специалистом поддержки',
+      'faq_q3': 'Как отменить заказ?',
+      'faq_a3': 'Вы можете отменить заказ через службу поддержки до того, как заведение начнет готовить.',
+      'faq_q4': 'Как изменить мой адрес?',
+      'faq_a4': 'Вы можете добавить или изменить адрес в разделе «Мои адреса» в профиле.',
+      'min_order': 'Мин. заказ',
+      'working_hours': 'Часы работы',
+      'cash_on_delivery': 'Оплата при получении',
+      'empty_cart_action': 'Начать покупки',
+      'what_craving_today': 'Чего хочется сегодня?',
+      'pick_a_dish': 'Выберите блюдо и поднимите настроение.',
+      'matched_products': 'Найденные блюда',
+      'matched_restaurants': 'Найденные рестораны',
+      'admin_panel_title': 'Панель управления',
+      'admin_panel_sub': 'Управление системой',
+      'closed': 'ЗАКРЫТО',
+      'popular': 'Популярно',
+      'manage_delivery_addresses': 'Управление адресами доставки',
+      'manage_payment_cards': 'Управление способами оплаты',
+      'about_orders_and_promos': 'О заказах и акциях',
+      'logout_menu': 'Выйти из аккаунта',
+      'wheel_spin': 'КРУТИТЬ',
+      'wheel_spinning': 'Вращается...',
+      'congrats': '🎉 ПОЗДРАВЛЯЕМ! 🎉',
+      'coupon_added_to_account': 'Купон добавлен в ваш аккаунт!',
+      'referral_promo_text': 'Получи бесплатную доставку и 25 TMT бонусного баланса с Mugt Gelsin! 🎁\nМой промокод: {code}\n\n👉 https://mugut-gelsin-com.web.app',
+      'wheel_coupon': 'Купон',
+      'wheel_free': 'Бесплатная',
+      'wheel_discount': 'Скидка',
+      'wheel_delivery': 'Доставка',
+      'wheel_balance': 'Баланс',
+      'wheel_gift': 'Подарок',
+    },
+    'EN': {
+      'app_name': 'mugt Gelsin',
+      'tagline': 'One step away from delicious food',
+      'login_button': 'Log In',
+      'phone_label': 'Phone Number',
+      'phone_hint': '6X XXXXXX',
+      'no_account': "Don't have an account?",
+      'signup': 'Sign Up',
+      'address_select': 'Select / Add Address',
+      'highlights': 'Highlights',
+      'cheapest': 'Best Deals',
+      'restaurants': 'Restaurants',
+      'search_hint': 'Search restaurants or food...',
+      'nav_home': 'Home',
+      'nav_deals': 'Deals',
+      'nav_orders': 'Orders',
+      'nav_order_now': 'Order Now',
+      'nav_favorites': 'Favorites',
+      'nav_cart': 'Cart',
+      'nav_profile': 'Profile',
+      'view_all': 'View all',
+      'all': 'All',
+      'quick_add': '+ Add',
+      'best_deals': 'Best Deals',
+      'delivery_address': 'Delivery Address',
+      'orders': 'My Orders',
+      'addresses': 'My Addresses',
+      'payment_methods': 'Payment Methods',
+      'coupons': 'My Coupons',
+      'help_support': 'Help & Support',
+      'mugut_support': 'mugt Support',
+      'logout': 'Log Out',
+      'logout_confirm_title': 'Log Out',
+      'logout_confirm_desc': 'Are you sure you want to log out?',
+      'clear_cart': 'Clear Cart',
+      'clear_cart_confirm': 'Are you sure you want to remove all items from your cart?',
+      'cancel': 'Cancel',
+      'clear': 'Clear',
+      'delete': 'Delete',
+      'subtotal': 'Subtotal',
+      'delivery_fee': 'Delivery Fee',
+      'service_fee': 'Service Fee',
+      'total_price': 'Total Amount',
+      'complete_order': 'Checkout',
+      'register_title': 'Sign Up',
+      'create_account': 'Create New Account',
+      'full_name': 'Full Name',
+      'already_have_account': 'Already have an account?',
+      'fill_all_fields': 'Please fill in all fields',
+      'register_success': 'Registration successful! Logging in...',
+      'register_failed': 'Registration failed',
+      'verify_code': 'Verification Code',
+      'verify': 'Verify',
+      'code_sent_msg': 'Verification code sent',
+      'enter_code_error': 'Please enter verification code',
+      'update': 'Change Number',
+      'verify_and_register': 'Verify & Sign Up',
+      'sms_sent_to': 'SMS code sent to {phone}',
+      'welcome': 'Welcome',
+      'welcome_subtitle': 'Let your orders arrive quickly and warmly.',
     },
   };
 
   String translate(String key) {
-    return translations[_selectedLang]?[key] ?? key;
+    return translations[_selectedLang]?[key] ?? translations['TM']?[key] ?? translations['TR']?[key] ?? key;
   }
 
   // Alias for translate
   String get(String key) => translate(key);
+
+  String getCategoryName(String raw) {
+    final cleaned = raw.trim().toLowerCase();
+    final lang = _selectedLang;
+
+    // Normalize Turkish dotless ı, accents, etc.
+    final normalized = cleaned
+        .replaceAll('ı', 'i')
+        .replaceAll('ö', 'o')
+        .replaceAll('ü', 'u')
+        .replaceAll('ş', 's')
+        .replaceAll('ç', 'c')
+        .replaceAll('ğ', 'g')
+        .replaceAll('ý', 'y')
+        .replaceAll('ä', 'a')
+        .replaceAll('ň', 'n')
+        .replaceAll('ž', 'z');
+
+    if (normalized.contains('doner') || normalized.contains('durum') || cleaned.contains('донер') || cleaned.contains('шаурм')) {
+      if (lang == 'RU') return 'Донер';
+      if (lang == 'EN') return 'Doner';
+      return 'Döner';
+    }
+
+    if (normalized.contains('burger') || cleaned.contains('бургер')) {
+      if (lang == 'RU') return 'Бургеры';
+      if (lang == 'EN') return 'Burgers';
+      return 'Burger';
+    }
+
+    if (normalized.contains('pizza') || cleaned.contains('пицц')) {
+      if (lang == 'RU') return 'Пицца';
+      if (lang == 'EN') return 'Pizza';
+      return 'Pizza';
+    }
+
+    if (normalized.contains('tatli') || normalized.contains('dessert') || normalized.contains('sweet') ||
+        normalized.contains('syji') || normalized.contains('suji') || cleaned.contains('десерт') || cleaned.contains('сладост')) {
+      if (lang == 'RU') return 'Десерты';
+      return 'Süýjülikler';
+    }
+
+    if (normalized.contains('salat') || normalized.contains('salad') || cleaned.contains('салат')) {
+      if (lang == 'RU') return 'Салаты';
+      return 'Salatlar';
+    }
+
+    if (normalized.contains('icejek') || normalized.contains('icecek') || normalized.contains('icgi') ||
+        normalized.contains('drink') || normalized.contains('beverage') || cleaned.contains('напит')) {
+      if (lang == 'RU') return 'Напитки';
+      return 'Içgiler';
+    }
+
+    if (normalized.contains('corba') || normalized.contains('soup') || cleaned.contains('суп')) {
+      if (lang == 'RU') return 'Супы';
+      return 'Çorbalar';
+    }
+
+    if (normalized.contains('fast') || cleaned.contains('фаст')) {
+      if (lang == 'RU') return 'Фастфуд';
+      return 'Fast Food';
+    }
+
+    if (normalized.contains('lahmacun') || cleaned.contains('лахмаджун')) {
+      if (lang == 'RU') return 'Лахмаджун';
+      return 'Lahmacun';
+    }
+
+    if (normalized.contains('pide') || cleaned.contains('пиде')) {
+      if (lang == 'RU') return 'Пиде';
+      return 'Pide';
+    }
+
+    if (normalized.contains('kebap') || normalized.contains('kebab') || cleaned.contains('кебаб')) {
+      if (lang == 'RU') return 'Кебаб';
+      return 'Kebap';
+    }
+
+    if (normalized.contains('kahvalti') || normalized.contains('breakfast') || normalized.contains('ertirlik') || cleaned.contains('завтрак')) {
+      if (lang == 'RU') return 'Завтраки';
+      return 'Ertirlik';
+    }
+
+    if (normalized.contains('hepsi') || normalized.contains('all') || normalized.contains('ahlisi') || cleaned.contains('все')) {
+      if (lang == 'RU') return 'Все';
+      return 'Ählisi';
+    }
+
+    // Default fallback: capitalize first letter
+    if (raw.isEmpty) return raw;
+    return raw[0].toUpperCase() + raw.substring(1);
+  }
 }
 

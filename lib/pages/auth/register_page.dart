@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
-import 'package:mugut_gelsin/core/constants/app_colors.dart';
+import 'package:mugut_gelsin/pages/auth/login_page.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/core/constants/app_colors.dart';
 
 class RegisterPage extends StatefulWidget {
-  const RegisterPage({super.key});
+  final bool isFromCheckout;
+  const RegisterPage({super.key, this.isFromCheckout = false});
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
@@ -17,7 +19,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _codeController = TextEditingController();
   bool _isLoading = false;
   bool _codeSent = false;
-  String _countryCode = "+90"; 
+  String _countryCode = "+993"; 
 
   void _register() async {
     final langProvider = Provider.of<LanguageProvider>(context, listen: false);
@@ -66,7 +68,11 @@ class _RegisterPageState extends State<RegisterPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(langProvider.translate('register_success'))),
           );
-          Navigator.of(context).popUntil((route) => route.isFirst);
+          if (widget.isFromCheckout) {
+            Navigator.of(context).pop(true);
+          } else {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          }
         }
       }
     } catch (e) {
@@ -96,6 +102,10 @@ class _RegisterPageState extends State<RegisterPage> {
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
         elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
@@ -130,22 +140,17 @@ class _RegisterPageState extends State<RegisterPage> {
                 hintText: langProvider.translate('phone_label'),
                 icon: Icons.phone_outlined,
                 keyboardType: TextInputType.phone,
-                maxLength: _countryCode == '+993' ? 8 : 15,
+                maxLength: 8,
                 counterText: "",
-                prefix: GestureDetector(
-                  onTap: () {
-                    _showCountryPicker(context);
-                  },
-                  child: Container(
-                    width: 70,
-                    alignment: Alignment.center,
-                    child: Text(
-                      _countryCode,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
+                prefix: Container(
+                  width: 70,
+                  alignment: Alignment.center,
+                  child: const Text(
+                    "+993",
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
                     ),
                   ),
                 ),
@@ -234,6 +239,53 @@ class _RegisterPageState extends State<RegisterPage> {
                       ),
               ),
             ),
+
+            // Demo / Test Girişi Rozeti
+            InkWell(
+              onTap: () {
+                setState(() {
+                  _countryCode = "+993";
+                  _nameController.text = "Resul Test";
+                  _phoneController.text = "62752609";
+                  if (_codeSent) {
+                    _codeController.text = "121212";
+                  }
+                });
+              },
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                margin: const EdgeInsets.only(top: 14),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2B0F6B).withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFF2B0F6B).withValues(alpha: 0.15)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.touch_app_rounded, size: 14, color: Color(0xFF2B0F6B)),
+                    const SizedBox(width: 6),
+                    RichText(
+                      text: TextSpan(
+                        style: TextStyle(fontFamily: 'Inter', fontSize: 11.5, color: Colors.grey[700]),
+                        children: [
+                          TextSpan(
+                            text: langProvider.selectedLang == 'RU' ? "Тестовый вход: " : "Synag üçin: ",
+                            style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2B0F6B)),
+                          ),
+                          const TextSpan(text: "+993 62 752609 "),
+                          TextSpan(
+                            text: langProvider.selectedLang == 'RU' ? "• Код: 121212" : "• Kod: 121212",
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             if (_codeSent)
               TextButton(
                 onPressed: () => setState(() => _codeSent = false),
@@ -249,8 +301,23 @@ class _RegisterPageState extends State<RegisterPage> {
                   style: const TextStyle(color: AppColors.textSecondary),
                 ),
                 TextButton(
-                  onPressed: () {
-                    Navigator.pop(context);
+                  onPressed: () async {
+                    if (widget.isFromCheckout) {
+                      final loggedIn = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const LoginPage(isFromCheckout: true),
+                        ),
+                      );
+                      if (loggedIn == true && context.mounted) {
+                        Navigator.pop(context, true);
+                      }
+                    } else {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const LoginPage()),
+                      );
+                    }
                   },
                   child: Text(
                     langProvider.translate('login_button'),
@@ -300,41 +367,6 @@ class _RegisterPageState extends State<RegisterPage> {
           borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
-    );
-  }
-
-  void _showCountryPicker(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildCountryOption(context, "Türkiye", "+90"),
-              _buildCountryOption(context, "Türkmenistan", "+993"),
-              _buildCountryOption(context, "Rusya", "+7"),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildCountryOption(BuildContext context, String name, String code) {
-    return ListTile(
-      title: Text(name),
-      trailing: Text(code, style: const TextStyle(fontWeight: FontWeight.bold)),
-      onTap: () {
-        setState(() {
-          _countryCode = code;
-        });
-        Navigator.pop(context);
-      },
     );
   }
 }

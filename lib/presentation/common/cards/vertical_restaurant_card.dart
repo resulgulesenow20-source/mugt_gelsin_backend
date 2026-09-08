@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/pages/restaurant/restaurant_detail_page.dart';
@@ -18,12 +20,15 @@ class VerticalRestaurantCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = context.watch<LanguageProvider>();
+    final isRu = langProvider.selectedLang == 'RU';
+
     // Rastgele sahte yorum sayısı ve tag'ler
     final reviewCount = (100 + res.id.hashCode % 9000).toString() + "+";
     final List<String> tags = campaigns.take(2).map((c) => c.title).toList();
     if (tags.isEmpty) {
-      tags.add("Sana Özel - %20 İndirim!");
-      tags.add("Yıldız Restoran");
+      tags.add(isRu ? "Специально для вас - скидка 20%!" : "Size ýörite - %20 arzanladyş!");
+      tags.add(isRu ? "Звездный ресторан" : "Ýyldyz restoran");
     }
 
     return GestureDetector(
@@ -61,27 +66,40 @@ class VerticalRestaurantCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     child: Stack(
                       children: [
-                        Image.network(
-                          res.imageUrl,
-                          width: 80,
-                          height: 80,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Container(
-                            width: 80,
-                            height: 80,
-                            color: AppColors.primary.withOpacity(0.2),
-                            child: const Icon(Icons.restaurant, color: AppColors.primary),
-                          ),
-                        ),
+                        res.imageUrl.startsWith('http')
+                            ? Image.network(
+                                res.imageUrl,
+                                width: 80,
+                                height: 80,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) => Container(
+                                  width: 80,
+                                  height: 80,
+                                  color: AppColors.primary.withOpacity(0.2),
+                                  child: const Icon(Icons.restaurant, color: AppColors.primary),
+                                ),
+                              )
+                            : Image.asset(
+                                res.imageUrl,
+                                width: 80,
+                                height: 80,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) => Container(
+                                  width: 80,
+                                  height: 80,
+                                  color: AppColors.primary.withOpacity(0.2),
+                                  child: const Icon(Icons.restaurant, color: AppColors.primary),
+                                ),
+                              ),
                         if (!res.isOpen)
                           Container(
                             width: 80,
                             height: 80,
                             color: Colors.black54,
                             alignment: Alignment.center,
-                            child: const Text(
-                              "KAPALI",
-                              style: TextStyle(
+                            child: Text(
+                              isRu ? "ЗАКРЫТО" : "ÝAPYK",
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 12,
@@ -196,7 +214,7 @@ class VerticalRestaurantCard extends StatelessWidget {
                 physics: const BouncingScrollPhysics(),
                 child: Row(
                   children: tags.map((tag) {
-                    final isYellow = tag.contains("İndirim");
+                    final isYellow = tag.contains("İndirim") || tag.contains("скидка") || tag.contains("arzanladyş") || tag.contains("Arzanladyş");
                     return Container(
                       margin: const EdgeInsets.only(right: 8),
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

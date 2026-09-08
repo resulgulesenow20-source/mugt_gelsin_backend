@@ -177,7 +177,7 @@ class FoodCard extends StatelessWidget {
                                   const Icon(Icons.local_fire_department, size: 10, color: Color(0xFF2B0F6B)),
                                   const SizedBox(width: 2),
                                   Text(
-                                    "Popüler",
+                                    langProvider.selectedLang == 'RU' ? "Популярное" : "Meşhur",
                                     style: GoogleFonts.inter(
                                       color: const Color(0xFF2B0F6B),
                                       fontSize: 9.5,
@@ -231,7 +231,7 @@ class FoodCard extends StatelessWidget {
                               const Icon(Icons.access_time_rounded, size: 11, color: Colors.grey),
                               const SizedBox(width: 3),
                               Text(
-                                "30-40 dk",
+                                langProvider.selectedLang == 'RU' ? "30-40 мин" : "30-40 min",
                                 style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
                               ),
                               const Padding(

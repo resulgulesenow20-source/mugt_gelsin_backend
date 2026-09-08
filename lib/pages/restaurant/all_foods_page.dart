@@ -16,11 +16,9 @@ class AllFoodsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final langProvider = Provider.of<LanguageProvider>(context);
-    final title = langProvider.selectedLang == 'TM' 
-        ? 'Ähli Tagamlar' 
-        : langProvider.selectedLang == 'TR' 
-            ? 'Tüm Yemekler' 
-            : 'Все блюда';
+    final title = langProvider.selectedLang == 'RU'
+        ? 'Все блюда'
+        : 'Ähli Tagamlar';
 
     return Scaffold(
       backgroundColor: AppColors.background,

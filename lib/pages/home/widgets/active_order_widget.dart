@@ -81,7 +81,9 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    docs.length > 1 ? "Aktiw sargytlar (${docs.length})" : "Aktiw sargyt",
+                    docs.length > 1
+                        ? "${langProvider.translate('active_orders')} (${docs.length})"
+                        : langProvider.translate('active_order'),
                     style: GoogleFonts.inter(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
@@ -97,7 +99,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                     child: Row(
                       children: [
                         Text(
-                          "Ählisini gör",
+                          langProvider.translate('view_all'),
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -387,10 +389,10 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
     }
 
     final steps = [
-      {'title': 'Sargyt alyndy', 'icon': Icons.check, 'time': _formatDate(orderData['timestamp'])},
-      {'title': 'Taýynlanýar', 'icon': Icons.soup_kitchen_rounded, 'time': _formatDate(orderData['preparing_time'])},
-      {'title': 'Ýolda', 'icon': Icons.moped_rounded, 'time': _formatDate(orderData['on_way_time'])},
-      {'title': 'Gowşuryldy', 'icon': Icons.home_rounded, 'time': _formatDate(orderData['delivered_time'])},
+      {'title': langProvider.translate('order_received'), 'icon': Icons.check, 'time': _formatDate(orderData['timestamp'])},
+      {'title': langProvider.translate('preparing'), 'icon': Icons.soup_kitchen_rounded, 'time': _formatDate(orderData['preparing_time'])},
+      {'title': langProvider.translate('on_way'), 'icon': Icons.moped_rounded, 'time': _formatDate(orderData['on_way_time'])},
+      {'title': langProvider.translate('delivered'), 'icon': Icons.home_rounded, 'time': _formatDate(orderData['delivered_time'])},
     ];
 
     return Column(

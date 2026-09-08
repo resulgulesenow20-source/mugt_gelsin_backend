@@ -3,9 +3,11 @@ import 'package:mugut_gelsin/pages/auth/register_page.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key});
+  final bool isFromCheckout;
+  const LoginPage({super.key, this.isFromCheckout = false});
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -59,7 +61,11 @@ class _LoginPageState extends State<LoginPage> {
         }
         await authProvider.signInWithOTP(_codeController.text.trim());
         if (mounted) {
-          Navigator.of(context).popUntil((route) => route.isFirst);
+          if (widget.isFromCheckout) {
+            Navigator.of(context).pop(true);
+          } else {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          }
         }
       }
     } catch (e) {
@@ -85,19 +91,38 @@ class _LoginPageState extends State<LoginPage> {
       backgroundColor: const Color(0xFF1F113D),
       body: Stack(
         children: [
-          // Background Image (Top Half)
+          // Brand Logo Header (Top Half)
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            height: MediaQuery.of(context).size.height * 0.55,
-            child: Image.asset(
-              'assets/images/splash_logo.png',
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
-              errorBuilder: (context, error, stackTrace) {
-                 return const Center(child: Icon(Icons.broken_image, color: Colors.white, size: 50));
-              }
+            height: MediaQuery.of(context).size.height * 0.50,
+            child: Container(
+              color: const Color(0xFF2B0F6B),
+              alignment: const Alignment(0, -0.3),
+              child: RichText(
+                text: TextSpan(
+                  style: GoogleFonts.nunito(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 40,
+                    letterSpacing: -0.8,
+                  ),
+                  children: const [
+                    TextSpan(text: "mugt", style: TextStyle(color: Colors.white)),
+                    TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Close button (X)
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 8,
+            left: 12,
+            child: IconButton(
+              icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+              onPressed: () => Navigator.of(context).pop(),
             ),
           ),
           
@@ -138,8 +163,8 @@ class _LoginPageState extends State<LoginPage> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _buildLangButton(context, 'TM', 'TM', '+993'),
-                          _buildLangButton(context, 'RU', 'RU', '+7'),
+                          _buildLangButton(context, 'TM', 'TM'),
+                          _buildLangButton(context, 'RU', 'RU'),
                         ],
                       ),
                     ),
@@ -147,7 +172,7 @@ class _LoginPageState extends State<LoginPage> {
                     
                     // Title
                     Text(
-                      _codeSent ? langProvider.get('verify_code') : "Hoş geldiňiz",
+                      _codeSent ? langProvider.get('verify_code') : langProvider.get('welcome'),
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 28,
@@ -162,7 +187,7 @@ class _LoginPageState extends State<LoginPage> {
                     Text(
                       _codeSent 
                         ? langProvider.get('sms_sent_to').replaceAll('{phone}', "$_countryCode${_phoneController.text}") 
-                        : "Sargytlaryňyz gapyňyza çalt we ýyly gelsin.",
+                        : langProvider.get('welcome_subtitle'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: 'Inter',
@@ -278,7 +303,9 @@ class _LoginPageState extends State<LoginPage> {
                                 child: CircularProgressIndicator(color: Color(0xFF2E1A47), strokeWidth: 3),
                               )
                             : Text(
-                                _codeSent ? langProvider.get('verify_code') : "Kod iber",
+                                _codeSent
+                                    ? langProvider.get('verify_code')
+                                    : (langProvider.selectedLang == 'RU' ? "Отправить код" : "Kod iber"),
                                 style: const TextStyle(
                                   fontFamily: 'Inter',
                                   fontSize: 16,
@@ -287,13 +314,59 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                       ),
                     ),
+
+                    // Demo / Test Girişi Rozeti
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          _countryCode = "+993";
+                          _phoneController.text = "62752609";
+                          if (_codeSent) {
+                            _codeController.text = "121212";
+                          }
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        margin: const EdgeInsets.only(top: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2B0F6B).withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF2B0F6B).withValues(alpha: 0.15)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.touch_app_rounded, size: 14, color: Color(0xFF2B0F6B)),
+                            const SizedBox(width: 6),
+                            RichText(
+                              text: TextSpan(
+                                style: TextStyle(fontFamily: 'Inter', fontSize: 11.5, color: Colors.grey[700]),
+                                children: [
+                                  TextSpan(
+                                    text: langProvider.selectedLang == 'RU' ? "Тестовый вход: " : "Synag üçin: ",
+                                    style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2B0F6B)),
+                                  ),
+                                  const TextSpan(text: "+993 62 752609 "),
+                                  TextSpan(
+                                    text: langProvider.selectedLang == 'RU' ? "• Код: 121212" : "• Kod: 121212",
+                                    style: const TextStyle(fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                     
                     if (_codeSent) ...[
                       const SizedBox(height: 16),
                       TextButton(
                         onPressed: () => setState(() => _codeSent = false),
                         child: Text(
-                          "Telefon belgisini üýtget", 
+                          langProvider.selectedLang == 'RU' ? "Изменить номер телефона" : "Telefon belgisini üýtget", 
                           style: TextStyle(
                             fontFamily: 'Inter',
                             color: Colors.grey[600],
@@ -313,10 +386,10 @@ class _LoginPageState extends State<LoginPage> {
                           RichText(
                             text: TextSpan(
                               style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: Colors.grey[600]),
-                              children: const [
-                                TextSpan(text: "Dowam etmek bilen "),
-                                TextSpan(text: "şertleri", style: TextStyle(fontWeight: FontWeight.bold)),
-                                TextSpan(text: " kabul edýärsiňiz."),
+                              children: [
+                                TextSpan(text: langProvider.selectedLang == 'RU' ? "Продолжая, вы принимаете " : "Dowam etmek bilen "),
+                                TextSpan(text: langProvider.selectedLang == 'RU' ? "условия" : "şertleri", style: const TextStyle(fontWeight: FontWeight.bold)),
+                                TextSpan(text: langProvider.selectedLang == 'RU' ? " соглашения." : " kabul edýärsiňiz."),
                               ],
                             ),
                           ),
@@ -325,18 +398,33 @@ class _LoginPageState extends State<LoginPage> {
                       
                       const SizedBox(height: 24),
                       GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const RegisterPage()),
-                          );
+                        onTap: () async {
+                          if (widget.isFromCheckout) {
+                            final res = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const RegisterPage(isFromCheckout: true),
+                              ),
+                            );
+                            if (res == true && context.mounted) {
+                              Navigator.pop(context, true);
+                            }
+                          } else {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const RegisterPage()),
+                            );
+                          }
                         },
                         child: RichText(
-                          text: const TextSpan(
-                            style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF6B7280)),
+                          text: TextSpan(
+                            style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF6B7280)),
                             children: [
-                              TextSpan(text: "Hasabyňyz ýokmy? "),
-                              TextSpan(text: "Hasap açyň", style: TextStyle(color: Color(0xFF2E1A47), fontWeight: FontWeight.bold)),
+                              TextSpan(text: langProvider.selectedLang == 'RU' ? "Нет аккаунта? " : "Hasabyňyz ýokmy? "),
+                              TextSpan(
+                                text: langProvider.selectedLang == 'RU' ? "Зарегистрироваться" : "Hasap açyň",
+                                style: const TextStyle(color: Color(0xFF2E1A47), fontWeight: FontWeight.bold),
+                              ),
                             ],
                           ),
                         ),
@@ -353,18 +441,15 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  Widget _buildLangButton(BuildContext context, String code, String label, String countryCode) {
+  Widget _buildLangButton(BuildContext context, String code, String label) {
     final langProvider = Provider.of<LanguageProvider>(context);
     bool isSelected = langProvider.selectedLang == code;
     return InkWell(
       onTap: () {
         langProvider.setLanguage(code);
-        setState(() {
-          _countryCode = countryCode;
-        });
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFFFFD500) : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
@@ -375,7 +460,7 @@ class _LoginPageState extends State<LoginPage> {
             fontFamily: 'Inter',
             color: isSelected ? const Color(0xFF2E1A47) : Colors.grey[500],
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-            fontSize: 14,
+            fontSize: 13,
           ),
         ),
       ),

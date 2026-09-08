@@ -136,7 +136,7 @@ class RegionProvider with ChangeNotifier {
   }
 
   // Helper function to seed dummy data to Firestore (can be called if needed)
-  Future<void> _seedDummyRegions() async {
+  Future<void> seedDummyRegions() async {
     for (var region in _dummyRegions) {
       await _firestore.collection('Bolgeler').doc(region.id).set(region.toMap());
     }

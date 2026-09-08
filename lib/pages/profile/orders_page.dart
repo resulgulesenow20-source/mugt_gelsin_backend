@@ -17,60 +17,19 @@ class _AppBarLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Transform.translate(
-          offset: const Offset(-8.0, 0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 6.0, top: 10.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Container(width: 12, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
-                    const SizedBox(height: 4),
-                    Container(width: 8, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
-                    const SizedBox(height: 4),
-                    Container(width: 16, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
-                  ],
-                ),
-              ),
-              Text(
-                "m",
-                style: GoogleFonts.nunito(
-                  color: const Color(0xFF6BCC5E),
-                  fontWeight: FontWeight.w800,
-                  fontSize: 40,
-                  height: 0.9,
-                  letterSpacing: -2.0,
-                ),
-              ),
-            ],
-          ),
+    return RichText(
+      text: TextSpan(
+        style: GoogleFonts.nunito(
+          fontWeight: FontWeight.w900,
+          fontSize: 24,
+          height: 1.0,
+          letterSpacing: -0.5,
         ),
-        RichText(
-          text: TextSpan(
-            style: GoogleFonts.nunito(
-              fontWeight: FontWeight.w900,
-              fontSize: 26,
-              height: 0.85,
-              letterSpacing: -1.0,
-            ),
-            children: const [
-              TextSpan(text: "gels", style: TextStyle(color: Color(0xFF6BCC5E))),
-              TextSpan(text: "i", style: TextStyle(color: Color(0xFFFFC824))),
-              TextSpan(text: "n", style: TextStyle(color: Color(0xFF6BCC5E))),
-            ],
-          ),
-        ),
-      ],
+        children: const [
+          TextSpan(text: "mugt", style: TextStyle(color: Colors.white)),
+          TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
+        ],
+      ),
     );
   }
 }
@@ -154,7 +113,7 @@ class _OrdersPageState extends State<OrdersPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "Sargytlarym",
+                        langProvider.translate('orders'),
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 28,
@@ -164,7 +123,7 @@ class _OrdersPageState extends State<OrdersPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        "Ähli sargytlaryňyz bir ýerde",
+                        langProvider.translate('all_orders_in_one'),
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 14,
@@ -190,10 +149,10 @@ class _OrdersPageState extends State<OrdersPage> {
               physics: const BouncingScrollPhysics(),
               child: Row(
                 children: [
-                  _buildFilterChip('all', 'Ählisi', langCode),
-                  _buildFilterChip('30days', 'Soňky 30 gün', langCode),
-                  _buildFilterChip('active', 'Aktiwwler', langCode),
-                  _buildFilterChip('completed', 'Tamamlanan', langCode),
+                  _buildFilterChip('all', langProvider.translate('filter_all'), langCode),
+                  _buildFilterChip('30days', langProvider.translate('filter_30days'), langCode),
+                  _buildFilterChip('active', langProvider.translate('filter_active'), langCode),
+                  _buildFilterChip('completed', langProvider.translate('filter_completed'), langCode),
                 ],
               ),
             ),
@@ -211,7 +170,7 @@ class _OrdersPageState extends State<OrdersPage> {
                           return const Center(child: CircularProgressIndicator(color: Color(0xFF2B0F6B)));
                         }
                         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                          return const Center(child: Text("Sargyt tapylmady"));
+                          return Center(child: Text(langProvider.translate('no_orders_found')));
                         }
 
                         final docs = snapshot.data!.docs;
@@ -232,7 +191,7 @@ class _OrdersPageState extends State<OrdersPage> {
                         }
 
                         if (allOrders.isEmpty) {
-                          return const Center(child: Text("Sargyt tapylmady."));
+                          return Center(child: Text(langProvider.translate('no_orders_found')));
                         }
 
                         return ListView.builder(
@@ -269,31 +228,31 @@ class _NewOrderCardWidget extends StatelessWidget {
       case OrderStatus.pending:
         statusBgColor = const Color(0xFFEDE7F6);
         statusTextColor = const Color(0xFF2B0F6B);
-        statusText = "Garaşylýar";
+        statusText = langProvider.translate('order_received');
         statusIcon = Icons.hourglass_top_rounded;
         break;
       case OrderStatus.preparing:
         statusBgColor = const Color(0xFFFEF3C7);
         statusTextColor = const Color(0xFF92400E);
-        statusText = "Taýynlanýar";
+        statusText = langProvider.translate('preparing');
         statusIcon = Icons.soup_kitchen_rounded;
         break;
       case OrderStatus.onWay:
         statusBgColor = const Color(0xFFFFFBEB);
         statusTextColor = const Color(0xFFB45309);
-        statusText = "Ýolda";
+        statusText = langProvider.translate('on_way');
         statusIcon = Icons.delivery_dining_rounded;
         break;
       case OrderStatus.delivered:
         statusBgColor = const Color(0xFFDCFCE7);
         statusTextColor = const Color(0xFF15803D);
-        statusText = "Gowşuryldy";
+        statusText = langProvider.translate('delivered');
         statusIcon = Icons.check_circle_rounded;
         break;
       case OrderStatus.cancelled:
         statusBgColor = const Color(0xFFFEE2E2);
         statusTextColor = const Color(0xFFB91C1C);
-        statusText = "Ýatyryldy";
+        statusText = langProvider.translate('cancelled');
         statusIcon = Icons.cancel_rounded;
         break;
     }
@@ -302,7 +261,7 @@ class _NewOrderCardWidget extends StatelessWidget {
     if (order.items.isNotEmpty) {
       itemsSummary = order.items.map((e) => "${e.quantity}x ${e.name}").join(', ');
     } else {
-      itemsSummary = "Sargyt harytlary";
+      itemsSummary = langProvider.translate('order_items_summary');
     }
 
     final priceStr = "${order.totalPrice.toStringAsFixed(order.totalPrice % 1 == 0 ? 0 : 2)} TMT";
@@ -475,7 +434,7 @@ class _NewOrderCardWidget extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        "Giňişleýin gör",
+                        langProvider.translate('order_details_btn'),
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,

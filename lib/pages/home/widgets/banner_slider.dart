@@ -90,8 +90,9 @@ class _BannerSliderState extends State<BannerSlider> {
               final realIndex = index % totalCount;
               Widget bannerItem;
               if (realIndex < promoCount) {
+                final isRu = context.watch<LanguageProvider>().isRu;
                 bannerItem = PromoSingleBannerCard(
-                  scene: kDefaultPromoScenes[realIndex],
+                  scene: (isRu ? kDefaultPromoScenesRu : kDefaultPromoScenes)[realIndex],
                   height: 180,
                   margin: const EdgeInsets.only(left: 4, right: 4, top: 10, bottom: 0),
                 );
@@ -187,18 +188,18 @@ class _BannerSliderState extends State<BannerSlider> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Text(
-                                  "LEZZETLİ YEMEKLER",
-                                  style: TextStyle(
+                                Text(
+                                  lang.isRu ? "ВКУСНЫЕ БЛЮДА" : "TAGAMLY NAHARLAR",
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 16,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: -0.5,
                                   ),
                                 ),
-                                const Text(
-                                  "KAPINDA!",
-                                  style: TextStyle(
+                                Text(
+                                  lang.isRu ? "У ВАС ДОМА!" : "GAPA ÇENLI!",
+                                  style: const TextStyle(
                                     color: Color(0xFFFFD700),
                                     fontSize: 24,
                                     fontWeight: FontWeight.w900,
@@ -206,9 +207,11 @@ class _BannerSliderState extends State<BannerSlider> {
                                   ),
                                 ),
                                 const SizedBox(height: 12),
-                                const Text(
-                                  "En sevdiğin restoranlardan\nhızlı ve güvenli teslimat.",
-                                  style: TextStyle(
+                                Text(
+                                  lang.isRu
+                                      ? "Быстрая и надежная доставка\nиз ваших любимых ресторанов."
+                                      : "Halaýan restoranlaryňyzdan\nçalt we ygtybarly eltip bermek.",
+                                  style: const TextStyle(
                                     color: Colors.white70,
                                     fontSize: 12,
                                     height: 1.2,
@@ -223,12 +226,12 @@ class _BannerSliderState extends State<BannerSlider> {
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
-                                    children: const [
-                                      Icon(Icons.delivery_dining, color: Colors.black, size: 18),
-                                      SizedBox(width: 6),
+                                    children: [
+                                      const Icon(Icons.delivery_dining, color: Colors.black, size: 18),
+                                      const SizedBox(width: 6),
                                       Text(
-                                        "FREE DELIVERY",
-                                        style: TextStyle(
+                                        lang.isRu ? "БЕСПЛАТНАЯ ДОСТАВКА" : "MUGT ELTIP BERMEK",
+                                        style: const TextStyle(
                                           color: Colors.black,
                                           fontWeight: FontWeight.w900,
                                           fontSize: 11,

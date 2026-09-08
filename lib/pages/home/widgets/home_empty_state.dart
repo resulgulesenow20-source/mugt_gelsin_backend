@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/presentation/common/buttons/primary_button.dart';
 
 class HomeEmptyState extends StatelessWidget {
@@ -17,6 +19,8 @@ class HomeEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isRu = Provider.of<LanguageProvider>(context).selectedLang == 'RU';
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 40),
       child: Column(
@@ -24,7 +28,7 @@ class HomeEmptyState extends StatelessWidget {
           Icon(icon ?? Icons.restaurant_menu, size: 80, color: Colors.grey[300]),
           const SizedBox(height: 16),
           Text(
-            message ?? "Henüz hiç restoran veya yemek yok.",
+            message ?? (isRu ? "Пока нет ресторанов или блюд." : "Heniz hiç restoran ýa-da tagam ýok."),
             style: const TextStyle(color: Colors.grey, fontSize: 16),
             textAlign: TextAlign.center,
           ),
@@ -39,7 +43,7 @@ class HomeEmptyState extends StatelessWidget {
           const SizedBox(height: 20),
           PrimaryButton(
             onPressed: onRetry,
-            text: "Tekrar Dene",
+            text: isRu ? "Повторить" : "Gaýtadan synanyş",
           ),
         ],
       ),

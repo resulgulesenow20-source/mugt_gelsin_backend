@@ -3,7 +3,8 @@ import 'package:mugut_gelsin/pages/home/home_page.dart';
 import 'package:mugut_gelsin/pages/profile/profile_page.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/cart_provider.dart';
-import 'cart/cart_page.dart'; // Bu importu ekle
+import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'cart/cart_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
   const MainNavigationPage({super.key});
@@ -17,15 +18,18 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
 
   // Ekran listesi (5 Sekme)
   final List<Widget> _pages = [
-    const Center(child: Text("Fırsatlar & Özet", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold))), // 0: Yeni Sol Sekme
-    const Center(child: Text("Arama")), // 1: Arama
-    const HomePage(), // 2: Merkez (Sipariş Ver / Ana Sayfa)
-    const CartPage(), // 3: Sepet
-    const ProfilePage(), // 4: Profil
+    const Center(child: Text("Fırsatlar", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold))),
+    const Center(child: Text("Gözleg")),
+    const HomePage(),
+    const CartPage(),
+    const ProfilePage(),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = Provider.of<LanguageProvider>(context);
+    final isRu = langProvider.selectedLang == 'RU';
+
     return Scaffold(
       body: _pages[_selectedIndex],
       bottomNavigationBar: Container(
@@ -37,11 +41,11 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _buildNavItem(Icons.dashboard_outlined, Icons.dashboard, "Fırsatlar", 0),
-            _buildNavItem(Icons.search, Icons.search, "Arama", 1),
-            _buildCenterItem(),
-            _buildCartItem(),
-            _buildNavItem(Icons.person_outline, Icons.person, "Profil", 4),
+            _buildNavItem(Icons.dashboard_outlined, Icons.dashboard, langProvider.translate('nav_deals'), 0),
+            _buildNavItem(Icons.search, Icons.search, isRu ? "Поиск" : "Gözleg", 1),
+            _buildCenterItem(langProvider.translate('nav_order_now')),
+            _buildCartItem(langProvider.translate('nav_cart')),
+            _buildNavItem(Icons.person_outline, Icons.person, langProvider.translate('nav_profile'), 4),
           ],
         ),
       ),
@@ -74,7 +78,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     );
   }
 
-  Widget _buildCenterItem() {
+  Widget _buildCenterItem(String label) {
     return GestureDetector(
       onTap: () => setState(() => _selectedIndex = 2),
       behavior: HitTestBehavior.opaque,
@@ -98,16 +102,16 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             child: const Icon(Icons.motorcycle, color: Colors.black, size: 28),
           ),
           const SizedBox(height: 4),
-          const Text(
-            "Sipariş Ver",
-            style: TextStyle(fontSize: 10, color: Colors.deepPurple, fontWeight: FontWeight.bold),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 10, color: Colors.deepPurple, fontWeight: FontWeight.bold),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildCartItem() {
+  Widget _buildCartItem(String label) {
     final isSelected = _selectedIndex == 3;
     return GestureDetector(
       onTap: () => setState(() => _selectedIndex = 3),
@@ -146,7 +150,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              "Sepetim",
+              label,
               style: TextStyle(
                 fontSize: 10,
                 color: isSelected ? Colors.deepPurple : Colors.grey,

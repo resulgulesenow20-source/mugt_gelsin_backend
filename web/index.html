@@ -25,10 +25,10 @@
   <meta property="og:url" content="https://mugut-gelsin-com.web.app/">
   <meta property="og:title" content="Mugt Gelsin - 25 TMT Sowgat Balans we Mugt Eltip Bermek! 🎁">
   <meta property="og:description" content="Mugt Gelsin bilen iň tagamly naharlary sargaň we 25 TMT sowgat balans gazanyň! Tiz we amatly eltip bermek.">
-  <meta property="og:image" content="https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=1200&auto=format&fit=crop">
-  <meta property="og:image:secure_url" content="https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=1200&auto=format&fit=crop">
+  <meta property="og:image" content="https://mugut-gelsin-com.web.app/banner.png">
+  <meta property="og:image:secure_url" content="https://mugut-gelsin-com.web.app/banner.png">
   <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
+  <meta property="og:image:height" content="400">
   <meta property="og:image:alt" content="Mugt Gelsin">
   <meta property="og:site_name" content="Mugt Gelsin">
 
@@ -37,7 +37,7 @@
   <meta name="twitter:url" content="https://mugut-gelsin-com.web.app/">
   <meta name="twitter:title" content="Mugt Gelsin - 25 TMT Sowgat Balans we Mugt Eltip Bermek! 🎁">
   <meta name="twitter:description" content="Mugt Gelsin bilen iň tagamly naharlary sargaň we 25 TMT sowgat balans gazanyň! Tiz we amatly eltip bermek.">
-  <meta name="twitter:image" content="https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=1200&auto=format&fit=crop">
+  <meta name="twitter:image" content="https://mugut-gelsin-com.web.app/banner.png">
   
   <!-- Viewport settings for consistent mobile & iPhone 15 rendering -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -73,9 +73,9 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      height: -webkit-fill-available;
+      height: 100dvh;
       background-color: #2B0F6B;
-      overflow-x: hidden;
+      overflow: hidden;
       -webkit-tap-highlight-color: transparent;
     }
     video {
@@ -93,8 +93,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#2B0F6B">
-  <meta name="apple-mobile-web-app-title" content="mugut_gelsin">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="Mugt Gelsin">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180x180.png">
+  <link rel="apple-touch-icon-precomposed" href="apple-touch-icon-precomposed.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
@@ -102,7 +105,7 @@
   <title>Mugt Gelsin - 25 TMT Sowgat Balans</title>
   <link rel="manifest" href="manifest.json">
   <script>
-    // Force unregister all service workers and purge all caches
+    // Force unregister all service workers and purge all caches unconditionally
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistrations().then(function(registrations) {
         for (var i = 0; i < registrations.length; i++) {
@@ -111,12 +114,34 @@
       });
     }
     if ('caches' in window) {
-      caches.keys().then(function(keys) {
-        keys.forEach(function(key) {
-          caches.delete(key);
-        });
+      caches.keys().then(function(names) {
+        for (let name of names) caches.delete(name);
       });
     }
+
+    // iOS Standalone PWA touch & viewport coordinate resync
+    function fixIOSViewportOffset() {
+      window.scrollTo(0, 0);
+      if (document.body) {
+        document.body.scrollTop = 0;
+      }
+      if (document.documentElement) {
+        document.documentElement.scrollTop = 0;
+      }
+    }
+    window.addEventListener('DOMContentLoaded', fixIOSViewportOffset);
+    window.addEventListener('load', function() {
+      fixIOSViewportOffset();
+      setTimeout(fixIOSViewportOffset, 150);
+      setTimeout(fixIOSViewportOffset, 500);
+      setTimeout(fixIOSViewportOffset, 1200);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', fixIOSViewportOffset);
+    }
+    window.addEventListener('orientationchange', function() {
+      setTimeout(fixIOSViewportOffset, 200);
+    });
 
     // Force video autoplay and playsinline compliance on Safari & Mobile
     document.addEventListener('DOMContentLoaded', function() {

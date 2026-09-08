@@ -23,7 +23,7 @@ class CategoryList extends StatelessWidget {
     
     if (topCategories != null && topCategories!.isNotEmpty) {
       for (int i = 0; i < topCategories!.length; i++) {
-        listItems.add(_buildDynamicCard(context, topCategories![i], i, itemWidth, onCategorySelected));
+        listItems.add(_buildDynamicCard(context, topCategories![i], i, itemWidth, lang, onCategorySelected));
         if (i < topCategories!.length - 1) {
           listItems.add(const SizedBox(width: 6));
         }
@@ -48,11 +48,11 @@ class CategoryList extends StatelessWidget {
     );
   }
 
-  Widget _buildDynamicCard(BuildContext context, TopCategory cat, int index, double width, Function(String) onCategorySelected) {
+  Widget _buildDynamicCard(BuildContext context, TopCategory cat, int index, double width, LanguageProvider lang, Function(String) onCategorySelected) {
     return _buildColumnCard(
       width: width,
       index: index,
-      title: cat.title,
+      title: lang.getCategoryName(cat.title),
       onTap: () {
         onCategorySelected(cat.targetCategory);
       },
@@ -72,7 +72,7 @@ class CategoryList extends StatelessWidget {
         return _buildColumnCard(
           width: width,
           index: index,
-          title: 'Burger',
+          title: lang.getCategoryName('Burger'),
           onTap: () => onCategorySelected("Burger"),
           imageWidget: Image.asset(
             'assets/images/cat_burger.png',
@@ -87,7 +87,7 @@ class CategoryList extends StatelessWidget {
         return _buildColumnCard(
           width: width,
           index: index,
-          title: 'Hepsi',
+          title: lang.translate('all'),
           onTap: () => onCategorySelected("Hepsi"),
           imageWidget: const Center(
             child: Icon(Icons.grid_view_rounded, color: AppColors.primary, size: 36),

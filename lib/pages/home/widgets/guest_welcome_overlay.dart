@@ -175,26 +175,23 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _buildLangButton(context, 'TM', 'TM', '+993'),
-                        _buildLangButton(context, 'RU', 'RU', '+7'),
+                        _buildLangButton(context, 'TM', 'TM'),
+                        _buildLangButton(context, 'RU', 'RU'),
                       ],
                     ),
                   ),
 
                   // Close Button with generous touch area
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => Navigator.of(context, rootNavigator: true).pop(),
-                      borderRadius: BorderRadius.circular(24),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.close_rounded, color: Colors.black87, size: 22),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.of(context, rootNavigator: true).pop(),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade100,
+                        shape: BoxShape.circle,
                       ),
+                      child: const Icon(Icons.close_rounded, color: Colors.black87, size: 22),
                     ),
                   ),
                 ],
@@ -203,23 +200,38 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
 
               // App Icon / Graphic Badge
               Container(
-                width: 60,
-                height: 60,
+                width: 64,
+                height: 64,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFD500).withOpacity(0.2),
                   shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.08),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-                child: const Icon(
-                  Icons.phone_android_rounded,
-                  color: Color(0xFF2E1A47),
-                  size: 32,
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/images/app_logo.png',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: const Color(0xFFFFD500).withOpacity(0.2),
+                      child: const Icon(
+                        Icons.phone_android_rounded,
+                        color: Color(0xFF2E1A47),
+                        size: 32,
+                      ),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
               
               // Title
               Text(
-                _codeSent ? langProvider.get('verify_code') : "Hoş geldiňiz",
+                _codeSent ? langProvider.get('verify_code') : langProvider.get('welcome'),
                 style: const TextStyle(
                   fontFamily: 'Inter',
                   fontSize: 24,
@@ -234,7 +246,7 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
               Text(
                 _codeSent 
                   ? langProvider.get('sms_sent_to').replaceAll('{phone}', "$_countryCode${_phoneController.text}") 
-                  : "Sargytlaryňyz gapyňyza çalt we ýyly gelsin.",
+                  : langProvider.get('welcome_subtitle'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Inter',
@@ -247,91 +259,86 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
               
               // Input Field
               if (!_codeSent) 
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _phoneFocusNode.requestFocus(),
-                  child: Container(
-                    height: 56,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade300, width: 1.2),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Text(
-                            _countryCode,
-                            style: const TextStyle(
+                Container(
+                  height: 56,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.shade300, width: 1.2),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Text(
+                          _countryCode,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF2E1A47),
+                          ),
+                        ),
+                      ),
+                      Container(width: 1, height: 24, color: Colors.grey.shade300),
+                      const Padding(
+                        padding: EdgeInsets.only(left: 12, right: 8),
+                        child: Icon(Icons.phone_rounded, color: Color(0xFF6B528B), size: 20),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: _phoneController,
+                          focusNode: _phoneFocusNode,
+                          keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.done,
+                          style: const TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF2E1A47),
+                          ),
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                            hintText: langProvider.translate('phone_hint') != 'phone_hint' ? langProvider.translate('phone_hint') : "Telefon belgiňiz",
+                            hintStyle: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF2E1A47),
+                              color: Colors.grey[400],
+                              fontWeight: FontWeight.normal,
                             ),
                           ),
                         ),
-                        Container(width: 1, height: 24, color: Colors.grey.shade300),
-                        const Padding(
-                          padding: EdgeInsets.only(left: 12, right: 8),
-                          child: Icon(Icons.phone_rounded, color: Color(0xFF6B528B), size: 20),
-                        ),
-                        Expanded(
-                          child: TextField(
-                            controller: _phoneController,
-                            focusNode: _phoneFocusNode,
-                            keyboardType: TextInputType.phone,
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF2E1A47),
-                            ),
-                            decoration: InputDecoration(
-                              border: InputBorder.none,
-                              hintText: langProvider.translate('phone_hint') != 'phone_hint' ? langProvider.translate('phone_hint') : "Telefon belgiňiz",
-                              hintStyle: TextStyle(
-                                fontFamily: 'Inter',
-                                color: Colors.grey[400],
-                                fontWeight: FontWeight.normal,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 )
               else 
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _codeFocusNode.requestFocus(),
-                  child: Container(
-                    height: 56,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade300, width: 1.2),
-                      borderRadius: BorderRadius.circular(16),
+                Container(
+                  height: 56,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.shade300, width: 1.2),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: TextField(
+                    controller: _codeController,
+                    focusNode: _codeFocusNode,
+                    keyboardType: TextInputType.number,
+                    textAlign: TextAlign.center,
+                    maxLength: 6,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF2E1A47),
+                      letterSpacing: 8,
                     ),
-                    child: TextField(
-                      controller: _codeController,
-                      focusNode: _codeFocusNode,
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      maxLength: 6,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF2E1A47),
+                    decoration: InputDecoration(
+                      counterText: "",
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      hintText: "******",
+                      hintStyle: TextStyle(
+                        color: Colors.grey[300],
                         letterSpacing: 8,
-                      ),
-                      decoration: InputDecoration(
-                        counterText: "",
-                        border: InputBorder.none,
-                        hintText: "******",
-                        hintStyle: TextStyle(
-                          color: Colors.grey[300],
-                          letterSpacing: 8,
-                        ),
                       ),
                     ),
                   ),
@@ -360,7 +367,7 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
                           child: CircularProgressIndicator(color: Color(0xFF2E1A47), strokeWidth: 3),
                         )
                       : Text(
-                          _codeSent ? langProvider.get('verify') : "Kod iber",
+                          _codeSent ? langProvider.get('verify') : (langProvider.selectedLang == 'RU' ? "Отправить код" : "Kod iber"),
                           style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 16,
@@ -369,13 +376,59 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
                         ),
                 ),
               ),
+
+              // Demo / Test Girişi Rozeti
+              InkWell(
+                onTap: () {
+                  setState(() {
+                    _countryCode = "+993";
+                    _phoneController.text = "62752609";
+                    if (_codeSent) {
+                      _codeController.text = "121212";
+                    }
+                  });
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2B0F6B).withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFF2B0F6B).withValues(alpha: 0.15)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.touch_app_rounded, size: 14, color: Color(0xFF2B0F6B)),
+                      const SizedBox(width: 6),
+                      RichText(
+                        text: TextSpan(
+                          style: TextStyle(fontFamily: 'Inter', fontSize: 11.5, color: Colors.grey[700]),
+                          children: [
+                            TextSpan(
+                              text: langProvider.selectedLang == 'RU' ? "Тестовый вход: " : "Synag üçin: ",
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2B0F6B)),
+                            ),
+                            const TextSpan(text: "+993 62 752609 "),
+                            TextSpan(
+                              text: langProvider.selectedLang == 'RU' ? "• Код: 121212" : "• Kod: 121212",
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               
               if (_codeSent) ...[
                 const SizedBox(height: 14),
                 TextButton(
                   onPressed: () => setState(() => _codeSent = false),
                   child: Text(
-                    "Telefon belgisini üýtget", 
+                    langProvider.selectedLang == 'RU' ? "Изменить номер телефона" : "Telefon belgisini üýtget", 
                     style: TextStyle(
                       fontFamily: 'Inter',
                       color: Colors.grey[600],
@@ -397,10 +450,10 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
                         textAlign: TextAlign.center,
                         text: TextSpan(
                           style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: Colors.grey[600]),
-                          children: const [
-                             TextSpan(text: "Dowam etmek bilen "),
-                             TextSpan(text: "şertleri", style: TextStyle(fontWeight: FontWeight.bold)),
-                             TextSpan(text: " kabul edýärsiňiz."),
+                          children: [
+                             TextSpan(text: langProvider.selectedLang == 'RU' ? "Продолжая, вы принимаете " : "Dowam etmek bilen "),
+                             TextSpan(text: langProvider.selectedLang == 'RU' ? "условия" : "şertleri", style: const TextStyle(fontWeight: FontWeight.bold)),
+                             TextSpan(text: langProvider.selectedLang == 'RU' ? " соглашения." : " kabul edýärsiňiz."),
                           ],
                         ),
                       ),
@@ -412,17 +465,16 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
                 GestureDetector(
                   onTap: () {
                     Navigator.of(context, rootNavigator: true).pop(); // Close dialog
-                    Navigator.push(
-                      context,
+                    Navigator.of(context, rootNavigator: true).push(
                       MaterialPageRoute(builder: (context) => const RegisterPage()),
                     );
                   },
                   child: RichText(
-                    text: const TextSpan(
-                      style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF6B7280)),
+                    text: TextSpan(
+                      style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF6B7280)),
                       children: [
-                        TextSpan(text: "Hasabyňyz ýokmy? "),
-                        TextSpan(text: "Hasap açyň", style: TextStyle(color: Color(0xFF2E1A47), fontWeight: FontWeight.bold)),
+                        TextSpan(text: langProvider.selectedLang == 'RU' ? "Нет аккаунта? " : "Hasabyňyz ýokmy? "),
+                        TextSpan(text: langProvider.selectedLang == 'RU' ? "Зарегистрироваться" : "Hasap açyň", style: const TextStyle(color: Color(0xFF2E1A47), fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),
@@ -436,18 +488,15 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
     );
   }
 
-  Widget _buildLangButton(BuildContext context, String code, String label, String phonePrefix) {
+  Widget _buildLangButton(BuildContext context, String code, String label) {
     final langProvider = context.watch<LanguageProvider>();
     bool isSelected = langProvider.selectedLang == code;
     return InkWell(
       onTap: () {
         langProvider.setLanguage(code);
-        setState(() {
-          _countryCode = phonePrefix;
-        });
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFFFFD500) : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
@@ -458,7 +507,7 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
             fontFamily: 'Inter',
             color: isSelected ? const Color(0xFF2E1A47) : Colors.grey[500],
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-            fontSize: 14,
+            fontSize: 13,
           ),
         ),
       ),

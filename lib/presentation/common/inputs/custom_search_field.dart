@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mugut_gelsin/core/constants/app_colors.dart';
 
 class CustomSearchField extends StatelessWidget {
   final Function(String) onChanged;
@@ -8,7 +7,7 @@ class CustomSearchField extends StatelessWidget {
   const CustomSearchField({
     super.key,
     required this.onChanged,
-    this.hintText = "Arama yapın...",
+    this.hintText = "Gözleg...",
   });
 
   @override
@@ -30,14 +29,14 @@ class CustomSearchField extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hintText,
           hintStyle: const TextStyle(
-            color: Colors.black,
-            fontSize: 13,
+            color: Colors.black54,
+            fontSize: 14,
             fontWeight: FontWeight.w500,
           ),
-          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF5D3EBC), size: 20),
+          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF5D3EBC), size: 22),
           filled: false,
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         ),
       ),
     );

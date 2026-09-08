@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../providers/coupon_provider.dart';
+import '../../providers/language_provider.dart';
 import '../../models/coupon_model.dart';
 import '../../core/constants/app_colors.dart';
 
@@ -19,17 +20,21 @@ class _CouponsPageState extends State<CouponsPage> {
     Future.microtask(
       () {
         if (!mounted) return;
-        context.read<CouponProvider>().fetchCoupons();
+        final lang = context.read<LanguageProvider>().selectedLang;
+        context.read<CouponProvider>().fetchCoupons(lang);
       },
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = context.watch<LanguageProvider>();
+    final isRu = langProvider.selectedLang == 'RU';
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F7),
       appBar: AppBar(
-        title: const Text("Kuponlarım", style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(isRu ? "Мои купоны" : "Kuponlarym", style: const TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
@@ -48,7 +53,7 @@ class _CouponsPageState extends State<CouponsPage> {
                 children: [
                    Icon(Icons.confirmation_num_outlined, size: 80, color: Colors.grey.shade300),
                    const SizedBox(height: 16),
-                   const Text("Henüz aktif kuponunuz bulunmuyor.", style: TextStyle(color: Colors.grey)),
+                   Text(isRu ? "У вас пока нет активных купонов." : "Heniz aktiw kuponyňyz ýok.", style: const TextStyle(color: Colors.grey)),
                 ],
               ),
             );
@@ -59,7 +64,7 @@ class _CouponsPageState extends State<CouponsPage> {
             itemCount: provider.coupons.length,
             itemBuilder: (context, index) {
               final coupon = provider.coupons[index];
-              return _buildCouponCard(coupon);
+              return _buildCouponCard(coupon, isRu);
             },
           );
         },
@@ -67,7 +72,7 @@ class _CouponsPageState extends State<CouponsPage> {
     );
   }
 
-  Widget _buildCouponCard(Coupon coupon) {
+  Widget _buildCouponCard(Coupon coupon, bool isRu) {
     final bool isExpired = coupon.isExpired;
     final bool isUsed = coupon.isUsed;
     final bool isDisabled = isExpired || isUsed;
@@ -110,9 +115,9 @@ class _CouponsPageState extends State<CouponsPage> {
                       ),
                       textAlign: TextAlign.center,
                     ),
-                    const Text(
-                      "İNDİRİM",
-                      style: TextStyle(
+                    Text(
+                      isRu ? "СКИДКА" : "ARZANLADYŞ",
+                      style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
@@ -151,7 +156,9 @@ class _CouponsPageState extends State<CouponsPage> {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                isUsed ? "KULLANILDI" : "SÜRESİ DOLDU",
+                                isUsed 
+                                    ? (isRu ? "ИСПОЛЬЗОВАНО" : "ULANYLDY") 
+                                    : (isRu ? "ИСТЕК СРОК" : "MÖHLETI GUTARDY"),
                                 style: TextStyle(
                                   color: isUsed ? AppColors.primary : Colors.red,
                                   fontSize: 10,
@@ -177,9 +184,9 @@ class _CouponsPageState extends State<CouponsPage> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                "Kodu Kopyala",
-                                style: TextStyle(fontSize: 10, color: Colors.grey),
+                              Text(
+                                isRu ? "Скопировать код" : "Kody göçür",
+                                style: const TextStyle(fontSize: 10, color: Colors.grey),
                               ),
                               Text(
                                 coupon.code,
@@ -192,7 +199,7 @@ class _CouponsPageState extends State<CouponsPage> {
                             ],
                           ),
                           Text(
-                            "Son: ${DateFormat('dd.MM.yyyy').format(coupon.expiryDate)}",
+                            "${isRu ? 'До' : 'Möhleti'}: ${DateFormat('dd.MM.yyyy').format(coupon.expiryDate)}",
                             style: TextStyle(
                               fontSize: 11,
                               color: isExpired ? Colors.red : Colors.grey,

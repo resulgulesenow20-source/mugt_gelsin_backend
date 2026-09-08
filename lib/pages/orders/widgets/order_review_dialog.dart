@@ -5,6 +5,8 @@ import 'package:mugut_gelsin/models/order_model.dart';
 import 'package:mugut_gelsin/providers/order_tracking_provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 
+import 'package:mugut_gelsin/providers/language_provider.dart';
+
 class OrderReviewDialog extends StatefulWidget {
   final OrderModel order;
 
@@ -20,9 +22,10 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
   bool _isLoading = false;
 
   void _submit() async {
+    final langProvider = context.read<LanguageProvider>();
     if (_rating == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Lütfen bir puan (yıldız) seçin.")),
+        SnackBar(content: Text(langProvider.translate('select_rating_star'))),
       );
       return;
     }
@@ -31,7 +34,7 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
     
     final authProvider = context.read<app_auth.AuthProvider>();
     final userId = authProvider.user?.uid ?? "unknown";
-    final userName = authProvider.userData?['name'] ?? "Bilinmeyen Kullanıcı";
+    final userName = authProvider.userData?['name'] ?? langProvider.translate('user');
     
     final provider = context.read<OrderTrackingProvider>();
     bool success = await provider.submitReview(
@@ -50,18 +53,20 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
 
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Değerlendirmeniz için teşekkürler! 🎉")),
+        SnackBar(content: Text("${langProvider.translate('review_thanks')} 🎉")),
       );
       Navigator.pop(context); // Close the dialog
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Hata oluştu, yorum gönderilemedi.")),
+        SnackBar(content: Text(langProvider.translate('review_error'))),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = context.watch<LanguageProvider>();
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
@@ -71,13 +76,13 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
           children: [
             const Icon(Icons.star_rounded, size: 48, color: Colors.amber),
             const SizedBox(height: 16),
-            const Text(
-              "Siparişi Değerlendir",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            Text(
+              langProvider.translate('rate_order'),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             Text(
-              "${widget.order.shopName} restoranını değerlendirin",
+              langProvider.translate('rate_order_desc').replaceAll('{shop}', widget.order.shopName),
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppColors.textSecondary),
             ),
@@ -105,7 +110,7 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
               controller: _commentController,
               maxLines: 3,
               decoration: InputDecoration(
-                hintText: "Sipariş hakkında ne düşünüyorsunuz? (Opsiyonel)",
+                hintText: langProvider.translate('review_hint'),
                 filled: true,
                 fillColor: Colors.grey.shade100,
                 border: OutlineInputBorder(
@@ -128,12 +133,12 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
                 ),
                 child: _isLoading 
                     ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text("GÖNDER", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    : Text(langProvider.translate('send_review'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               ),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text("Vazgeç", style: TextStyle(color: Colors.grey)),
+              child: Text(langProvider.translate('cancel'), style: const TextStyle(color: Colors.grey)),
             )
           ],
         ),

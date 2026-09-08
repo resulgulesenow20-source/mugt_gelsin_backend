@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/models/order_model.dart';
 import 'package:mugut_gelsin/providers/order_tracking_provider.dart';
@@ -6,7 +8,6 @@ import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/pages/orders/widgets/premium_review_dialog.dart';
 import 'package:mugut_gelsin/pages/profile/live_support_page.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 
 class OrderTrackingPage extends StatefulWidget {
@@ -42,99 +43,280 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
   Widget build(BuildContext context) {
     final langProvider = context.watch<LanguageProvider>();
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FB), // Light background for contrast
-      body: StreamBuilder<OrderModel?>(
-        stream: context.read<OrderTrackingProvider>().trackOrder(widget.orderId),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (!snapshot.hasData || snapshot.data == null) {
-            return Center(child: Text(langProvider.get('error')));
-          }
-          final order = snapshot.data!;
-          
-          if (order.status == OrderStatus.delivered && !order.isRated) {
-            _showReviewDialogIfNeeded(order);
-          }
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF2B0F6B),
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF2B0F6B),
+        body: StreamBuilder<OrderModel?>(
+          stream: context.read<OrderTrackingProvider>().trackOrder(widget.orderId),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator(color: Color(0xFFFFD500)));
+            }
+            if (!snapshot.hasData || snapshot.data == null) {
+              return Center(child: Text(langProvider.get('error'), style: const TextStyle(color: Colors.white)));
+            }
+            final order = snapshot.data!;
+            
+            if (order.status == OrderStatus.delivered && !order.isRated) {
+              _showReviewDialogIfNeeded(order);
+            }
 
-          return Stack(
-            children: [
-              // 1. Top 3D Banner
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.45,
-                  child: Stack(
+            final topPadding = MediaQuery.of(context).padding.top > 0 ? MediaQuery.of(context).padding.top : 12.0;
+
+            return Column(
+              children: [
+                // Top Purple Brand Bar (covers status bar seamlessly and displays back button, logo, and support)
+                Container(
+                  color: const Color(0xFF2B0F6B),
+                  padding: EdgeInsets.only(
+                    top: topPadding + 4,
+                    bottom: 12,
+                    left: 16,
+                    right: 16,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Positioned.fill(
-                        child: Image.asset(
-                          'assets/images/delivery_map_banner.png',
-                          fit: BoxFit.cover,
+                      InkWell(
+                        onTap: () => Navigator.pop(context),
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
                         ),
                       ),
-                      // Gradient overlay at bottom to blend smoothly
-                      Positioned(
-                        bottom: 0,
-                        left: 0,
-                        right: 0,
-                        height: 100,
+                      RichText(
+                        text: TextSpan(
+                          style: GoogleFonts.nunito(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 22,
+                            height: 1.0,
+                            letterSpacing: -0.5,
+                          ),
+                          children: const [
+                            TextSpan(text: "mugt", style: TextStyle(color: Colors.white)),
+                            TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
+                          ],
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const LiveSupportPage()),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(20),
                         child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                const Color(0xFFF8F9FB).withOpacity(0.5),
-                                const Color(0xFFF8F9FB),
-                              ],
-                            ),
+                            color: Colors.white.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.headset_mic_rounded, color: Colors.white, size: 16),
+                              const SizedBox(width: 6),
+                              Text(
+                                langProvider.selectedLang == 'RU'
+                                    ? "Поддержка"
+                                    : (langProvider.selectedLang == 'TM' ? "Goldaw" : "Destek"),
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      // Status Chip Overlay
+                    ],
+                  ),
+                ),
+
+                // Main body content (Map + Card)
+                Expanded(
+                  child: Stack(
+                    children: [
+                      // 1. 3D Map Banner
                       Positioned(
-                        bottom: 60,
+                        top: 0,
                         left: 0,
                         right: 0,
-                        child: Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withOpacity(0.3),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 5),
-                                )
-                              ],
+                        height: 250,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: Image.asset(
+                                'assets/images/delivery_map_banner.png',
+                                fit: BoxFit.cover,
+                              ),
                             ),
+                            // Gradient overlay at bottom
+                            Positioned(
+                              bottom: 0,
+                              left: 0,
+                              right: 0,
+                              height: 80,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.transparent,
+                                      const Color(0xFFF8F9FB).withOpacity(0.5),
+                                      const Color(0xFFF8F9FB),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            // Status Chip Overlay
+                            Positioned(
+                              bottom: 16,
+                              left: 0,
+                              right: 0,
+                              child: Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF5D3EBC),
+                                    borderRadius: BorderRadius.circular(20),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF5D3EBC).withOpacity(0.35),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 5),
+                                      )
+                                    ],
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _getStatusTitle(order.status, langProvider),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 18,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _getStatusSubtitle(order.status, langProvider, order.courierName),
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // 2. White Card (Order details & Timeline)
+                      Positioned(
+                        top: 230,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.only(
+                              topLeft: Radius.circular(30),
+                              topRight: Radius.circular(30),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black12,
+                                blurRadius: 10,
+                                offset: Offset(0, -3),
+                              ),
+                            ],
+                          ),
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(24),
                             child: Column(
-                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  _getStatusTitle(order.status, langProvider),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 18,
-                                  ),
+                                // Header
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF5D3EBC).withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF5D3EBC)),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            "${langProvider.selectedLang == 'RU' ? 'Заказ № #' : (langProvider.selectedLang == 'TM' ? 'Sargyt № #' : 'Sipariş No #')}${order.id.length >= 5 ? order.id.substring(0, 5).toUpperCase() : order.id.toUpperCase()}",
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            DateFormat('dd/MM/yyyy • HH:mm').format(order.timestamp),
+                                            style: const TextStyle(
+                                              color: Colors.black54,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFDF73), // Yellow button
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Text(
+                                            langProvider.selectedLang == 'RU' ? 'Детали' : (langProvider.selectedLang == 'TM' ? 'Jikme-jiklikler' : 'Detaylar'),
+                                            style: const TextStyle(fontWeight: FontWeight.bold),
+                                          ),
+                                          const Icon(Icons.chevron_right, size: 18),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _getStatusSubtitle(order.status, langProvider, order.courierName),
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 12,
-                                  ),
-                                ),
+                                
+                                const SizedBox(height: 32),
+                                
+                                // Horizontal Timeline
+                                _buildHorizontalTimeline(order, langProvider),
+
+                                const SizedBox(height: 40),
+
+                                // Courier Card
+                                if (order.status.index >= OrderStatus.onWay.index && order.courierName != null)
+                                  _buildCourierCard(order, langProvider),
+                                  
+                                const SizedBox(height: 100),
                               ],
                             ),
                           ),
@@ -143,153 +325,23 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                     ],
                   ),
                 ),
-              ),
-
-              // Back button & Support button
-              Positioned(
-                top: MediaQuery.of(context).padding.top + 10,
-                left: 16,
-                right: 16,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    InkWell(
-                      onTap: () => Navigator.pop(context),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.arrow_back, color: Colors.black, size: 20),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const LiveSupportPage()),
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.headset_mic_rounded, color: Colors.black, size: 16),
-                            const SizedBox(width: 8),
-                            Text(
-                              langProvider.get('support') ?? "Destek",
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // 2. White Card (Order details & Timeline)
-              Positioned(
-                top: MediaQuery.of(context).size.height * 0.40,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(30),
-                      topRight: Radius.circular(30),
-                    ),
-                  ),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Header
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: const Icon(Icons.shopping_bag_outlined, color: AppColors.primary),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    "Sipariş No #${order.id.length >= 5 ? order.id.substring(0, 5).toUpperCase() : order.id.toUpperCase()}",
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    DateFormat('dd/MM/yyyy • HH:mm').format(order.timestamp),
-                                    style: const TextStyle(
-                                      color: Colors.black54,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFDF73), // Yellow button
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Text(
-                                    "Detaylar",
-                                    style: TextStyle(fontWeight: FontWeight.bold),
-                                  ),
-                                  Icon(Icons.chevron_right, size: 18),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        
-                        const SizedBox(height: 32),
-                        
-                        // Horizontal Timeline
-                        _buildHorizontalTimeline(order, langProvider),
-
-                        const SizedBox(height: 40),
-
-                        // Courier Card
-                        if (order.status.index >= OrderStatus.onWay.index && order.courierName != null)
-                          _buildCourierCard(order, langProvider),
-                          
-                        const SizedBox(height: 100),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
   Widget _buildHorizontalTimeline(OrderModel order, LanguageProvider langProvider) {
+    final isRu = langProvider.selectedLang == 'RU';
+    final isTm = langProvider.selectedLang == 'TM';
+
+    final textReceived = isRu ? "Заказ принят" : (isTm ? "Sargyt alyndy" : "Sipariş Alındı");
+    final textPreparing = isRu ? "Готовится" : (isTm ? "Taýynlanýar" : "Hazırlanıyor");
+    final textOnWay = isRu ? "В пути" : (isTm ? "Ýolda" : "Yolda");
+    final textDelivered = isRu ? "Доставлен" : (isTm ? "Gowşuryldy" : "Teslim Edildi");
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final double width = constraints.maxWidth;
@@ -333,10 +385,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildTimelineText("Sipariş Alındı", "09:30", true, 60),
-                _buildTimelineText("Hazırlanıyor", "09:35", order.status.index >= OrderStatus.preparing.index, 70),
-                _buildTimelineText("Yolda", "09:45", order.status.index >= OrderStatus.onWay.index, 60),
-                _buildTimelineText("Teslim Edildi", "--:--", order.status.index >= OrderStatus.delivered.index, 70),
+                _buildTimelineText(textReceived, "09:30", true, 64),
+                _buildTimelineText(textPreparing, "09:35", order.status.index >= OrderStatus.preparing.index, 68),
+                _buildTimelineText(textOnWay, "09:45", order.status.index >= OrderStatus.onWay.index, 60),
+                _buildTimelineText(textDelivered, "--:--", order.status.index >= OrderStatus.delivered.index, 68),
               ],
             )
           ],
@@ -451,13 +503,13 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Kurye",
-                  style: TextStyle(fontSize: 12, color: Colors.black54),
+                Text(
+                  langProvider.translate('courier'),
+                  style: const TextStyle(fontSize: 12, color: Colors.black54),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  order.courierName ?? "Kurye",
+                  order.courierName ?? langProvider.translate('courier'),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                 ),
                 const SizedBox(height: 4),
@@ -480,32 +532,41 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
   }
 
   String _getStatusTitle(OrderStatus status, LanguageProvider langProvider) {
+    final isRu = langProvider.selectedLang == 'RU';
+    final isTm = langProvider.selectedLang == 'TM';
+
     switch (status) {
       case OrderStatus.pending:
-        return "Sipariş Alındı";
+        return isRu ? "Заказ принят" : (isTm ? "Sargyt alyndy" : "Sipariş Alındı");
       case OrderStatus.preparing:
-        return "Hazırlanıyor";
+        return isRu ? "Готовится" : (isTm ? "Taýynlanýar" : "Hazırlanıyor");
       case OrderStatus.onWay:
-        return "Yolda";
+        return isRu ? "В пути" : (isTm ? "Ýolda" : "Yolda");
       case OrderStatus.delivered:
-        return "Teslim Edildi";
+        return isRu ? "Доставлен" : (isTm ? "Gowşuryldy" : "Teslim Edildi");
       case OrderStatus.cancelled:
-        return "İptal Edildi";
+        return isRu ? "Отменен" : (isTm ? "Ýatyryldy" : "İptal Edildi");
     }
   }
 
   String _getStatusSubtitle(OrderStatus status, LanguageProvider langProvider, String? courier) {
+    final isRu = langProvider.selectedLang == 'RU';
+    final isTm = langProvider.selectedLang == 'TM';
+
     switch (status) {
       case OrderStatus.pending:
-        return "Restoran siparişi onayladı.";
+        return isRu ? "Ресторан подтвердил заказ." : (isTm ? "Restoran sargydy tassyklady." : "Restoran siparişi onayladı.");
       case OrderStatus.preparing:
-        return "Siparişiniz hazırlanıyor.";
+        return isRu ? "Ваш заказ готовится." : (isTm ? "Sargydyňyz taýynlanýar." : "Siparişiniz hazırlanıyor.");
       case OrderStatus.onWay:
-        return "Siparişiniz adresinize doğru yolda.";
+        if (courier != null && courier.isNotEmpty) {
+          return isRu ? "Курьер $courier в пути к вам." : (isTm ? "Kuryer $courier ýolda gelýär." : "Kurye $courier yolda.");
+        }
+        return isRu ? "Ваш заказ в пути к вам." : (isTm ? "Sargydyňyz salgyňyza tarap ýolda." : "Siparişiniz adresinize doğru yolda.");
       case OrderStatus.delivered:
-        return "Siparişiniz teslim edildi. Afiyet olsun!";
+        return isRu ? "Ваш заказ доставлен. Приятного аппетита!" : (isTm ? "Sargydyňyz gowşuryldy. Işdäňiz açyk bolsun!" : "Siparişiniz teslim edildi. Afiyet olsun!");
       case OrderStatus.cancelled:
-        return "Bu sipariş iptal edilmiştir.";
+        return isRu ? "Этот заказ отменен." : (isTm ? "Bu sargyt ýatyryldy." : "Bu sipariş iptal edilmiştir.");
     }
   }
 }

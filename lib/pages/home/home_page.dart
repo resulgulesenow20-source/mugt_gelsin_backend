@@ -18,6 +18,7 @@ import 'package:mugut_gelsin/pages/home/widgets/daily_offer_widget.dart';
 import 'package:mugut_gelsin/pages/home/daily_offers_page.dart';
 import 'package:mugut_gelsin/pages/home/widgets/wallet_progress_widget.dart';
 import 'package:mugut_gelsin/pages/home/notifications_page.dart';
+import 'package:mugut_gelsin/providers/notification_provider.dart';
 import 'package:mugut_gelsin/pages/home/widgets/filter_chips.dart';
 import 'package:mugut_gelsin/pages/home/widgets/horizontal_restaurant_list.dart';
 import 'package:mugut_gelsin/pages/home/widgets/restaurant_grid.dart';
@@ -110,31 +111,6 @@ class _HomePageState extends State<HomePage> {
       if (authProvider.isLoggedIn) {
         await addressProvider.fetchAddresses();
       }
-      
-      if (mounted) {
-        final hasSavedAddress = authProvider.isLoggedIn && addressProvider.addresses.isNotEmpty;
-        final hasSavedRegion = regionProvider.selectedGuestRegion != null && regionProvider.selectedGuestRegion!.isNotEmpty;
-        
-        if (!authProvider.isLoggedIn) {
-          // Kullanıcı giriş yapmamışsa İLK GİRİŞTE kayıt / telefon karşılama ekranını aç
-          await Future.delayed(const Duration(milliseconds: 600));
-          if (!mounted) return;
-          
-          await GuestWelcomeOverlay.show(context);
-          
-          // Karşılama ekranı kapatıldıktan sonra (veya kayıt sonrası) henüz bölge seçilmemişse bölge seçiciyi aç
-          if (mounted) {
-            final updatedHasSavedRegion = regionProvider.selectedGuestRegion != null && regionProvider.selectedGuestRegion!.isNotEmpty;
-            final updatedHasSavedAddress = authProvider.isLoggedIn && addressProvider.addresses.isNotEmpty;
-            if (!updatedHasSavedAddress && !updatedHasSavedRegion) {
-              RegionSelectionDialog.show(context);
-            }
-          }
-        } else if (!hasSavedAddress && !hasSavedRegion) {
-          // Giriş yapmış kullanıcı için kayıtlı adres ve bölge yoksa bölge seçiciyi aç
-          RegionSelectionDialog.show(context);
-        }
-      }
     });
   }
 
@@ -145,19 +121,10 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  List<Restaurant> get _currentDisplayedRestaurants {
-    return _getRegionFilteredRestaurants(displayedRestaurants);
-  }
-
-  List<FoodWithRestaurant> get _currentMatchedFoods {
-    final validResIds = _currentDisplayedRestaurants.map((e) => e.id).toSet();
-    return matchedFoods.where((f) => validResIds.contains(f.restaurantId)).toList();
-  }
-
   @override
   void dispose() {
-    _searchDebounce?.cancel(); // âœ… Timer'ı temizle
-    _scrollController.dispose(); // âœ… Controller'ı temizle
+    _searchDebounce?.cancel(); // ✅ Timer'ı temizle
+    _scrollController.dispose(); // ✅ Controller'ı temizle
     super.dispose();
   }
 
@@ -168,26 +135,14 @@ class _HomePageState extends State<HomePage> {
     try {
       campaignsData = await apiService.fetchCampaigns();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Afiş Yükleme Hatası: $e"), duration: const Duration(seconds: 10)),
-        );
-      }
+      debugPrint("Campaigns load error: $e");
     }
     final topCategoriesData = await apiService.fetchTopCategories();
     setState(() {
       _campaigns = campaignsData;
       _topCategories = topCategoriesData;
       if (restaurants.isEmpty) {
-        allRestaurants = dummyRestaurants; // âœ… Hata durumunda dummy veri göster
-        // Hata durumunda kullanıcıyı bilgilendir
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text("Sunucuya bağlanılamadı, demo veriler gösteriliyor."),
-            backgroundColor: AppColors.primary,
-            duration: const Duration(seconds: 3),
-          ),
-        );
+        allRestaurants = dummyRestaurants;
       } else {
         allRestaurants = restaurants;
       }
@@ -294,7 +249,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    // âœ… NAVIGASYON VE DİL TAKİBİ
+    // ✅ NAVIGASYON VE DİL TAKİBİ
     final navProvider = context.watch<NavigationProvider>();
     final langProvider = context.watch<LanguageProvider>();
     
@@ -302,6 +257,14 @@ class _HomePageState extends State<HomePage> {
     context.watch<RegionProvider>();
     context.watch<AuthProvider>();
     context.watch<AddressProvider>();
+
+    // 🚀 PERFORMANS: Filtrelemeyi build başına yalnızca bir kez hesapla
+    final filteredDisplayedRestaurants = _getRegionFilteredRestaurants(displayedRestaurants);
+    final filteredAllRestaurants = _getRegionFilteredRestaurants(allRestaurants);
+    final validResIds = filteredDisplayedRestaurants.map((e) => e.id).toSet();
+    final currentMatchedFoods = matchedFoods.where((f) => validResIds.contains(f.restaurantId)).toList();
+    final filteredCheapestFoods = cheapestFoods.where((f) => validResIds.contains(f.restaurantId)).toList();
+    final effectiveCheapestFoods = currentMatchedFoods.isNotEmpty ? currentMatchedFoods : filteredCheapestFoods;
     
     // âœ… SIFIRLAMA SİNYALİ KONTROLÜ
     if (navProvider.resetHomeCounter > _lastResetCounter) {
@@ -339,9 +302,13 @@ class _HomePageState extends State<HomePage> {
                   left: 0,
                   right: 0,
                   height: 550, // 500 up + 50 down
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF2B0F6B), // Same as header for seamless stretch
+                  child: const IgnorePointer(
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 550,
+                      child: ColoredBox(
+                        color: Color(0xFF2B0F6B), // Same as header for seamless stretch
+                      ),
                     ),
                   ),
                 ),
@@ -384,75 +351,87 @@ class _HomePageState extends State<HomePage> {
                               // Orta: Logo
                               Padding(
                                 padding: const EdgeInsets.only(left: 6.0),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(10),
-                                      child: Image.asset(
-                                        'assets/images/app_logo.png',
-                                        width: 34,
-                                        height: 34,
-                                        fit: BoxFit.cover,
-                                      ),
+                                child: RichText(
+                                  text: TextSpan(
+                                    style: GoogleFonts.nunito(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 24,
+                                      height: 1.0,
+                                      letterSpacing: -0.5,
                                     ),
-                                    const SizedBox(width: 8),
-                                    RichText(
-                                      text: TextSpan(
-                                        style: GoogleFonts.nunito(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 21,
-                                          height: 1.0,
-                                          letterSpacing: -0.5,
-                                        ),
-                                        children: const [
-                                          TextSpan(text: "mugt", style: TextStyle(color: Colors.white)),
-                                          TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              // Sağ: Bildirim
-                              InkWell(
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const NotificationsPage(),
-                                    ),
-                                  );
-                                },
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  width: 40,
-                                  height: 40,
-                                  alignment: Alignment.center,
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 26),
-                                      Positioned(
-                                        top: 3,
-                                        right: 3,
-                                        child: Container(
-                                          padding: const EdgeInsets.all(3.5),
-                                          decoration: const BoxDecoration(color: Color(0xFFFFD700), shape: BoxShape.circle),
-                                          child: const Text("3", style: TextStyle(color: Colors.black, fontSize: 9.5, fontWeight: FontWeight.bold)),
-                                        ),
-                                      ),
+                                    children: const [
+                                      TextSpan(text: "mugt", style: TextStyle(color: Colors.white)),
+                                      TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
                                     ],
                                   ),
                                 ),
+                              ),
+                              // Sağ: Bildirim
+                              Consumer<NotificationProvider>(
+                                builder: (context, notifProvider, _) {
+                                  final unreadCount = notifProvider.unreadCount;
+                                  return InkWell(
+                                    onTap: () async {
+                                      notifProvider.markAllAsRead();
+                                      await Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) => const NotificationsPage(),
+                                        ),
+                                      );
+                                    },
+                                    borderRadius: BorderRadius.circular(20),
+                                    child: Container(
+                                      width: 40,
+                                      height: 40,
+                                      alignment: Alignment.center,
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 26),
+                                          if (unreadCount > 0)
+                                            Positioned(
+                                              top: -3,
+                                              right: -4,
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                                                alignment: Alignment.center,
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFFFD500),
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(color: const Color(0xFF2B0F6B), width: 1.5),
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color: Colors.black.withValues(alpha: 0.25),
+                                                      blurRadius: 4,
+                                                      offset: const Offset(0, 1),
+                                                    ),
+                                                  ],
+                                                ),
+                                                child: Text(
+                                                  unreadCount > 9 ? "9+" : "$unreadCount",
+                                                  style: const TextStyle(
+                                                    color: Color(0xFF1C0A46),
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w900,
+                                                    height: 1.0,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                             ],
                           ),
                         ),
                         
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         
                         // Orta: Adres Çubuğu
                         Padding(
@@ -460,15 +439,19 @@ class _HomePageState extends State<HomePage> {
                           child: Container(
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(28),
+                              borderRadius: BorderRadius.circular(18),
                               boxShadow: [
-                                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 15, offset: const Offset(0, 5))
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.06),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
                               ],
                             ),
                             child: const HomeAddressBar(),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         Container(
                           color: AppColors.background,
                           constraints: BoxConstraints(minHeight: MediaQuery.of(context).size.height),
@@ -476,17 +459,17 @@ class _HomePageState extends State<HomePage> {
                             children: [
                               // 🔍 ARAMA MODU: Sadece ürünler ve dükkanlar
                               if (_searchQuery.isNotEmpty) ...[
-                                if (_currentDisplayedRestaurants.isEmpty && _currentMatchedFoods.isEmpty)
+                                if (filteredDisplayedRestaurants.isEmpty && currentMatchedFoods.isEmpty)
                                   HomeEmptyState(onRetry: _loadData)
                                 else ...[
-                                  if (_currentMatchedFoods.isNotEmpty) ...[
+                                  if (currentMatchedFoods.isNotEmpty) ...[
                                     Padding(
                                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                                       child: Align(
                                         alignment: Alignment.centerLeft,
-                                        child: const Text(
-                                          "Eşleşen Ürünler",
-                                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -0.5),
+                                        child: Text(
+                                          langProvider.translate('matched_products'),
+                                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -0.5),
                                         ),
                                       ),
                                     ),
@@ -495,9 +478,9 @@ class _HomePageState extends State<HomePage> {
                                       child: ListView.builder(
                                         shrinkWrap: true,
                                         physics: const NeverScrollableScrollPhysics(),
-                                        itemCount: _currentMatchedFoods.length,
+                                        itemCount: currentMatchedFoods.length,
                                         itemBuilder: (context, index) {
-                                          final item = _currentMatchedFoods[index];
+                                          final item = currentMatchedFoods[index];
                                           return FoodCard(
                                             food: item.food,
                                             restaurantId: item.restaurantId,
@@ -508,18 +491,18 @@ class _HomePageState extends State<HomePage> {
                                       ),
                                     ),
                                   ],
-                                  if (_currentDisplayedRestaurants.isNotEmpty) ...[
+                                  if (filteredDisplayedRestaurants.isNotEmpty) ...[
                                     Padding(
                                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                                       child: Align(
                                         alignment: Alignment.centerLeft,
-                                        child: const Text(
-                                          "Eşleşen Restoranlar",
-                                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -0.5),
+                                        child: Text(
+                                          langProvider.translate('matched_restaurants'),
+                                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -0.5),
                                         ),
                                       ),
                                     ),
-                                    RestaurantGrid(restaurants: _currentDisplayedRestaurants),
+                                    RestaurantGrid(restaurants: filteredDisplayedRestaurants),
                                   ],
                                 ],
                               ],
@@ -528,7 +511,7 @@ class _HomePageState extends State<HomePage> {
                               if (_searchQuery.isEmpty) ...[
                                 BannerSlider(
                                   campaigns: _campaigns,
-                                  restaurants: _getRegionFilteredRestaurants(allRestaurants),
+                                  restaurants: filteredAllRestaurants,
                                   onRestaurantSelected: _navigateToRestaurant,
                                   onCategorySelected: _filterByCategory,
                                 ),
@@ -544,7 +527,7 @@ class _HomePageState extends State<HomePage> {
                                             MaterialPageRoute(
                                               builder: (context) => AllCategoriesPage(
                                                 categories: _topCategories,
-                                                allRestaurants: _getRegionFilteredRestaurants(allRestaurants),
+                                                allRestaurants: filteredAllRestaurants,
                                                 onCategorySelected: _filterByCategory,
                                               ),
                                             ),
@@ -557,7 +540,7 @@ class _HomePageState extends State<HomePage> {
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             Text(
-                                              langProvider.selectedLang == 'TM' ? "Ählisi" : (langProvider.selectedLang == 'TR' ? "Tümü" : "Все"),
+                                              langProvider.translate('all'),
                                               style: GoogleFonts.inter(
                                                 color: const Color(0xFF5D3EBC),
                                                 fontWeight: FontWeight.w800,
@@ -580,7 +563,7 @@ class _HomePageState extends State<HomePage> {
 
                                 const SizedBox(height: 12),
 
-                                if (_currentDisplayedRestaurants.isEmpty)
+                                if (filteredDisplayedRestaurants.isEmpty)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 40),
                                     child: HomeEmptyState(onRetry: _loadData),
@@ -612,7 +595,7 @@ class _HomePageState extends State<HomePage> {
                                             Navigator.push(
                                               context,
                                               MaterialPageRoute(
-                                                builder: (context) => AllRestaurantsPage(restaurants: _currentDisplayedRestaurants),
+                                                builder: (context) => AllRestaurantsPage(restaurants: filteredDisplayedRestaurants),
                                               ),
                                             );
                                           },
@@ -620,7 +603,7 @@ class _HomePageState extends State<HomePage> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
-                                                "Ählisi (${_currentDisplayedRestaurants.length})",
+                                                "${langProvider.translate('all')} (${filteredDisplayedRestaurants.length})",
                                                 style: GoogleFonts.inter(
                                                   color: const Color(0xFF5D3EBC),
                                                   fontWeight: FontWeight.w800,
@@ -635,7 +618,7 @@ class _HomePageState extends State<HomePage> {
                                       ],
                                     ),
                                   ),
-                                  HorizontalRestaurantList(restaurants: _currentDisplayedRestaurants),
+                                  HorizontalRestaurantList(restaurants: filteredDisplayedRestaurants),
                                   
                                   Padding(
                                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
@@ -646,9 +629,7 @@ class _HomePageState extends State<HomePage> {
                                         Row(
                                           children: [
                                             Text(
-                                              langProvider.selectedLang == 'TM'
-                                                  ? "Amatly Tagamlar"
-                                                  : (langProvider.selectedLang == 'TR' ? "Avantajlı Lezzetler" : "Выгодные Блюда"),
+                                              langProvider.translate('best_deals'),
                                               style: GoogleFonts.inter(
                                                 fontWeight: FontWeight.w900,
                                                 fontSize: 18,
@@ -662,11 +643,10 @@ class _HomePageState extends State<HomePage> {
                                         ),
                                         GestureDetector(
                                           onTap: () {
-                                            final cheapestList = _currentMatchedFoods.isNotEmpty ? _currentMatchedFoods : cheapestFoods.where((f) => _currentDisplayedRestaurants.any((r) => r.id == f.restaurantId)).toList();
                                             Navigator.push(
                                               context,
                                               MaterialPageRoute(
-                                                builder: (context) => AllFoodsPage(foods: cheapestList),
+                                                builder: (context) => AllFoodsPage(foods: effectiveCheapestFoods),
                                               ),
                                             );
                                           },
@@ -674,7 +654,7 @@ class _HomePageState extends State<HomePage> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
-                                                "Ählisi (${_currentMatchedFoods.isNotEmpty ? _currentMatchedFoods.length : cheapestFoods.where((f) => _currentDisplayedRestaurants.any((r) => r.id == f.restaurantId)).length})",
+                                                "${langProvider.translate('all')} (${effectiveCheapestFoods.length})",
                                                 style: GoogleFonts.inter(
                                                   color: const Color(0xFF5D3EBC),
                                                   fontWeight: FontWeight.w800,
@@ -690,7 +670,7 @@ class _HomePageState extends State<HomePage> {
                                     ),
                                   ),
                                   HorizontalFoodList(
-                                    items: _currentMatchedFoods.isNotEmpty ? _currentMatchedFoods : cheapestFoods.where((f) => _currentDisplayedRestaurants.any((r) => r.id == f.restaurantId)).toList(),
+                                    items: effectiveCheapestFoods,
                                     onItemTap: (item) => _navigateToRestaurant(item.restaurantId),
                                   ),
                                   
@@ -714,7 +694,7 @@ class _HomePageState extends State<HomePage> {
                                             Navigator.push(
                                               context,
                                               MaterialPageRoute(
-                                                builder: (context) => AllRestaurantsPage(restaurants: _currentDisplayedRestaurants),
+                                                builder: (context) => AllRestaurantsPage(restaurants: filteredDisplayedRestaurants),
                                               ),
                                             );
                                           },
@@ -722,7 +702,7 @@ class _HomePageState extends State<HomePage> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
-                                                langProvider.selectedLang == 'TM' ? "Ählisini gör" : (langProvider.selectedLang == 'TR' ? "Tümünü gör" : "Смотреть все"),
+                                                langProvider.translate('view_all'),
                                                 style: GoogleFonts.inter(
                                                   color: const Color(0xFF5D3EBC),
                                                   fontWeight: FontWeight.w800,
@@ -737,7 +717,7 @@ class _HomePageState extends State<HomePage> {
                                       ],
                                     ),
                                   ),
-                                  RestaurantGrid(restaurants: _currentDisplayedRestaurants),
+                                  RestaurantGrid(restaurants: filteredDisplayedRestaurants),
                                 ],
                               ],
                             ],

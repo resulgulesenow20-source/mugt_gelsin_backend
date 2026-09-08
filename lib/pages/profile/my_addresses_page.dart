@@ -111,9 +111,9 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                "Nire eltmeli?",
-                                style: TextStyle(
+                              Text(
+                                langProvider.translate('where_to_deliver'),
+                                style: const TextStyle(
                                   fontFamily: 'Inter',
                                   color: Colors.white,
                                   fontSize: 34,
@@ -123,7 +123,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                "Şu gün haýsy ýere?",
+                                langProvider.translate('where_today'),
                                 style: TextStyle(
                                   fontFamily: 'Inter',
                                   color: Colors.white.withValues(alpha: 0.9),
@@ -139,12 +139,9 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                           bottom: -1,
                           left: 0,
                           right: 0,
-                          height: 35,
-                          child: ClipPath(
-                            clipper: WavyTopClipper(),
-                            child: Container(
-                              color: const Color(0xFFF3EDFA),
-                            ),
+                          child: CustomPaint(
+                            size: Size(MediaQuery.of(context).size.width, 36),
+                            painter: WavyHeaderPainter(),
                           ),
                         ),
                       ],
@@ -156,37 +153,39 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                 SliverToBoxAdapter(
                   child: Column(
                     children: [
-                      const SizedBox(height: 14),
-                      // Yellow "Fast delivery" badge bridging the image and the list
-                      Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFD500),
-                            borderRadius: BorderRadius.circular(30),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFFFD500).withValues(alpha: 0.4),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.bolt_rounded, size: 20, color: Color(0xFF2B0F6B)),
-                              SizedBox(width: 8),
-                              Text(
-                                "Çalt eltip bermek üçin saýla",
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  color: Color(0xFF2B0F6B),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
+                      // Fast delivery pill
+                      Transform.translate(
+                        offset: const Offset(0, -18),
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFD500), // Vibrant yellow
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFFFFD500).withValues(alpha: 0.4),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.bolt_rounded, size: 20, color: Color(0xFF2B0F6B)),
+                                const SizedBox(width: 8),
+                                Text(
+                                  langProvider.translate('choose_for_fast_delivery'),
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    color: Color(0xFF2B0F6B),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -234,9 +233,9 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                                     child: const Icon(Icons.add, color: Color(0xFF2E1A47), size: 18),
                                   ),
                                   const SizedBox(width: 8),
-                                  const Text(
-                                    "+ Täze adres goş",
-                                    style: TextStyle(
+                                  Text(
+                                    langProvider.translate('add_new_address'),
+                                    style: const TextStyle(
                                       fontFamily: 'Inter',
                                       color: Color(0xFF2E1A47),
                                       fontWeight: FontWeight.w800,
@@ -354,9 +353,9 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                                 color: const Color(0xFFFFD500),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Text(
-                                "ESASY",
-                                style: TextStyle(
+                              child: Text(
+                                lang.translate('primary_address'),
+                                style: const TextStyle(
                                   fontFamily: 'Inter',
                                   color: Color(0xFF2E1A47), 
                                   fontSize: 10, 
@@ -622,4 +621,26 @@ class WavyTopClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(CustomClipper<Path> oldClipper) => true;
+}
+
+class WavyHeaderPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFFF9F7FC)
+      ..style = PaintingStyle.fill;
+
+    final path = Path();
+    path.moveTo(0, size.height);
+    path.lineTo(0, 15);
+    path.quadraticBezierTo(size.width * 0.25, -5, size.width * 0.5, 10);
+    path.quadraticBezierTo(size.width * 0.75, 25, size.width, 15);
+    path.lineTo(size.width, size.height);
+    path.close();
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

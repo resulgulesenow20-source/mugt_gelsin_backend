@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:mugut_gelsin/pages/main_screen.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 
+import 'package:provider/provider.dart';
+import 'package:mugut_gelsin/providers/language_provider.dart';
+
 class OrderConfirmPage extends StatelessWidget {
   const OrderConfirmPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = context.watch<LanguageProvider>();
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -32,9 +37,9 @@ class OrderConfirmPage extends StatelessWidget {
               const SizedBox(height: 32),
               
               // Başlık
-              const Text(
-                "Siparişiniz Alındı!",
-                style: TextStyle(
+              Text(
+                langProvider.translate('order_confirm_title'),
+                style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: Colors.black87,
@@ -43,10 +48,10 @@ class OrderConfirmPage extends StatelessWidget {
               const SizedBox(height: 16),
               
               // Açıklama
-              const Text(
-                "Siparişiniz başarıyla oluşturuldu.\nHazırlanmaya başladığında size bildireceğiz.",
+              Text(
+                langProvider.translate('order_confirm_desc'),
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 16,
                   color: Colors.grey,
                   height: 1.5,
@@ -74,9 +79,9 @@ class OrderConfirmPage extends StatelessWidget {
                     ),
                     elevation: 0,
                   ),
-                    child: const Text(
-                      "Ana Sayfaya Dön",
-                      style: TextStyle(
+                    child: Text(
+                      langProvider.translate('back_to_home'),
+                      style: const TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,

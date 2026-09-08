@@ -26,8 +26,9 @@ class HomeSearchBar extends StatelessWidget {
         String hint = langProvider.translate('search_hint');
         if (snapshot.hasData && snapshot.data!.exists) {
           final data = snapshot.data!.data() as Map<String, dynamic>;
-          if (data['TR'] != null && data['TR']['search_hint'] != null && data['TR']['search_hint'].toString().trim().isNotEmpty) {
-            hint = data['TR']['search_hint'].toString();
+          final currentLang = langProvider.selectedLang;
+          if (data[currentLang] != null && data[currentLang]['search_hint'] != null && data[currentLang]['search_hint'].toString().trim().isNotEmpty) {
+            hint = data[currentLang]['search_hint'].toString();
           }
         }
         return CustomSearchField(

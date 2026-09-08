@@ -5,6 +5,8 @@ import '../../models/payment_model.dart';
 import 'add_card_page.dart';
 import '../../core/constants/app_colors.dart';
 
+import '../../providers/language_provider.dart';
+
 class PaymentMethodsPage extends StatefulWidget {
   const PaymentMethodsPage({super.key});
 
@@ -33,13 +35,14 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
   @override
   Widget build(BuildContext context) {
     final paymentProvider = context.watch<PaymentProvider>();
+    final langProvider = context.watch<LanguageProvider>();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
       appBar: AppBar(
-        title: const Text(
-          "Töleg usullary",
-          style: TextStyle(
+        title: Text(
+          langProvider.translate('payment_methods_title'),
+          style: const TextStyle(
             fontFamily: 'Inter',
             fontWeight: FontWeight.w900,
             fontSize: 18,
@@ -60,7 +63,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
               context,
               MaterialPageRoute(builder: (context) => const AddCardPage()),
             ),
-            tooltip: "Karta goşmak",
+            tooltip: langProvider.translate('add_card'),
           ),
           const SizedBox(width: 8),
         ],
@@ -106,9 +109,9 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                               child: const Icon(Icons.security_rounded, color: Colors.white, size: 22),
                             ),
                             const SizedBox(width: 12),
-                            const Text(
-                              "Töleg usullary",
-                              style: TextStyle(
+                            Text(
+                              langProvider.translate('payment_methods_title'),
+                              style: const TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 20,
                                 fontWeight: FontWeight.w900,
@@ -118,9 +121,9 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          "Mugt Gelsin arkaly sargydyňyz üçin tölegi aňsat we amatly görnüşde amala aşyryp bilersiňiz.",
-                          style: TextStyle(
+                        Text(
+                          langProvider.translate('payment_methods_hero_desc'),
+                          style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 14,
                             color: Color(0xFFE9D5FF),
@@ -134,9 +137,9 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
 
                   const SizedBox(height: 24),
 
-                  const Text(
-                    "Elýeterli töleg görnüşleri",
-                    style: TextStyle(
+                  Text(
+                    langProvider.translate('available_payment_methods'),
+                    style: const TextStyle(
                       fontFamily: 'Inter',
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
@@ -152,11 +155,11 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                     iconColor: const Color(0xFF16A34A),
                     iconBg: const Color(0xFFDCFCE7),
                     icon: Icons.payments_rounded,
-                    title: "Nagt töleg",
-                    badgeText: "Gapyda nagt",
+                    title: langProvider.translate('cash_payment_title'),
+                    badgeText: langProvider.translate('cash_door_badge'),
                     badgeColor: const Color(0xFF16A34A),
                     badgeBg: const Color(0xFFDCFCE7),
-                    description: "Sargydyňyz gapyňyza getirilende, tölegi nagt pul görnüşinde kuryere töläp bilersiňiz.",
+                    description: langProvider.translate('cash_payment_desc'),
                   ),
 
                   const SizedBox(height: 14),
@@ -167,11 +170,11 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                     iconColor: const Color(0xFF5D24C6),
                     iconBg: const Color(0xFFEDE9FE),
                     icon: Icons.credit_card_rounded,
-                    title: "Bank kartasy bilen töleg",
-                    badgeText: "Terminal / Karta",
+                    title: langProvider.translate('card_payment_title'),
+                    badgeText: langProvider.translate('card_door_badge'),
                     badgeColor: const Color(0xFF5D24C6),
                     badgeBg: const Color(0xFFEDE9FE),
-                    description: "Sargydyňyz eltilende, tölegi bank kartasy arkaly kuryere töläp bilersiňiz. Şeýlelikde, ýanyňyzda nagt pul bolmasa-da, sargydyňyzyň tölegini aňsatlyk bilen amala aşyryp bilersiňiz.",
+                    description: langProvider.translate('card_payment_desc'),
                   ),
 
                   const SizedBox(height: 14),
@@ -182,11 +185,11 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                     iconColor: const Color(0xFFD97706),
                     iconBg: const Color(0xFFFEF3C7),
                     icon: Icons.door_front_door_outlined,
-                    title: "Gapyda töleg",
-                    badgeText: "100% Ygtybarly",
+                    title: langProvider.translate('door_payment_title'),
+                    badgeText: langProvider.translate('door_payment_badge'),
                     badgeColor: const Color(0xFFD97706),
                     badgeBg: const Color(0xFFFEF3C7),
-                    description: "Mugt Gelsin-de ähli tölegler sargyt gapyňyza eltilende amala aşyrylýar. Sargydyňyzy alanyňyzda nagt ýa-da bank kartasy bilen töleg edip bilersiňiz.",
+                    description: langProvider.translate('door_payment_desc'),
                   ),
 
                   const SizedBox(height: 18),
@@ -214,8 +217,8 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: RichText(
-                            text: const TextSpan(
-                              style: TextStyle(
+                            text: TextSpan(
+                              style: const TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 13.5,
                                 color: Color(0xFF92400E),
@@ -223,15 +226,15 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                               ),
                               children: [
                                 TextSpan(
-                                  text: "Üns beriň: ",
-                                  style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF78350F)),
+                                  text: langProvider.translate('payment_notice_title'),
+                                  style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF78350F)),
                                 ),
                                 TextSpan(
-                                  text: "Häzirki wagtda Mugt Gelsin-de tölegiň iki görnüşi bar: ",
+                                  text: langProvider.translate('payment_notice_text1'),
                                 ),
                                 TextSpan(
-                                  text: "nagt pul we bank kartasy bilen gapyda töleg.",
-                                  style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF78350F)),
+                                  text: langProvider.translate('payment_notice_text2'),
+                                  style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF78350F)),
                                 ),
                               ],
                             ),
@@ -247,9 +250,9 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        "Meniň bank kartlarym",
-                        style: TextStyle(
+                      Text(
+                        langProvider.translate('my_cards'),
+                        style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
@@ -262,9 +265,9 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                           MaterialPageRoute(builder: (context) => const AddCardPage()),
                         ),
                         icon: const Icon(Icons.add_circle_outline_rounded, size: 18, color: Color(0xFF5D24C6)),
-                        label: const Text(
-                          "Karta goş",
-                          style: TextStyle(
+                        label: Text(
+                          langProvider.translate('add_card'),
+                          style: const TextStyle(
                             fontFamily: 'Inter',
                             fontWeight: FontWeight.w800,
                             color: Color(0xFF5D24C6),
@@ -290,9 +293,9 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                         children: [
                           Icon(Icons.credit_card_off_rounded, size: 40, color: Colors.grey.shade400),
                           const SizedBox(height: 8),
-                          const Text(
-                            "Kayıtlı bank kartı ýok",
-                            style: TextStyle(
+                          Text(
+                            langProvider.translate('no_saved_cards'),
+                            style: const TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 14,
                               color: Color(0xFF6B7280),
@@ -300,9 +303,9 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
-                            "Tölegleri has çalt etmek üçin kart goşup bilersiňiz.",
-                            style: TextStyle(
+                          Text(
+                            langProvider.translate('no_saved_cards_desc'),
+                            style: const TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 12,
                               color: Color(0xFF9CA3AF),
@@ -313,7 +316,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                       ),
                     )
                   else
-                    ...paymentProvider.cards.map((card) => _buildCardItem(context, card, paymentProvider)),
+                    ...paymentProvider.cards.map((card) => _buildCardItem(context, card, paymentProvider, langProvider)),
                 ],
               ),
             ),
@@ -424,7 +427,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
     );
   }
 
-  Widget _buildCardItem(BuildContext context, PaymentCard card, PaymentProvider provider) {
+  Widget _buildCardItem(BuildContext context, PaymentCard card, PaymentProvider provider, LanguageProvider langProvider) {
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
@@ -483,9 +486,9 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          "KART EÝESI",
-                          style: TextStyle(fontFamily: 'Inter', color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w700),
+                        Text(
+                          langProvider.selectedLang == 'RU' ? "ВЛАДЕЛЕЦ КАРТЫ" : "KART EÝESI",
+                          style: const TextStyle(fontFamily: 'Inter', color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w700),
                         ),
                         Text(
                           card.cardHolder.toUpperCase(),
@@ -496,9 +499,9 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          "MÖHLETI",
-                          style: TextStyle(fontFamily: 'Inter', color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w700),
+                        Text(
+                          langProvider.selectedLang == 'RU' ? "СРОК" : "MÖHLETI",
+                          style: const TextStyle(fontFamily: 'Inter', color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w700),
                         ),
                         Text(
                           card.expiryDate,
@@ -518,15 +521,21 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
               icon: const Icon(Icons.more_vert_rounded, color: Colors.white),
               onSelected: (value) {
                 if (value == 'delete') {
-                  _showDeleteDialog(context, card, provider);
+                  _showDeleteDialog(context, card, provider, langProvider);
                 } else if (value == 'default') {
                   provider.setDefaultCard(card.id);
                 }
               },
               itemBuilder: (context) => [
                 if (!card.isDefault)
-                  const PopupMenuItem(value: 'default', child: Text("Esasy kart et")),
-                const PopupMenuItem(value: 'delete', child: Text("Karty poz")),
+                  PopupMenuItem(
+                    value: 'default',
+                    child: Text(langProvider.selectedLang == 'RU' ? "Сделать основной" : "Esasy kart et"),
+                  ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Text(langProvider.selectedLang == 'RU' ? "Удалить карту" : "Karty poz"),
+                ),
               ],
             ),
           ),
@@ -540,9 +549,9 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   color: const Color(0xFF10B981),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Text(
-                  "ESASY",
-                  style: TextStyle(
+                child: Text(
+                  langProvider.selectedLang == 'RU' ? "ОСНОВНАЯ" : "ESASY",
+                  style: const TextStyle(
                     fontFamily: 'Inter',
                     color: Colors.white,
                     fontSize: 9,
@@ -556,20 +565,23 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
     );
   }
 
-  void _showDeleteDialog(BuildContext context, PaymentCard card, PaymentProvider provider) {
+  void _showDeleteDialog(BuildContext context, PaymentCard card, PaymentProvider provider, LanguageProvider langProvider) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Karty pozmak"),
-        content: const Text("Bu karty töleg usullaryňyzdan pozmak isleýärsiňizmi?"),
+        title: Text(langProvider.selectedLang == 'RU' ? "Удалить карту" : "Karty pozmak"),
+        content: Text(langProvider.selectedLang == 'RU' ? "Вы уверены, что хотите удалить эту карту?" : "Bu karty töleg usullaryňyzdan pozmak isleýärsiňizmi?"),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("ÝATYR")),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(langProvider.translate('cancel')),
+          ),
           TextButton(
             onPressed: () {
               provider.deleteCard(card.id);
               Navigator.pop(context);
             },
-            child: const Text("POZ", style: TextStyle(color: Colors.red)),
+            child: Text(langProvider.selectedLang == 'RU' ? "УДАЛИТЬ" : "POZ", style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),

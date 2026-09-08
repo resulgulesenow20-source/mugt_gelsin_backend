@@ -25,8 +25,13 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
   final List<String> _selectedTags = [];
   bool _isLoading = false;
 
-  final List<String> _positiveTags = ["Hızlı Geldi", "Lezzetliydi", "Sıcak ve Tazeydi", "Paketleme İyiydi", "Bol Malzemeli"];
-  final List<String> _negativeTags = ["Geç Geldi", "Yemek Soğuktu", "Eksik Ürün", "Kötü Paketleme", "Tadı Kötüydü"];
+  List<String> _positiveTags(bool isRu) => isRu
+      ? ["Быстро привезли", "Очень вкусно", "Горячее и свежее", "Хорошая упаковка", "Много начинки"]
+      : ["Çalt geldi", "Tagamly", "Yssy we ter", "Gowy gaplanan", "Boluwly"];
+
+  List<String> _negativeTags(bool isRu) => isRu
+      ? ["Долго везли", "Еда остыла", "Неполный заказ", "Плохая упаковка", "Невкусно"]
+      : ["Gijä galdy", "Nahara sowuk", "Kem önüm", "Erbet gaplanan", "Tagamsyz"];
 
   double get _averageRating => (_tasteRating + _speedRating + _serviceRating) / 3;
 
@@ -57,9 +62,12 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
   void _submit() async {
     setState(() => _isLoading = true);
     
+    final langProvider = context.read<LanguageProvider>();
+    final isRu = langProvider.selectedLang == 'RU';
+
     final authProvider = context.read<app_auth.AuthProvider>();
     final userId = authProvider.user?.uid ?? "unknown";
-    final userName = authProvider.userData?['name'] ?? "Bilinmeyen Kullanıcı";
+    final userName = authProvider.userData?['name'] ?? (isRu ? "Неизвестный пользователь" : "Nätanyş ulanyjy");
     
     final provider = context.read<OrderTrackingProvider>();
     bool success = await provider.submitReview(
@@ -78,8 +86,8 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
 
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Harika! Değerlendirmeniz için teşekkürler! 🎉"),
+        SnackBar(
+          content: Text(isRu ? "Отлично! Спасибо за ваш отзыв! 🎉" : "Ajaýyp! Bahalandyrmaňyz üçin sag boluň! 🎉"),
           behavior: SnackBarBehavior.floating,
           backgroundColor: Colors.green,
         ),
@@ -87,8 +95,8 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
       Navigator.pop(context);
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Hata oluştu, lütfen tekrar deneyin."),
+        SnackBar(
+          content: Text(isRu ? "Произошла ошибка, попробуйте снова." : "Säwlik ýüze çykdy, gaýtadan synanyşyň."),
           behavior: SnackBarBehavior.floating,
           backgroundColor: Colors.red,
         ),
@@ -184,8 +192,8 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  ..._positiveTags.map((tag) => _buildTagChip(tag, isPositive: true)),
-                  ..._negativeTags.map((tag) => _buildTagChip(tag, isPositive: false)),
+                  ..._positiveTags(langProvider.selectedLang == 'RU').map((tag) => _buildTagChip(tag, isPositive: true)),
+                  ..._negativeTags(langProvider.selectedLang == 'RU').map((tag) => _buildTagChip(tag, isPositive: false)),
                 ],
               ),
 

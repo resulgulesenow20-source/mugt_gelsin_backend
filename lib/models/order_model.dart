@@ -124,11 +124,11 @@ class OrderModel {
 
   String get statusText {
     switch (status) {
-      case OrderStatus.preparing: return "Hazırlanıyor";
-      case OrderStatus.onWay: return "Yolda";
-      case OrderStatus.delivered: return "Teslim Edildi";
-      case OrderStatus.cancelled: return "İptal Edildi";
-      default: return "Onay Bekliyor";
+      case OrderStatus.preparing: return "Taýynlanylýar";
+      case OrderStatus.onWay: return "Ýolda";
+      case OrderStatus.delivered: return "Gowşuryldy";
+      case OrderStatus.cancelled: return "Ýatyryldy";
+      default: return "Garaşylýar";
     }
   }
 }

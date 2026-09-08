@@ -79,10 +79,15 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
   }
 
   void _onAddToCart() {
+    final lang = context.read<LanguageProvider>();
+    final isRu = lang.selectedLang == 'RU';
+
     if (!widget.restaurantIsOpen) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Bu restoran häzir ýapyk."),
+        SnackBar(
+          content: Text(lang.get('shop_closed_warning').isNotEmpty 
+              ? lang.get('shop_closed_warning') 
+              : (isRu ? "Этот ресторан сейчас закрыт." : "Bu restoran häzir ýapyk.")),
           backgroundColor: AppColors.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -91,13 +96,12 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
     }
 
     final cartProvider = context.read<CartProvider>();
-    final lang = context.read<LanguageProvider>();
 
     String finalNote = "";
     if (_selectedSpiciness == 1) {
-      finalNote = "Ajy";
+      finalNote = isRu ? "Острое" : "Ajy";
     } else {
-      finalNote = "Ajysyz";
+      finalNote = isRu ? "Не острое" : "Ajysyz";
     }
     if (_noteController.text.trim().isNotEmpty) {
       finalNote += " - ${_noteController.text.trim()}";
@@ -149,10 +153,11 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
   }
 
   void _onShare() {
+    final lang = context.read<LanguageProvider>();
     Clipboard.setData(ClipboardData(text: "${widget.food.name} - ${widget.food.price} TMT | Mugt Gelsin"));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text("Tagam maglumaty göçürildi!"),
+        content: Text(lang.selectedLang == 'RU' ? "Информация о блюде скопирована!" : "Tagam maglumaty göçürildi!"),
         backgroundColor: const Color(0xFF5D24C6),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -163,6 +168,9 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
+    final isRu = lang.selectedLang == 'RU';
+
     final double totalPrice = widget.food.price * _quantity;
     final String resName = (widget.restaurantName != null && widget.restaurantName!.isNotEmpty) 
         ? widget.restaurantName! 
@@ -342,9 +350,9 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                                 ],
                               ),
                               const SizedBox(height: 2),
-                              const Text(
-                                "Kafe • ⭐ 4.7 (128 ýorum)",
-                                style: TextStyle(
+                              Text(
+                                isRu ? "Кафе • ⭐ 4.7 (128 отзывов)" : "Kafe • ⭐ 4.7 (128 ses)",
+                                style: const TextStyle(
                                   fontFamily: 'Inter',
                                   fontSize: 13,
                                   color: Color(0xFF6B7280),
@@ -379,9 +387,9 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                                 ),
                               ),
                               const SizedBox(height: 3),
-                              const Text(
-                                "Irdenki zaýtrak",
-                                style: TextStyle(
+                              Text(
+                                isRu ? "Завтрак" : "Ertirlik tagamy",
+                                style: const TextStyle(
                                   fontFamily: 'Inter',
                                   fontSize: 15,
                                   color: Color(0xFF9CA3AF),
@@ -464,9 +472,9 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
-                                        "Taýýarlama wagty",
-                                        style: TextStyle(
+                                      Text(
+                                        isRu ? "Время приготовления" : "Taýýarlama wagty",
+                                        style: const TextStyle(
                                           fontFamily: 'Inter',
                                           fontSize: 10,
                                           color: Color(0xFF6B7280),
@@ -477,7 +485,7 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        widget.deliveryTime ?? "15–20 min",
+                                        widget.deliveryTime ?? (isRu ? "15–20 мин" : "15–20 min"),
                                         style: const TextStyle(
                                           fontFamily: 'Inter',
                                           fontSize: 12.5,
@@ -514,10 +522,10 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: const [
+                                      children: [
                                         Text(
-                                          "1 pors",
-                                          style: TextStyle(
+                                          isRu ? "1 порция" : "1 porsiýa",
+                                          style: const TextStyle(
                                             fontFamily: 'Inter',
                                             fontSize: 10,
                                             color: Color(0xFF6B7280),
@@ -526,10 +534,10 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
-                                        SizedBox(height: 2),
+                                        const SizedBox(height: 2),
                                         Text(
-                                          "1 pors",
-                                          style: TextStyle(
+                                          isRu ? "1 порция" : "1 porsiýa",
+                                          style: const TextStyle(
                                             fontFamily: 'Inter',
                                             fontSize: 12.5,
                                             color: Color(0xFF1E0A45),
@@ -566,10 +574,10 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: const [
+                                      children: [
                                         Text(
-                                          "310 kkal",
-                                          style: TextStyle(
+                                          isRu ? "310 ккал" : "310 kkal",
+                                          style: const TextStyle(
                                             fontFamily: 'Inter',
                                             fontSize: 10,
                                             color: Color(0xFF6B7280),
@@ -578,10 +586,10 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
-                                        SizedBox(height: 2),
+                                        const SizedBox(height: 2),
                                         Text(
-                                          "310 kkal",
-                                          style: TextStyle(
+                                          isRu ? "310 ккал" : "310 kkal",
+                                          style: const TextStyle(
                                             fontFamily: 'Inter',
                                             fontSize: 12.5,
                                             color: Color(0xFF1E0A45),
@@ -605,12 +613,12 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
 
                     // Düşündiriş Section
                     Row(
-                      children: const [
-                        Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF5D24C6), size: 20),
-                        SizedBox(width: 8),
+                      children: [
+                        const Icon(Icons.chat_bubble_outline_rounded, color: Color(0xFF5D24C6), size: 20),
+                        const SizedBox(width: 8),
                         Text(
-                          "Düşündiriş",
-                          style: TextStyle(
+                          isRu ? "Описание" : "Düşündiriş",
+                          style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -623,7 +631,9 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                     Text(
                       widget.food.description.isNotEmpty 
                           ? widget.food.description 
-                          : "Täze sogan, maýdanoz we limon bilen hödürlenýär.\nIslege görä ajy ýa-da ajysyz taýýarlanýar.",
+                          : (isRu 
+                              ? "Подается со свежим луком, петрушкой и лимоном.\nГотовится острое или не острое по вашему желанию."
+                              : "Täze sogan, maýdanoz we limon bilen hödürlenýär.\nIslege görä ajy ýa-da ajysyz taýýarlanýar."),
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 13.5,
@@ -637,12 +647,12 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
 
                     // Acylik derejesi Section
                     Row(
-                      children: const [
-                        Icon(Icons.local_fire_department_outlined, color: Color(0xFF5D24C6), size: 20),
-                        SizedBox(width: 8),
+                      children: [
+                        const Icon(Icons.local_fire_department_outlined, color: Color(0xFF5D24C6), size: 20),
+                        const SizedBox(width: 8),
                         Text(
-                          "Acylik derejesi",
-                          style: TextStyle(
+                          isRu ? "Степень остроты" : "Ajylyk derejesi",
+                          style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
@@ -676,10 +686,10 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                                 children: [
                                   const Text("🌶️", style: TextStyle(fontSize: 16)),
                                   const SizedBox(width: 8),
-                                  const Expanded(
+                                  Expanded(
                                     child: Text(
-                                      "Ajysyz",
-                                      style: TextStyle(
+                                      isRu ? "Не острое" : "Ajysyz",
+                                      style: const TextStyle(
                                         fontFamily: 'Inter',
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14,
@@ -718,10 +728,10 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                                 children: [
                                   const Text("🌶️", style: TextStyle(fontSize: 16)),
                                   const SizedBox(width: 8),
-                                  const Expanded(
+                                  Expanded(
                                     child: Text(
-                                      "Ajy",
-                                      style: TextStyle(
+                                      isRu ? "Острое" : "Ajy",
+                                      style: const TextStyle(
                                         fontFamily: 'Inter',
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14,
@@ -743,12 +753,12 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
 
                     // Eýik bellik (islege görä) Section
                     Row(
-                      children: const [
-                        Icon(Icons.calendar_today_outlined, color: Color(0xFF5D24C6), size: 19),
-                        SizedBox(width: 8),
+                      children: [
+                        const Icon(Icons.calendar_today_outlined, color: Color(0xFF5D24C6), size: 19),
+                        const SizedBox(width: 8),
                         Text(
-                          "Eýik bellik (islege görä)",
-                          style: TextStyle(
+                          isRu ? "Примечание к заказу (по желанию)" : "Goşmaça bellik (islege görä)",
+                          style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
@@ -773,9 +783,11 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                             onChanged: (text) {
                               setState(() {});
                             },
-                            decoration: const InputDecoration(
-                              hintText: "Mysal: Goşmaça limon goşuň, krahmal bolmaz ýaly...",
-                              hintStyle: TextStyle(
+                            decoration: InputDecoration(
+                              hintText: isRu 
+                                  ? "Например: добавьте лимон, не слишком соленое..."
+                                  : "Mysal: Goşmaça limon goşuň, duzy azrak bolsun...",
+                              hintStyle: const TextStyle(
                                 fontFamily: 'Inter',
                                 color: Color(0xFF9CA3AF),
                                 fontSize: 13,
@@ -783,7 +795,7 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                               ),
                               border: InputBorder.none,
                               counterText: "",
-                              contentPadding: EdgeInsets.only(bottom: 24, top: 10),
+                              contentPadding: const EdgeInsets.only(bottom: 24, top: 10),
                             ),
                             maxLines: 2,
                           ),
@@ -808,12 +820,12 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
 
                     // Sargyt maglumatlary Section
                     Row(
-                      children: const [
-                        Icon(Icons.assignment_outlined, color: Color(0xFF5D24C6), size: 20),
-                        SizedBox(width: 8),
+                      children: [
+                        const Icon(Icons.assignment_outlined, color: Color(0xFF5D24C6), size: 20),
+                        const SizedBox(width: 8),
                         Text(
-                          "Sargyt maglumatlary",
-                          style: TextStyle(
+                          isRu ? "Детали заказа" : "Sargyt maglumatlary",
+                          style: const TextStyle(
                             fontFamily: 'Inter',
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
@@ -893,9 +905,9 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            const Text(
-                              "Jemi:",
-                              style: TextStyle(
+                            Text(
+                              isRu ? "Итого:" : "Jemi:",
+                              style: const TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 12,
                                 color: Color(0xFF6B7280),
@@ -964,7 +976,9 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
 
                             // Center Text: "Sebede goş"
                             Text(
-                              widget.restaurantIsOpen ? "Sebede goş" : "Restoran ýapyk",
+                              widget.restaurantIsOpen 
+                                  ? (isRu ? "В корзину" : "Sebede goş")
+                                  : (isRu ? "Ресторан закрыт" : "Restoran ýapyk"),
                               style: const TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 18,

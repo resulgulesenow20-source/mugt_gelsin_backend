@@ -8,63 +8,37 @@ class CouponProvider with ChangeNotifier {
   List<Coupon> get coupons => _coupons;
   bool get isLoading => _isLoading;
 
-  Future<void> fetchCoupons() async {
+  Future<void> fetchCoupons([String lang = 'TM']) async {
     _isLoading = true;
     notifyListeners();
 
     // Mocking a delay and data
-    await Future.delayed(const Duration(seconds: 1));
+    await Future.delayed(const Duration(milliseconds: 400));
+
+    final isRu = lang == 'RU';
 
     _coupons = [
       Coupon(
         id: '1',
-        code: 'YENI20',
-        title: 'Hos Geldin Indirimi',
-        description: 'Ilk siparisine �zel %20 indirim!',
+        code: 'MUGT20',
+        title: isRu ? 'Приветственная скидка' : 'Hoş geldiňiz arzanladyşy',
+        description: isRu ? 'Скидка 20% на ваш первый заказ!' : 'Ilkinji sargydyňyza ýörite 20% arzanladyş!',
         discountAmount: 20,
         expiryDate: DateTime.now().add(const Duration(days: 30)),
         type: 'percentage',
       ),
       Coupon(
         id: '2',
-        code: 'mugut50',
-        title: 'Hafta Sonu Firsati',
-        description: '50 TL ve �zeri siparislerde 15 TL indirim.',
-        discountAmount: 15,
-        expiryDate: DateTime.now().add(const Duration(days: 2)),
-        type: 'amount',
-      ),
-      Coupon(
-        id: '3',
-        code: 'ESKI10',
-        title: 'Ge�mis Kupon',
-        description: 'S�resi dolmus bir kupon �rnegi.',
-        discountAmount: 10,
-        expiryDate: DateTime.now().subtract(const Duration(days: 5)),
-        type: 'amount',
+        code: 'MUGT50',
+        title: isRu ? 'Mugt 50 TMT' : 'Mugt 50 TMT',
+        description: isRu ? 'Скидка 50 TMT на заказы от 150 TMT!' : '150 TMT we ýokary sargytlarda 50 TMT arzanladyş!',
+        discountAmount: 50,
+        expiryDate: DateTime.now().add(const Duration(days: 15)),
+        type: 'fixed',
       ),
     ];
 
     _isLoading = false;
     notifyListeners();
   }
-
-  void markAsUsed(String couponId) {
-    final index = _coupons.indexWhere((c) => c.id == couponId);
-    if (index != -1) {
-      final coupon = _coupons[index];
-      _coupons[index] = Coupon(
-        id: coupon.id,
-        code: coupon.code,
-        title: coupon.title,
-        description: coupon.description,
-        discountAmount: coupon.discountAmount,
-        expiryDate: coupon.expiryDate,
-        isUsed: true,
-        type: coupon.type,
-      );
-      notifyListeners();
-    }
-  }
 }
-

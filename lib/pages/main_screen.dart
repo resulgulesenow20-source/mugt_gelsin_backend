@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/pages/home/home_page.dart';
@@ -32,9 +33,25 @@ class _MainScreenState extends State<MainScreen> {
   GlobalKey<CartIconKey> cartKey = GlobalKey<CartIconKey>();
   late Function(GlobalKey) runAddToCartAnimation;
 
+  static bool _hasShownWelcomeDialog = false;
+  Timer? _welcomeTimer;
+
   @override
   void initState() {
     super.initState();
+
+    // 5 saniye sonra misafir kullanıcı için giriş kaydı modalı
+    if (!_hasShownWelcomeDialog) {
+      _welcomeTimer = Timer(const Duration(seconds: 5), () {
+        if (!mounted) return;
+        final auth = context.read<AuthProvider>();
+        if (!auth.isLoggedIn && !_hasShownWelcomeDialog) {
+          _hasShownWelcomeDialog = true;
+          GuestWelcomeOverlay.show(context);
+        }
+      });
+    }
+
     // ✅ Navigasyon sinyallerini dinle
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final navProvider = context.read<NavigationProvider>();
@@ -55,6 +72,12 @@ class _MainScreenState extends State<MainScreen> {
         }
       });
     });
+  }
+
+  @override
+  void dispose() {
+    _welcomeTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -116,14 +139,14 @@ class _MainScreenState extends State<MainScreen> {
           ),
           child: SafeArea(
             bottom: true,
+            minimum: const EdgeInsets.only(bottom: 14),
             child: SizedBox(
-              height: 75,
+              height: 64,
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  _buildNavItem(0, Icons.dashboard, Icons.dashboard_outlined, "Fırsatlar", selectedIndex, navProvider),
+                  _buildNavItem(0, Icons.dashboard, Icons.dashboard_outlined, langProvider.translate('nav_deals'), selectedIndex, navProvider),
                   _buildNavItem(1, Icons.receipt_long, Icons.receipt_long, langProvider.translate('nav_orders'), selectedIndex, navProvider),
-                  _buildCenterNavItem(2, selectedIndex, navProvider),
+                  _buildCenterNavItem(2, selectedIndex, navProvider, langProvider),
                   _buildNavItem(3, Icons.shopping_cart, Icons.shopping_cart_outlined, langProvider.translate('nav_cart'), selectedIndex, navProvider),
                   _buildNavItem(4, Icons.person, Icons.person_outline, langProvider.translate('nav_profile'), selectedIndex, navProvider),
                 ],
@@ -137,24 +160,24 @@ class _MainScreenState extends State<MainScreen> {
 
   Widget _buildNavItem(int index, IconData activeIcon, IconData inactiveIcon, String label, int selectedIndex, NavigationProvider navProvider) {
     bool isSelected = selectedIndex == index;
-    return GestureDetector(
-      onTap: () {
-        if (index == 2 && selectedIndex == 2) {
-          _homeNavKey.currentState?.popUntil((route) => route.isFirst);
-          navProvider.triggerHomeReset();
-        } else {
-          navProvider.setIndex(index);
-        }
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (index == 2 && selectedIndex == 2) {
+            _homeNavKey.currentState?.popUntil((route) => route.isFirst);
+            navProvider.triggerHomeReset();
+          } else {
+            navProvider.setIndex(index);
+          }
+        },
+        child: Container(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
           children: [
             // Handle Cart Icon separately for animation
             if (index == 3)
@@ -213,11 +236,13 @@ class _MainScreenState extends State<MainScreen> {
                 color: isSelected ? const Color(0xFF5D3EBC) : Colors.black87,
                 size: 26,
               ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                 color: isSelected ? const Color(0xFF5D3EBC) : Colors.black54,
               ),
@@ -225,8 +250,9 @@ class _MainScreenState extends State<MainScreen> {
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 
   GlobalKey<NavigatorState> _getSelectedNavigatorKey(int index) {
     switch (index) {
@@ -239,45 +265,56 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
-  Widget _buildCenterNavItem(int index, int selectedIndex, NavigationProvider navProvider) {
-    return GestureDetector(
-      onTap: () {
-        if (selectedIndex == 2) {
-          _homeNavKey.currentState?.popUntil((route) => route.isFirst);
-          navProvider.triggerHomeReset();
-        } else {
-          navProvider.setIndex(2);
-        }
-      },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFD700),
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFFFD700).withOpacity(0.4),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
+  Widget _buildCenterNavItem(int index, int selectedIndex, NavigationProvider navProvider, LanguageProvider langProvider) {
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (selectedIndex == 2) {
+            _homeNavKey.currentState?.popUntil((route) => route.isFirst);
+            navProvider.triggerHomeReset();
+          } else {
+            navProvider.setIndex(2);
+          }
+        },
+        child: Container(
+          color: Colors.transparent,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFD700),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFFFD700).withOpacity(0.4),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: const Icon(Icons.delivery_dining, color: Colors.black, size: 30),
+                child: const Icon(Icons.delivery_dining, color: Colors.black, size: 28),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                langProvider.translate('nav_order_now'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFFB8860B),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          const Text(
-            "Sipariş Ver",
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFFFFD500),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

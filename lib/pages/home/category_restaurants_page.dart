@@ -44,16 +44,15 @@ class CategoryRestaurantsPage extends StatelessWidget {
       }).toList();
     }
 
-    final isTurkmen = langProvider.selectedLang == 'TM';
-    final isRussian = langProvider.selectedLang == 'RU';
+    final isRu = langProvider.selectedLang == 'RU';
 
-    final emptyMessage = isTurkmen
-        ? "Bu kategoriýada restoran tapylmady."
-        : (isRussian ? "В этой категории ресторанов не найдено." : "Bu kategoride restoran bulunamadı.");
+    final emptyMessage = isRu
+        ? "В этой категории ресторанов не найдено."
+        : "Bu kategoriýada restoran tapylmady.";
 
-    final backButtonText = isTurkmen
-        ? "Yza dolan"
-        : (isRussian ? "Назад" : "Geri Dön");
+    final backButtonText = isRu
+        ? "Назад"
+        : "Yza dolan";
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -66,7 +65,7 @@ class CategoryRestaurantsPage extends StatelessWidget {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          categoryName.toUpperCase(),
+          langProvider.getCategoryName(categoryName).toUpperCase(),
           style: const TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.w800,

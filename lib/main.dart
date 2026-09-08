@@ -20,6 +20,7 @@ import 'package:mugut_gelsin/providers/region_provider.dart';
 import 'package:mugut_gelsin/pages/splash_page.dart';
 import 'package:mugut_gelsin/providers/order_tracking_provider.dart';
 import 'package:mugut_gelsin/services/notification_service.dart';
+import 'package:mugut_gelsin/providers/notification_provider.dart';
 import 'firebase_options.dart';
 
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -66,6 +67,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => LanguageProvider()),
         ChangeNotifierProvider(create: (_) => RegionProvider()),
         ChangeNotifierProvider(create: (_) => OrderTrackingProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
       ],
       child: const MugutGelsinApp(),
     ),
@@ -105,7 +107,8 @@ class MugutGelsinApp extends StatelessWidget {
 
         return MediaQuery(
           data: clampedMediaQuery,
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 500),
               child: child ?? const SizedBox.shrink(),

@@ -8,7 +8,10 @@ import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:mugut_gelsin/providers/cart_provider.dart';
 import 'package:mugut_gelsin/services/api_service.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
+import 'package:mugut_gelsin/utils/region_filter_helper.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../home/notifications_page.dart';
+import 'package:mugut_gelsin/providers/notification_provider.dart';
 import 'widgets/lucky_wheel_dialog.dart';
 import 'widgets/invite_friends_dialog.dart';
 
@@ -82,61 +85,72 @@ class _DashboardPageState extends State<DashboardPage> {
       alignment: Alignment.center,
       children: [
         // Centered App Name
-        const Center(
-          child: Text(
-            "Mugt Gelsin",
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              color: Color(0xFF2B0F6B),
-              letterSpacing: -0.5,
+        Center(
+          child: RichText(
+            text: TextSpan(
+              style: GoogleFonts.nunito(
+                fontWeight: FontWeight.w900,
+                fontSize: 22,
+                letterSpacing: -0.5,
+              ),
+              children: const [
+                TextSpan(text: "mugt", style: TextStyle(color: Color(0xFF2B0F6B))),
+                TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFE5A800))),
+              ],
             ),
           ),
         ),
         // Notification Bell on the Right
         Align(
           alignment: Alignment.centerRight,
-          child: InkWell(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const NotificationsPage()),
+          child: Consumer<NotificationProvider>(
+            builder: (context, notifProvider, _) {
+              final hasUnread = notifProvider.hasUnread;
+              return InkWell(
+                onTap: () async {
+                  notifProvider.markAllAsRead();
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const NotificationsPage()),
+                  );
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Icon(Icons.notifications_none_rounded, color: Color(0xFF2B0F6B), size: 22),
+                      if (hasUnread)
+                        Positioned(
+                          right: -2,
+                          top: -2,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFD500),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 1.5),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               );
             },
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Icon(Icons.notifications_none_rounded, color: Color(0xFF2B0F6B), size: 22),
-                  Positioned(
-                    right: 1,
-                    top: 1,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFFD500),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
       ],
@@ -261,10 +275,15 @@ class _DashboardPageState extends State<DashboardPage> {
   // --- 3. %20 BONUS RESTAURANTS / MENUS ---
   Widget _buildCashbackSection(BuildContext context, LanguageProvider lang) {
     List<_DealItem> deals = [];
+    final regionFilteredRestaurants = RegionFilterHelper.filterRestaurants(
+      restaurants: _restaurants,
+      context: context,
+      listen: false,
+    );
 
     // Dynamically extract deals from real restaurants if available
-    if (_restaurants.isNotEmpty) {
-      for (final res in _restaurants) {
+    if (regionFilteredRestaurants.isNotEmpty) {
+      for (final res in regionFilteredRestaurants) {
         for (final food in res.menu) {
           if (deals.length >= 6) break;
           double oldP = food.oldPrice ?? (food.price * 1.3);

@@ -116,9 +116,12 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
 
   void _showCommentSheet() {
     final authProvider = Provider.of<app_auth.AuthProvider>(context, listen: false);
+    final langProvider = Provider.of<LanguageProvider>(context, listen: false);
+    final isRu = langProvider.selectedLang == 'RU';
+
     if (!authProvider.isLoggedIn) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Yorum yapmak için lütfen giriş yapın.")),
+        SnackBar(content: Text(isRu ? "Войдите в аккаунт, чтобы оставить отзыв." : "Syn ýazmak üçin ulama giriň.")),
       );
       return;
     }
@@ -142,9 +145,9 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  "Puanınız ve Yorumunuz",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Text(
+                  isRu ? "Ваша оценка и отзыв" : "Bahalandyrmak we syn ýazmak",
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
                 // Yıldızlı Puanlama
@@ -170,7 +173,7 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
                   controller: _commentController,
                   maxLines: 3,
                   decoration: InputDecoration(
-                    hintText: "Düşüncelerinizi yazın...",
+                    hintText: isRu ? "Напишите ваши впечатления..." : "Pikirleriňizi ýazyň...",
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -194,7 +197,8 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
                         });
 
                         try {
-                          final customerName = authProvider.userData?['name'] ?? "Bilinmeyen Kullanıcı";
+                          final fallbackName = isRu ? "Неизвестный пользователь" : "Nätanyş ulanyjy";
+                          final customerName = authProvider.userData?['name'] ?? fallbackName;
                           final rating = _userRating.toInt();
                           final comment = _commentController.text.trim();
 
@@ -220,13 +224,13 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
                           if (context.mounted) {
                             Navigator.pop(context);
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text("Yorumunuz başarıyla gönderildi.")),
+                              SnackBar(content: Text(isRu ? "Ваш отзыв успешно отправлен." : "Synyňyz üstünlikli ugradyldy.")),
                             );
                           }
                         } catch (e) {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text("Yorum gönderilemedi: $e")),
+                              SnackBar(content: Text(isRu ? "Не удалось отправить отзыв: $e" : "Syn ugradyp bolmady: $e")),
                             );
                           }
                         } finally {
@@ -238,7 +242,7 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
                     },
                     child: isSubmitting 
                       ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text("Yorumu Gönder", style: TextStyle(color: AppColors.textPrimary)),
+                      : Text(isRu ? "Отправить отзыв" : "Syny ugrat", style: const TextStyle(color: AppColors.textPrimary)),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -324,9 +328,10 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final isRu = Provider.of<LanguageProvider>(context).selectedLang == 'RU';
     
     if (!_hasValidIds) {
-      return _buildSection(0, _buildEmptyState());
+      return _buildSection(0, _buildEmptyState(isRu), isRu);
     }
 
     return StreamBuilder<QuerySnapshot>(
@@ -343,24 +348,24 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
           content = Padding(
             padding: const EdgeInsets.all(8.0),
             child: Text(
-              "Yorumlar yüklenirken hata oluştu: ${snapshot.error}",
+              isRu ? "Ошибка при загрузке отзывов: ${snapshot.error}" : "Synlar ýüklenende säwlik ýüze çykdy: ${snapshot.error}",
               style: const TextStyle(color: Colors.red, fontSize: 12),
             ),
           );
         } else if (_cachedDocs == null && snapshot.connectionState == ConnectionState.waiting) {
           content = const SizedBox(height: 100, child: Center(child: CircularProgressIndicator(color: Color(0xFF5D24C6))));
         } else if (count == 0) {
-          content = _buildEmptyState();
+          content = _buildEmptyState(isRu);
         } else {
           content = _buildReviewsList(_cachedDocs!);
         }
 
-        return _buildSection(count, content);
+        return _buildSection(count, content, isRu);
       },
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(bool isRu) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 20),
@@ -369,15 +374,15 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFF3F4F6)),
       ),
-      child: const Text(
-        "Henüz yorum yapılmamış. İlk yorumu sen yap!",
+      child: Text(
+        isRu ? "Отзывов пока нет. Будьте первым!" : "Heniz syn ýazylmady. Ilkinji syny siz ýazyň!",
         textAlign: TextAlign.center,
-        style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600),
+        style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w600),
       ),
     );
   }
 
-  Widget _buildSection(int reviewCount, Widget content) {
+  Widget _buildSection(int reviewCount, Widget content, bool isRu) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -385,7 +390,9 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              reviewCount > 0 ? "Müşderi kommentariýasy ($reviewCount)" : "Müşderi kommentariýasy",
+              reviewCount > 0 
+                  ? (isRu ? "Отзывы клиентов ($reviewCount)" : "Müşderi synlary ($reviewCount)")
+                  : (isRu ? "Отзывы клиентов" : "Müşderi synlary"),
               style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w900,
@@ -409,17 +416,17 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
                 },
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: const [
+                  children: [
                     Text(
-                      "Ählisini gör",
-                      style: TextStyle(
+                      isRu ? "Все отзывы" : "Ählisini gör",
+                      style: const TextStyle(
                         color: Color(0xFF4F46E5),
                         fontWeight: FontWeight.w800,
                         fontSize: 13,
                       ),
                     ),
-                    SizedBox(width: 2),
-                    Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF4F46E5)),
+                    const SizedBox(width: 2),
+                    const Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF4F46E5)),
                   ],
                 ),
               ),

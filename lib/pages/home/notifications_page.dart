@@ -4,72 +4,47 @@ import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/providers/notification_provider.dart';
 
 class _AppBarLogo extends StatelessWidget {
   const _AppBarLogo();
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Transform.translate(
-          offset: const Offset(-8.0, 0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 6.0, top: 10.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Container(width: 12, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
-                    const SizedBox(height: 4),
-                    Container(width: 8, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
-                    const SizedBox(height: 4),
-                    Container(width: 16, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
-                  ],
-                ),
-              ),
-              Text(
-                "m",
-                style: GoogleFonts.nunito(
-                  color: const Color(0xFF6BCC5E),
-                  fontWeight: FontWeight.w800,
-                  fontSize: 40,
-                  height: 0.9,
-                  letterSpacing: -2.0,
-                ),
-              ),
-            ],
-          ),
+    return RichText(
+      text: TextSpan(
+        style: GoogleFonts.nunito(
+          fontWeight: FontWeight.w900,
+          fontSize: 24,
+          height: 1.0,
+          letterSpacing: -0.5,
         ),
-        RichText(
-          text: TextSpan(
-            style: GoogleFonts.nunito(
-              fontWeight: FontWeight.w800,
-              fontSize: 26,
-              letterSpacing: -0.8,
-              height: 0.85,
-            ),
-            children: const [
-              TextSpan(text: "gel", style: TextStyle(color: Color(0xFF6BCC5E))),
-              TextSpan(text: "s", style: TextStyle(color: Color(0xFFFFC824))),
-              TextSpan(text: "in", style: TextStyle(color: Color(0xFF6BCC5E))),
-            ],
-          ),
-        ),
-      ],
+        children: const [
+          TextSpan(text: "mugt", style: TextStyle(color: Colors.white)),
+          TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
+        ],
+      ),
     );
   }
 }
 
-class NotificationsPage extends StatelessWidget {
+class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
+
+  @override
+  State<NotificationsPage> createState() => _NotificationsPageState();
+}
+
+class _NotificationsPageState extends State<NotificationsPage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<NotificationProvider>().markAllAsRead();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -128,6 +103,8 @@ class NotificationsPage extends StatelessWidget {
               );
             }
 
+            final isRu = langProvider.selectedLang == 'RU';
+
             if (snapshot.hasError) {
               return Center(
                 child: Column(
@@ -136,7 +113,7 @@ class NotificationsPage extends StatelessWidget {
                     Icon(Icons.error_outline_rounded, size: 48, color: Colors.grey.shade400),
                     const SizedBox(height: 12),
                     Text(
-                      "Ýalňyşlyk ýüze çykdy",
+                      isRu ? "Произошла ошибка" : "Ýalňyşlyk ýüze çykdy",
                       style: GoogleFonts.inter(color: Colors.grey.shade600, fontWeight: FontWeight.w500),
                     ),
                   ],
@@ -159,7 +136,7 @@ class NotificationsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      "Bildiriş ýok",
+                      isRu ? "Нет уведомлений" : "Bildiriş ýok",
                       style: GoogleFonts.inter(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
@@ -168,7 +145,7 @@ class NotificationsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      "Size degişli täze bildirişler bu ýerde bolar",
+                      isRu ? "Здесь будут отображаться новые уведомления" : "Size degişli täze bildirişler bu ýerde bolar",
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         color: Colors.grey.shade500,
@@ -224,7 +201,7 @@ class NotificationsPage extends StatelessWidget {
                     itemCount: docs.length,
                     itemBuilder: (context, index) {
                 final data = docs[index].data() as Map<String, dynamic>;
-                final title = data['title'] ?? 'Bildiriş';
+                final title = data['title'] ?? (isRu ? 'Уведомление' : 'Bildiriş');
                 final body = data['body'] ?? '';
                 final timestamp = data['timestamp'] as Timestamp?;
                 

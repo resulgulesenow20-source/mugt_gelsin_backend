@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart';
+import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:provider/provider.dart';
 import '../edit_profile_page.dart';
 
@@ -10,9 +11,9 @@ class ProfileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
+    final langProvider = context.watch<LanguageProvider>();
     final userData = authProvider.userData;
-    final String name = userData?['name'] ?? "Kullanıcı";
-    final String email = userData?['email'] ?? authProvider.user?.phoneNumber ?? "Hesabymy dolandyryň";
+    final String name = userData?['name'] ?? langProvider.translate('user');
 
     return Column(
       children: [
@@ -75,7 +76,7 @@ class ProfileHeader extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          "Hesabymy dolandyryň",
+          langProvider.translate('manage_account'),
           style: const TextStyle(
             fontFamily: 'Inter',
             color: Colors.grey,

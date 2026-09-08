@@ -51,11 +51,16 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = Provider.of<LanguageProvider>(context);
+    final isRu = langProvider.selectedLang == 'RU';
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
         title: Text(
-          widget.restaurantName.isNotEmpty ? "Tüm Yorumlar (${widget.restaurantName})" : "Tüm Yorumlar",
+          widget.restaurantName.isNotEmpty 
+              ? (isRu ? "Все отзывы (${widget.restaurantName})" : "Ähli synlar (${widget.restaurantName})")
+              : (isRu ? "Все отзывы" : "Ähli synlar"),
           style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white, fontSize: 16),
         ),
         centerTitle: true,
@@ -72,12 +77,12 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
         iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: !_hasValidIds
-          ? const Center(child: Text("Yorum bulunamadı."))
+          ? Center(child: Text(isRu ? "Отзывы не найдены." : "Syn tapylmady."))
           : StreamBuilder<QuerySnapshot>(
               stream: _reviewsStream,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(child: Text("Hata: ${snapshot.error}"));
+                  return Center(child: Text("${isRu ? 'Ошибка' : 'Säwlik'}: ${snapshot.error}"));
                 }
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator(color: Color(0xFF56AA86)));
@@ -85,10 +90,10 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
 
                 final docs = snapshot.data?.docs ?? [];
                 if (docs.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Text(
-                      "Henüz yorum yapılmamış.",
-                      style: TextStyle(color: Colors.grey, fontSize: 16),
+                      isRu ? "Отзывов пока нет." : "Heniz syn ýazylmady.",
+                      style: const TextStyle(color: Colors.grey, fontSize: 16),
                     ),
                   );
                 }
@@ -178,11 +183,11 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
           
           Row(
             children: [
-              _buildSmallRatingItem("Lezzet", review.tasteRating),
+              _buildSmallRatingItem(Provider.of<LanguageProvider>(context, listen: false).selectedLang == 'RU' ? "Вкус" : "Tagamy", review.tasteRating),
               const SizedBox(width: 8),
-              _buildSmallRatingItem("Hız", review.speedRating),
+              _buildSmallRatingItem(Provider.of<LanguageProvider>(context, listen: false).selectedLang == 'RU' ? "Скорость" : "Tizligi", review.speedRating),
               const SizedBox(width: 8),
-              _buildSmallRatingItem("Servis", review.serviceRating),
+              _buildSmallRatingItem(Provider.of<LanguageProvider>(context, listen: false).selectedLang == 'RU' ? "Сервис" : "Hyzmaty", review.serviceRating),
             ],
           ),
           const SizedBox(height: 12),

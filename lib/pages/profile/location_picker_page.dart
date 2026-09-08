@@ -3,8 +3,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../utils/geocoding_helper.dart';
+import '../../providers/language_provider.dart';
 
 class LocationPickerPage extends StatefulWidget {
   final LatLng? initialLocation;
@@ -18,7 +20,7 @@ class LocationPickerPage extends StatefulWidget {
 class _LocationPickerPageState extends State<LocationPickerPage> with SingleTickerProviderStateMixin {
   final MapController _mapController = MapController();
   LatLng _currentPosition = const LatLng(37.96, 58.32); // Default to Ashgabat
-  String _currentAddress = "Konum yükleniyor..";
+  String _currentAddress = "Salgy ýüklenýär...";
   String _currentCity = "";
   String _currentDistrict = "";
   String _currentStreet = "";
@@ -74,6 +76,8 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
   }
 
   Future<void> _determinePosition({bool silent = false}) async {
+    final langProvider = Provider.of<LanguageProvider>(context, listen: false);
+    final isRu = langProvider.selectedLang == 'RU';
     bool serviceEnabled;
     LocationPermission permission;
 
@@ -83,9 +87,13 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
     if (!serviceEnabled) {
       setState(() => _isLocating = false);
       if (!silent) {
-        _showErrorSnackBar('Konum servisleri kapalı. Lütfen konumunuzu açın.', 'AYARLAR', () {
-          Geolocator.openLocationSettings();
-        });
+        _showErrorSnackBar(
+          isRu ? 'Службы геолокации отключены. Включите геолокацию.' : 'Ýerleşiş hyzmatlary öçük. Ýerleşişi açyň.',
+          isRu ? 'НАСТРОЙКИ' : 'SAZLAMALAR',
+          () {
+            Geolocator.openLocationSettings();
+          },
+        );
       }
       return;
     }
@@ -96,9 +104,13 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
       if (permission == LocationPermission.denied) {
         setState(() => _isLocating = false);
         if (!silent) {
-          _showErrorSnackBar('Konum izni reddedildi.', 'İZİN VER', () {
-            Geolocator.requestPermission();
-          });
+          _showErrorSnackBar(
+            isRu ? 'В разрешении на определение местоположения отказано.' : 'Ýerleşiş rugsady berilmedi.',
+            isRu ? 'РАЗРЕШИТЬ' : 'RUGSAT BER',
+            () {
+              Geolocator.requestPermission();
+            },
+          );
         }
         return;
       }
@@ -107,9 +119,13 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
     if (permission == LocationPermission.deniedForever) {
       setState(() => _isLocating = false);
       if (!silent) {
-        _showErrorSnackBar('Konum izni kalıcı olarak reddedildi.', 'AYARLAR', () {
-          Geolocator.openAppSettings();
-        });
+        _showErrorSnackBar(
+          isRu ? 'В доступе к геолокации отказано навсегда.' : 'Ýerleşiş rugsady hemişelik ýapyk.',
+          isRu ? 'НАСТРОЙКИ' : 'SAZLAMALAR',
+          () {
+            Geolocator.openAppSettings();
+          },
+        );
       }
       return;
     }
@@ -180,6 +196,9 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = Provider.of<LanguageProvider>(context);
+    final isRu = langProvider.selectedLang == 'RU';
+
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
       extendBodyBehindAppBar: true,
@@ -197,14 +216,14 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
               ),
             ],
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.location_on_rounded, color: Color(0xFF5D24C6), size: 18),
-              SizedBox(width: 6),
+              const Icon(Icons.location_on_rounded, color: Color(0xFF5D24C6), size: 18),
+              const SizedBox(width: 6),
               Text(
-                "Salgy Saýlaň",
-                style: TextStyle(
+                isRu ? "Выберите адрес" : "Salgy saýlaň",
+                style: const TextStyle(
                   fontFamily: 'Inter',
                   fontWeight: FontWeight.w900,
                   color: Color(0xFF1E0A45),
@@ -367,7 +386,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
                       onEditingComplete: onEditingComplete,
                       style: const TextStyle(fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600),
                       decoration: InputDecoration(
-                        hintText: "Köçe, kwartal ýa-da ýer gözläň...",
+                        hintText: isRu ? "Поиск улицы, квартала или места..." : "Köçe, kwartal ýa-da ýer gözläň...",
                         hintStyle: const TextStyle(fontFamily: 'Inter', color: Color(0xFF9CA3AF), fontSize: 13),
                         prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF5D24C6), size: 22),
                         suffixIcon: controller.text.isNotEmpty
@@ -460,7 +479,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
                                 ],
                               ),
                               child: Text(
-                                _isLoading ? "Ýüklenýär..." : "📍 Salgyňyz şu ýermi?",
+                                _isLoading ? (isRu ? "Загрузка..." : "Ýüklenýär...") : (isRu ? "📍 Это ваш адрес?" : "📍 Salgyňyz şu ýermi?"),
                                 style: const TextStyle(
                                   fontFamily: 'Inter',
                                   color: Colors.white,
@@ -537,7 +556,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
                         color: const Color(0xFF5D24C6),
                         size: 22,
                       ),
-                      tooltip: "Karta görnüşi",
+                      tooltip: isRu ? "Вид карты" : "Karta görnüşi",
                       onPressed: () {
                         setState(() {
                           _mapStyleIndex = (_mapStyleIndex + 1) % _tileUrls.length;
@@ -742,14 +761,14 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
                             ),
                           ],
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-                            SizedBox(width: 8),
+                            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                            const SizedBox(width: 8),
                             Text(
-                              "ÝERLEŞIŞI TASSYKLA",
-                              style: TextStyle(
+                              isRu ? "ПОДТВЕРДИТЬ АДРЕС" : "ÝERLEŞIŞI TASSYKLA",
+                              style: const TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 15,
                                 fontWeight: FontWeight.w900,

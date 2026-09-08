@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en" class="notranslate" translate="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="google" content="notranslate">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resul Gulesenov - Flutter & Full Stack Software Engineer Resume</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #1a1a2e;
+      background-color: #f4f5f7;
+      line-height: 1.45;
+      font-size: 13px;
+      padding: 30px 15px;
+    }
+    .cv-container {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 36px 42px;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.07);
+    }
+    /* Header */
+    header {
+      border-bottom: 2px solid #2B0F6B;
+      padding-bottom: 15px;
+      margin-bottom: 16px;
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    h1 {
+      font-size: 26px;
+      font-weight: 800;
+      color: #1F113D;
+      letter-spacing: -0.5px;
+      text-transform: uppercase;
+    }
+    .title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #2B0F6B;
+      margin-top: 2px;
+    }
+    .remote-badge {
+      display: inline-block;
+      background: #eef2ff;
+      color: #3b28b6;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 20px;
+      margin-left: 8px;
+      border: 1px solid #c7d2fe;
+    }
+    .contact-info {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 12px;
+      color: #4b5563;
+    }
+    .contact-info a {
+      color: #2B0F6B;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .contact-info a:hover {
+      text-decoration: underline;
+    }
+
+    /* Section Styling */
+    section {
+      margin-bottom: 15px;
+    }
+    h2 {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #2B0F6B;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 4px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+    }
+    h2::before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 13px;
+      background: #FFD500;
+      margin-right: 7px;
+      border-radius: 2px;
+    }
+
+    /* Summary */
+    .summary-text {
+      color: #374151;
+      font-size: 12.5px;
+      text-align: justify;
+    }
+
+    /* Skills Grid */
+    .skills-grid {
+      display: grid;
+      grid-template-columns: 160px 1fr;
+      row-gap: 5px;
+      font-size: 12.5px;
+    }
+    .skill-category {
+      font-weight: 700;
+      color: #1F113D;
+    }
+    .skill-items {
+      color: #374151;
+    }
+
+    /* Experience & Projects */
+    .item {
+      margin-bottom: 11px;
+    }
+    .item:last-child {
+      margin-bottom: 0;
+    }
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 2px;
+    }
+    .item-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: #111827;
+    }
+    .item-subtitle {
+      font-weight: 600;
+      color: #4b5563;
+      font-size: 12px;
+    }
+    .item-date {
+      font-size: 11.5px;
+      color: #6b7280;
+      font-weight: 500;
+    }
+    ul {
+      list-style-type: none;
+      padding-left: 0;
+      margin-top: 3px;
+    }
+    li {
+      position: relative;
+      padding-left: 14px;
+      margin-bottom: 3px;
+      font-size: 12px;
+      color: #374151;
+    }
+    li::before {
+      content: "•";
+      position: absolute;
+      left: 2px;
+      color: #2B0F6B;
+      font-weight: bold;
+    }
+
+    /* Education & Languages */
+    .inline-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    /* Print Optimization */
+    @media print {
+      body {
+        background: none;
+        padding: 0;
+      }
+      .cv-container {
+        box-shadow: none;
+        padding: 0;
+        max-width: 100%;
+      }
+      .no-print {
+        display: none;
+      }
+      @page {
+        margin: 10mm 12mm;
+        size: A4;
+      }
+    }
+
+    /* Floating Action Button */
+    .print-btn {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #2B0F6B;
+      color: #ffffff;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 50px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(43, 15, 107, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+    .print-btn:hover {
+      background: #3e1699;
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body>
+
+  <button class="print-btn no-print" onclick="window.print()">
+    🖨️ Save as PDF / Print
+  </button>
+
+  <div class="cv-container">
+    <!-- Header -->
+    <header>
+      <div class="header-top">
+        <div>
+          <h1>Resul Gulesenov</h1>
+          <div class="title">
+            Flutter & Full Stack Software Engineer (Mobile & Backend)
+            <span class="remote-badge">Available for Full Remote Worldwide</span>
+          </div>
+        </div>
+      </div>
+      <div class="contact-info">
+        <span>📍 Karabük, Turkey</span>
+        <span>📞 <a href="tel:+905528595745">+90 552 859 57 45</a></span>
+        <span>✉️ <a href="mailto:resulgulesenow20@gmail.com">resulgulesenow20@gmail.com</a></span>
+        <span>💻 <a href="https://github.com/resulgulesenow20" target="_blank">GitHub</a></span>
+        <span>🌐 <a href="https://mugut-gelsin-com.web.app" target="_blank">Mugt Gelsin (Live)</a></span>
+        <span>🌐 <a href="https://mugut-restoran-flutter.web.app" target="_blank">Mugt Restaurant (Live)</a></span>
+      </div>
+    </header>
+
+    <!-- Professional Summary -->
+    <section>
+      <h2>Professional Summary</h2>
+      <p class="summary-text">
+        Dynamic <strong>Full Stack & Mobile Software Engineer</strong> with <strong>3-4 years of hands-on experience</strong> combining deep cross-platform application expertise in <strong>Flutter & Dart</strong> with server-side proficiency in <strong>Python, Node.js, and Firebase</strong>. Demonstrated track record architecting and deploying dual-sided production ecosystems (Mugt Gelsin & Mugt Restaurant) from scratch. Leverages analytical problem-solving and business model comprehension from an Economics background, coupled with <strong>Git/GitHub</strong> collaborative workflows and modern <strong>AI-assisted software engineering</strong> velocity. Committed to delivering clean, scalable architectures in global and regional <strong>remote</strong> engineering teams.
+      </p>
+    </section>
+
+    <!-- Technical Skills -->
+    <section>
+      <h2>Technical Skills</h2>
+      <div class="skills-grid">
+        <div class="skill-category">Programming Languages:</div>
+        <div class="skill-items"><strong>Dart, Python, JavaScript (ES6+), Node.js, SQL</strong></div>
+
+        <div class="skill-category">Mobile & Frontend:</div>
+        <div class="skill-items">Flutter (iOS, Android, Web), Responsive UI/UX, Provider State Management, Custom Animations, Material 3</div>
+
+        <div class="skill-category">Backend & Cloud (BaaS):</div>
+        <div class="skill-items">Node.js, Python (APIs & Automation), Firebase (Firestore, Phone OTP Auth, Cloud Storage, Hosting, Security Rules)</div>
+
+        <div class="skill-category">Architecture & Data:</div>
+        <div class="skill-items">RESTful API Design & Integration, Real-time Stream Listeners, JSON Serialization, Clean Architecture Principles</div>
+
+        <div class="skill-category">Tools & Workflows:</div>
+        <div class="skill-items">Git, GitHub, Firebase Hosting, VS Code, Flutter CLI, Postman, AI Pair Programming, Asynchronous Collaboration</div>
+      </div>
+    </section>
+
+    <!-- Work & Projects -->
+    <section>
+      <h2>Featured Engineering Projects & Experience</h2>
+
+      <!-- Project 1 -->
+      <div class="item">
+        <div class="item-header">
+          <span class="item-title">Mugt Gelsin – Multi-Language Food & Grocery Ordering Platform</span>
+          <span class="item-date">2024 – Present</span>
+        </div>
+        <div class="item-subtitle">Lead Developer & System Architect | Flutter, Dart, Firebase | Web & Mobile</div>
+        <ul>
+          <li>Engineered and deployed a production-grade consumer food & grocery delivery platform on Firebase Hosting (<a href="https://mugut-gelsin-com.web.app" target="_blank" style="color:#2B0F6B; font-weight:600;">mugut-gelsin-com.web.app</a>). <span style="display:inline-block; background:#f3f4f6; color:#2B0F6B; padding:1px 6px; border-radius:4px; font-weight:600; font-size:11px;">Recruiter Demo Login: +993 62 752609 • Code: 121212</span></li>
+          <li><strong>Auth & Security:</strong> Built a friction-free guest onboarding pipeline transitioning to Phone SMS OTP verification (+993 and +90 international formats) at checkout.</li>
+          <li><strong>Trilingual Localization:</strong> Implemented real-time dynamic language switching (Turkmen, Turkish, Russian) without page reloads or UI glitches.</li>
+          <li><strong>State & Optimization:</strong> Optimized cart computations, minimum delivery thresholds, and dynamic address zoning using Provider, ensuring sub-second screen transitions.</li>
+        </ul>
+      </div>
+
+      <!-- Project 2 -->
+      <div class="item">
+        <div class="item-header">
+          <span class="item-title">Mugt Restaurant & Courier Management Portal</span>
+          <span class="item-date">2024 – Present</span>
+        </div>
+        <div class="item-subtitle">Frontend & Integration Engineer | Flutter Web & Firebase</div>
+        <ul>
+          <li>Designed and launched a dedicated responsive web portal for partner merchants to control menus, pricing, campaign promotions, and order fulfillment in real time (<a href="https://mugut-restoran-flutter.web.app" target="_blank" style="color:#2B0F6B; font-weight:600;">mugut-restoran-flutter.web.app</a>).</li>
+          <li>Integrated Cloud Firestore real-time listeners for instant visual and acoustic order dispatching to kitchen stations.</li>
+        </ul>
+      </div>
+
+      <!-- Experience 3 -->
+      <div class="item">
+        <div class="item-header">
+          <span class="item-title">Freelance & Independent Software Engineer (Mobile & Full Stack)</span>
+          <span class="item-date">2022 – 2024</span>
+        </div>
+        <div class="item-subtitle">Mobile & Web Application Development | Flutter, Dart, Python, REST APIs</div>
+        <ul>
+          <li>Engineered custom cross-platform applications and modular backend integrations using Flutter, Dart, and Python for client specifications.</li>
+          <li>Solidified 3+ years of expertise in state management (Provider), asynchronous data streaming, Clean Architecture principles, and responsive UI optimization.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Education -->
+    <section>
+      <h2>Education</h2>
+      <div class="item">
+        <div class="inline-row">
+          <span class="item-title">Karabük University</span>
+          <span class="item-date">2021 – 2025 (Graduating Senior)</span>
+        </div>
+        <div class="item-subtitle">Faculty of Economics – Bachelor of Science in Economics (4th Year)</div>
+        <p style="font-size: 11.5px; color: #4b5563; margin-top: 2px;">
+          <em>Synergizes mathematical modeling, data analytics, and commercial business domain logic with modern software engineering.</em>
+        </p>
+      </div>
+    </section>
+
+    <!-- Languages -->
+    <section>
+      <h2>Languages</h2>
+      <div class="skills-grid" style="grid-template-columns: repeat(4, 1fr);">
+        <div><strong>Turkmen:</strong> Native</div>
+        <div><strong>Turkish:</strong> Fluent / Native-level (C2)</div>
+        <div><strong>Russian:</strong> Full Professional (C1)</div>
+        <div><strong>English:</strong> Professional Working / Technical (B2)</div>
+      </div>
+    </section>
+  </div>
+
+</body>
+</html>

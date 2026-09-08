@@ -6,9 +6,7 @@ import 'package:mugut_gelsin/pages/restaurant/restaurant_detail_page.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
-import 'package:mugut_gelsin/providers/address_provider.dart';
 import 'package:mugut_gelsin/providers/cart_provider.dart';
-import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:mugut_gelsin/widgets/cart_dialogs.dart';
 
 class RestaurantGrid extends StatelessWidget {
@@ -50,8 +48,7 @@ class _RestaurantListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final langProvider = Provider.of<LanguageProvider>(context);
-    final isTurkmen = langProvider.selectedLang == 'TM';
-    final isRussian = langProvider.selectedLang == 'RU';
+    final isRu = langProvider.selectedLang == 'RU';
 
     // 1. Featured Food / Menu Item from restaurant
     Food? featuredFood;
@@ -85,7 +82,7 @@ class _RestaurantListTile extends StatelessWidget {
         if (hash == 0) {
           badgeText = "-40%";
         } else if (hash == 1) {
-          badgeText = isTurkmen ? "1+1 Sowgat" : (isRussian ? "1+1 Подарок" : "1+1 Hediye");
+          badgeText = isRu ? "1+1 Подарок" : "1+1 Sowgat";
         } else {
           badgeText = "-35%";
         }
@@ -93,7 +90,7 @@ class _RestaurantListTile extends StatelessWidget {
     }
 
     // Food / Menu Title
-    final String foodTitle = featuredFood?.name ?? (isTurkmen ? "${res.name} Ýörite Menýu" : (isRussian ? "Специальное меню ${res.name}" : "${res.name} Özel Menü"));
+    final String foodTitle = featuredFood?.name ?? (isRu ? "Специальное меню ${res.name}" : "${res.name} Ýörite Menýu");
 
     // Pricing
     double currentPrice = featuredFood?.price ?? (res.minOrderAmount > 0 ? res.minOrderAmount : 45.0);
@@ -114,13 +111,9 @@ class _RestaurantListTile extends StatelessWidget {
         ? "${(reviewCountNum / 1000).toStringAsFixed(1)}k" 
         : "$reviewCountNum";
 
-    final String buttonText = isTurkmen 
-        ? "+ Sebede goş" 
-        : (isRussian ? "+ В корзину" : "+ Sepete Ekle");
+    final String buttonText = isRu ? "+ В корзину" : "+ Sebede goş";
 
-    final String deliverySubtext = isTurkmen
-        ? "Mugt Eltip Bermek"
-        : (isRussian ? "Бесплатная Доставка" : "Ücretsiz Teslimat");
+    final String deliverySubtext = isRu ? "Бесплатная Доставка" : "Mugt Eltip Bermek";
 
     return Container(
       decoration: BoxDecoration(
@@ -239,15 +232,25 @@ class _RestaurantListTile extends StatelessWidget {
                               color: const Color(0xFFF1F5F9),
                             ),
                             child: ClipOval(
-                              child: Image.network(
-                                res.imageUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) => const Icon(
-                                  Icons.storefront_rounded,
-                                  size: 12,
-                                  color: Color(0xFF64748B),
-                                ),
-                              ),
+                              child: res.imageUrl.startsWith('http')
+                                  ? Image.network(
+                                      res.imageUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (context, error, stackTrace) => const Icon(
+                                        Icons.storefront_rounded,
+                                        size: 12,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    )
+                                  : Image.asset(
+                                      res.imageUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (context, error, stackTrace) => const Icon(
+                                        Icons.storefront_rounded,
+                                        size: 12,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
                             ),
                           ),
                           const SizedBox(width: 5),
@@ -384,7 +387,7 @@ class _RestaurantListTile extends StatelessWidget {
                               if (!res.isOpen) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(isTurkmen ? "Restoran häzirki wagtda ýapyk" : (isRussian ? "Ресторан сейчас закрыт" : "Restoran şu anda kapalı")),
+                                    content: Text(isRu ? "Ресторан сейчас закрыт" : "Restoran häzirki wagtda ýapyk"),
                                     backgroundColor: AppColors.error,
                                     behavior: SnackBarBehavior.floating,
                                   ),
@@ -413,7 +416,7 @@ class _RestaurantListTile extends StatelessWidget {
                                 );
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(isTurkmen ? "Sebede goşuldy!" : (isRussian ? "Добавлено в корзину!" : "Sepete eklendi!")),
+                                    content: Text(isRu ? "Добавлено в корзину!" : "Sebede goşuldy!"),
                                     duration: const Duration(seconds: 1),
                                     behavior: SnackBarBehavior.floating,
                                     backgroundColor: const Color(0xFF1E0A45),

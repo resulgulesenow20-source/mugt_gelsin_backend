@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/payment_provider.dart';
+import '../../providers/language_provider.dart';
 import '../../models/payment_model.dart';
 import '../../core/constants/app_colors.dart';
 
@@ -30,6 +31,9 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   Future<void> _saveCard() async {
+    final langProvider = Provider.of<LanguageProvider>(context, listen: false);
+    final isRu = langProvider.selectedLang == 'RU';
+
     if (_formKey.currentState!.validate()) {
       setState(() => _isSaving = true);
 
@@ -53,7 +57,7 @@ class _AddCardPageState extends State<AddCardPage> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Hata: $e")),
+            SnackBar(content: Text(isRu ? "Ошибка: $e" : "Ýalňyşlyk: $e")),
           );
         }
       } finally {
@@ -64,9 +68,12 @@ class _AddCardPageState extends State<AddCardPage> {
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = Provider.of<LanguageProvider>(context);
+    final isRu = langProvider.selectedLang == 'RU';
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Yeni Kart Ekle"),
+        title: Text(isRu ? "Добавить карту" : "Täze kart goş"),
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textPrimary,
       ),
@@ -76,17 +83,48 @@ class _AddCardPageState extends State<AddCardPage> {
           key: _formKey,
           child: ListView(
             children: [
-              _buildCardPreview(),
+              _buildCardPreview(isRu),
               const SizedBox(height: 30),
-              _buildTextField(_holderController, "Kart Üzerindeki İsim", "AD SOYAD"),
+              _buildTextField(
+                _holderController,
+                isRu ? "Имя на карте" : "Kartyň üstündäki ady",
+                isRu ? "ИМЯ ФАМИЛИЯ" : "ADY FAMILIÝASY",
+                isRu: isRu,
+              ),
               const SizedBox(height: 16),
-              _buildTextField(_numberController, "Kart Numarası", "0000 0000 0000 0000", isNumber: true, maxLength: 19),
+              _buildTextField(
+                _numberController,
+                isRu ? "Номер карты" : "Kart belgisi",
+                "0000 0000 0000 0000",
+                isNumber: true,
+                maxLength: 19,
+                isRu: isRu,
+              ),
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Expanded(child: _buildTextField(_expiryController, "Son Kullanma", "AA/YY", isNumber: true, maxLength: 5)),
+                  Expanded(
+                    child: _buildTextField(
+                      _expiryController,
+                      isRu ? "Срок действия" : "Möhleti",
+                      isRu ? "ММ/ГГ" : "AÝ/ÝYL",
+                      isNumber: true,
+                      maxLength: 5,
+                      isRu: isRu,
+                    ),
+                  ),
                   const SizedBox(width: 16),
-                  Expanded(child: _buildTextField(_cvvController, "CVV", "000", isNumber: true, maxLength: 3, isCvv: true)),
+                  Expanded(
+                    child: _buildTextField(
+                      _cvvController,
+                      "CVV",
+                      "000",
+                      isNumber: true,
+                      maxLength: 3,
+                      isCvv: true,
+                      isRu: isRu,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 40),
@@ -99,7 +137,10 @@ class _AddCardPageState extends State<AddCardPage> {
                 ),
                 child: _isSaving
                     ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : const Text("KARTI KAYDET", style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16)),
+                    : Text(
+                        isRu ? "СОХРАНИТЬ КАРТУ" : "KARTY ÝATDA SAKLA",
+                        style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
               ),
             ],
           ),
@@ -108,7 +149,8 @@ class _AddCardPageState extends State<AddCardPage> {
     );
   }
 
-  Widget _buildCardPreview() {
+  Widget _buildCardPreview(bool isRu) {
+    final defaultHolder = isRu ? "ИМЯ ФАМИЛИЯ" : "ADY FAMILIÝASY";
     return Container(
       height: 200,
       width: double.infinity,
@@ -136,14 +178,14 @@ class _AddCardPageState extends State<AddCardPage> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text("KART SAHİBİ", style: TextStyle(color: Colors.white54, fontSize: 10)),
-                    Text(_holderController.text.isEmpty ? "AD SOYAD" : _holderController.text.toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    Text(isRu ? "ДЕРЖАТЕЛЬ КАРТЫ" : "KART EÝESI", style: const TextStyle(color: Colors.white54, fontSize: 10)),
+                    Text(_holderController.text.isEmpty ? defaultHolder : _holderController.text.toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   ],
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text("VALID THRU", style: TextStyle(color: Colors.white54, fontSize: 10)),
+                    Text(isRu ? "СРОК ДЕЙСТВИЯ" : "MÖHLETI", style: const TextStyle(color: Colors.white54, fontSize: 10)),
                     Text(_expiryController.text.isEmpty ? "00/00" : _expiryController.text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   ],
                 ),
@@ -155,7 +197,15 @@ class _AddCardPageState extends State<AddCardPage> {
     );
   }
 
-  Widget _buildTextField(TextEditingController controller, String label, String hint, {bool isNumber = false, int? maxLength, bool isCvv = false}) {
+  Widget _buildTextField(
+    TextEditingController controller,
+    String label,
+    String hint, {
+    bool isNumber = false,
+    int? maxLength,
+    bool isCvv = false,
+    required bool isRu,
+  }) {
     return TextFormField(
       controller: controller,
       keyboardType: isNumber ? TextInputType.number : TextInputType.text,
@@ -171,8 +221,12 @@ class _AddCardPageState extends State<AddCardPage> {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.textPrimary, width: 2)),
       ),
       validator: (value) {
-        if (value == null || value.isEmpty) return "Boş bırakılamaz";
-        if (isNumber && value.length < (maxLength ?? 0)) return "Eksik bilgi";
+        if (value == null || value.isEmpty) {
+          return isRu ? "Обязательное поле" : "Boş goýup bolmaýar";
+        }
+        if (isNumber && value.length < (maxLength ?? 0)) {
+          return isRu ? "Неполные данные" : "Maglumat ýeterlik däl";
+        }
         return null;
       },
     );

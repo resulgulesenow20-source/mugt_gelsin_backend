@@ -11,67 +11,26 @@ import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:provider/provider.dart';
 import 'payment_methods_page.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:mugut_gelsin/pages/home/widgets/logo_mark_widget.dart';
+import 'package:mugut_gelsin/pages/home/notifications_page.dart';
 
 class _AppBarLogo extends StatelessWidget {
   const _AppBarLogo();
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Transform.translate(
-          offset: const Offset(-8.0, 0),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 6.0, top: 10.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Container(width: 12, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
-                    const SizedBox(height: 4),
-                    Container(width: 8, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
-                    const SizedBox(height: 4),
-                    Container(width: 16, height: 4, decoration: BoxDecoration(color: const Color(0xFFFFC824), borderRadius: BorderRadius.circular(2))),
-                  ],
-                ),
-              ),
-              Text(
-                "m",
-                style: GoogleFonts.nunito(
-                  color: const Color(0xFF6BCC5E),
-                  fontWeight: FontWeight.w800,
-                  fontSize: 40,
-                  height: 0.9,
-                  letterSpacing: -2.0,
-                ),
-              ),
-            ],
-          ),
+    return RichText(
+      text: TextSpan(
+        style: GoogleFonts.nunito(
+          fontWeight: FontWeight.w900,
+          fontSize: 24,
+          height: 1.0,
+          letterSpacing: -0.5,
         ),
-        RichText(
-          text: TextSpan(
-            style: GoogleFonts.nunito(
-              fontWeight: FontWeight.w800,
-              fontSize: 26,
-              letterSpacing: -0.8,
-              height: 0.85,
-            ),
-            children: const [
-              TextSpan(text: "gel", style: TextStyle(color: Color(0xFF6BCC5E))),
-              TextSpan(text: "s", style: TextStyle(color: Color(0xFFFFC824))),
-              TextSpan(text: "in", style: TextStyle(color: Color(0xFF6BCC5E))),
-            ],
-          ),
-        ),
-      ],
+        children: const [
+          TextSpan(text: "mugt", style: TextStyle(color: Colors.white)),
+          TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
+        ],
+      ),
     );
   }
 }
@@ -81,14 +40,10 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final langProvider = context.watch<LanguageProvider>();
     final authProvider = context.watch<app_auth.AuthProvider>();
-    final userData = authProvider.userData;
-    
-    final double balance = authProvider.walletBalance > 0 
-        ? authProvider.walletBalance 
-        : (userData?['balance'] ?? 0.0).toDouble();
-    final bool isAdmin = userData?['role'] == 'admin' || userData?['isAdmin'] == true;
+    final langProvider = context.watch<LanguageProvider>();
+    final double balance = authProvider.walletBalance;
+    final bool isAdmin = authProvider.isAdmin;
 
     return Scaffold(
       backgroundColor: const Color(0xFF2B0F6B),
@@ -102,7 +57,7 @@ class ProfilePage extends StatelessWidget {
       body: Container(
         width: double.infinity,
         decoration: const BoxDecoration(
-          color: Color(0xFFF9F7FC),
+          color: Color(0xFFF9F7FC), // Soft purple-grey background
           borderRadius: BorderRadius.only(
             topLeft: Radius.circular(24),
             topRight: Radius.circular(24),
@@ -119,11 +74,11 @@ class ProfilePage extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const SizedBox(width: 24),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        "Profilim",
+                        langProvider.translate('nav_profile'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontFamily: 'Inter',
                           fontSize: 24,
                           fontWeight: FontWeight.w900,
@@ -142,7 +97,7 @@ class ProfilePage extends StatelessWidget {
               const ProfileHeader(),
               
               // Balance Card
-              _buildBalanceCard(balance),
+              _buildBalanceCard(balance, langProvider),
               
               // Settings
               _buildSettingsSection(context, langProvider, isAdmin),
@@ -155,7 +110,7 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  Widget _buildBalanceCard(double balance) {
+  Widget _buildBalanceCard(double balance, LanguageProvider lang) {
     return Container(
       margin: const EdgeInsets.all(24),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -192,12 +147,15 @@ class ProfilePage extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 16),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text("Mugt balansy", style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF130A2A))),
-                    Text("Sargytlaryňyzda peýdalanyň", style: TextStyle(fontFamily: 'Inter', color: Colors.grey, fontSize: 12)),
+                    Text(lang.translate('mugt_balance'), style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF130A2A))),
+                    Text(
+                      lang.selectedLang == 'RU' ? "Используйте для заказов" : "Sargytlaryňyzda peýdalanyň",
+                      style: const TextStyle(fontFamily: 'Inter', color: Colors.grey, fontSize: 12),
+                    ),
                   ],
                 ),
               ),
@@ -278,7 +236,7 @@ class ProfilePage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text("Sazlamalar", style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF130A2A))),
+          Text(lang.translate('settings'), style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF130A2A))),
           const SizedBox(height: 16),
           Container(
             decoration: BoxDecoration(
@@ -294,23 +252,26 @@ class ProfilePage extends StatelessWidget {
             ),
             child: Column(
               children: [
-                _buildMenuItem(context, Icons.location_on_outlined, "Adreslerim", "Eltip bermeli salgylary dolandyryň", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAddressesPage()))),
+                _buildMenuItem(context, Icons.location_on_outlined, lang.translate('addresses'), lang.translate('manage_delivery_addresses'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAddressesPage()))),
                 _buildDivider(),
-                _buildMenuItem(context, Icons.credit_card_outlined, "Töleg usullarym", "Töleg kartlaryňyzy dolandyryň", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage()))),
+                _buildMenuItem(context, Icons.credit_card_outlined, lang.translate('payment_methods'), lang.translate('manage_payment_cards'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage()))),
                 _buildDivider(),
-                _buildMenuItem(context, Icons.notifications_none_rounded, "Bildirişler", "Sargytlar we aksiýalar hakda", () {}),
+                _buildMenuItem(context, Icons.notifications_none_rounded, lang.translate('notifications'), lang.translate('about_orders_and_promos'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsPage()))),
                 _buildDivider(),
-                _buildMenuItem(context, Icons.help_outline_rounded, "Kömek merkezi", "Kömek, soraglar we goldaw", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpSupportPage()))),
+                _buildMenuItem(context, Icons.help_outline_rounded, lang.translate('help_center'), lang.translate('help_center_sub'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpSupportPage()))),
                 
                 _buildDivider(),
-                _buildMenuItem(context, Icons.description_outlined, "Ulanyjy şertnamasy", "Kada we düzgünler", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TermsPage()))),
+                _buildMenuItem(context, Icons.language_rounded, "Dil / Язык", lang.selectedLang == 'TM' ? 'Türkmen dili' : 'Русский язык', () => _showLanguageDialog(context, lang)),
+
+                _buildDivider(),
+                _buildMenuItem(context, Icons.description_outlined, lang.translate('terms_content'), lang.translate('terms_rules'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TermsPage()))),
                 
                 if (isAdmin) ...[
                   _buildDivider(),
-                  _buildMenuItem(context, Icons.admin_panel_settings_outlined, "Dolandyryş Paneli", "Ulgamy dolandyr", () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPanelPage()))),
+                  _buildMenuItem(context, Icons.admin_panel_settings_outlined, lang.translate('admin_panel_title'), lang.translate('admin_panel_sub'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPanelPage()))),
                 ],
                 _buildDivider(),
-                _buildMenuItem(context, Icons.logout_rounded, "Çykmak", "Hasapdan çykmak", () => _showLogoutDialog(context, lang), isDestructive: true),
+                _buildMenuItem(context, Icons.logout_rounded, lang.translate('logout'), lang.translate('logout_menu'), () => _showLogoutDialog(context, lang), isDestructive: true),
               ],
             ),
           ),
@@ -378,6 +339,63 @@ class ProfilePage extends StatelessWidget {
           }
         },
       ),
+    );
+  }
+
+  void _showLanguageDialog(BuildContext context, LanguageProvider langProvider) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Text(
+                    "Dil saýlaň / Выберите язык",
+                    style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _buildLanguageOption(context, langProvider, 'TM', '🇹🇲 Türkmençe', 'Türkmen dili'),
+                _buildLanguageOption(context, langProvider, 'RU', '🇷🇺 Русский', 'Русский язык'),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLanguageOption(BuildContext context, LanguageProvider langProvider, String code, String label, String sub) {
+    bool isSelected = langProvider.selectedLang == code;
+    return ListTile(
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFFFD500) : Colors.grey.shade100,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          isSelected ? Icons.check_rounded : Icons.translate_rounded,
+          color: isSelected ? const Color(0xFF130A2A) : Colors.grey.shade600,
+          size: 20,
+        ),
+      ),
+      title: Text(label, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, fontSize: 15)),
+      subtitle: Text(sub, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+      trailing: isSelected ? const Icon(Icons.check_circle_rounded, color: Color(0xFF5D3EBC)) : null,
+      onTap: () {
+        langProvider.setLanguage(code);
+        Navigator.pop(context);
+      },
     );
   }
 }

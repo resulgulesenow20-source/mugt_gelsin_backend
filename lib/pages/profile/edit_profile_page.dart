@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../../providers/auth_provider.dart';
 import '../../core/constants/app_colors.dart';
 
+import '../../providers/language_provider.dart';
+
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
 
@@ -38,6 +40,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Future<void> _updateProfile() async {
+    final langProvider = context.read<LanguageProvider>();
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
       try {
@@ -49,8 +52,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("Profil başarıyla güncellendi!"),
+            SnackBar(
+              content: Text(langProvider.translate('profile_updated_success')),
               backgroundColor: Colors.green,
             ),
           );
@@ -60,7 +63,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text("Güncelleme hatası: $e"),
+              content: Text(e.toString()),
               backgroundColor: Colors.red,
             ),
           );
@@ -75,12 +78,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = context.watch<LanguageProvider>();
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(
-          "Profili Düzenle",
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          langProvider.translate('edit_profile_title'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
         backgroundColor: Colors.white,
@@ -94,9 +99,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                "Kişisel Bilgilerini Güncelle",
-                style: TextStyle(
+              Text(
+                langProvider.translate('edit_profile_subtitle'),
+                style: const TextStyle(
                   fontSize: 16,
                   color: AppColors.textSecondary,
                   fontWeight: FontWeight.w500,
@@ -108,36 +113,34 @@ class _EditProfilePageState extends State<EditProfilePage> {
               // Name Field
               _buildTextField(
                 controller: _nameController,
-                label: "Ad Soyad",
+                label: langProvider.translate('full_name'),
                 icon: Icons.person_outline_rounded,
-                validator: (v) => v!.isEmpty ? "Lütfen isminizi girin" : null,
+                validator: (v) => v!.isEmpty ? langProvider.translate('name_required_error') : null,
               ),
               const SizedBox(height: 16),
 
               // Phone Field (Read only)
               _buildTextField(
                 controller: _phoneController,
-                label: "Telefon Numarası",
+                label: langProvider.translate('phone'),
                 icon: Icons.phone_android_rounded,
                 readOnly: true,
-                hint: "Giriş yapılan numara değiştirilemez",
+                hint: langProvider.translate('phone_immutable_hint'),
               ),
               const SizedBox(height: 16),
 
               // Email Field
               _buildTextField(
                 controller: _emailController,
-                label: "E-posta",
+                label: langProvider.translate('email_label'),
                 icon: Icons.email_outlined,
                 keyboardType: TextInputType.emailAddress,
                 validator: (v) {
-                  if (v!.isEmpty) return "Lütfen e-posta girin";
-                  if (!v.contains('@')) return "Geçerli bir e-posta girin";
+                  if (v!.isEmpty) return langProvider.translate('email_required_error');
+                  if (!v.contains('@')) return langProvider.translate('email_invalid_error');
                   return null;
                 },
               ),
-
-
             ],
           ),
         ),
@@ -161,9 +164,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   width: 20, 
                   child: CircularProgressIndicator(strokeWidth: 2.5, color: AppColors.primary)
                 )
-              : const Text(
-                  "GÜNCELLEMELERİ KAYDET",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              : Text(
+                  langProvider.translate('save_changes'),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
           ),
         ),

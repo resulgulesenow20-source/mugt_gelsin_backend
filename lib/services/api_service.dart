@@ -15,7 +15,54 @@ class ApiService {
   
   static String get baseUrl => _isLocal ? _localBaseUrl : _productionBaseUrl;
 
-  Future<List<TopCategory>> fetchTopCategories() async {
+  // Static in-memory cache to prevent duplicate queries on startup
+  static List<Restaurant>? _cachedRestaurants;
+  static DateTime? _restaurantsCacheTime;
+  static Future<List<Restaurant>>? _inFlightRestaurants;
+
+  static List<Campaign>? _cachedCampaigns;
+  static DateTime? _campaignsCacheTime;
+  static Future<List<Campaign>>? _inFlightCampaigns;
+
+  static List<TopCategory>? _cachedTopCategories;
+  static DateTime? _topCategoriesCacheTime;
+  static Future<List<TopCategory>>? _inFlightTopCategories;
+
+  static void invalidateCache() {
+    _cachedRestaurants = null;
+    _restaurantsCacheTime = null;
+    _inFlightRestaurants = null;
+    _cachedCampaigns = null;
+    _campaignsCacheTime = null;
+    _inFlightCampaigns = null;
+    _cachedTopCategories = null;
+    _topCategoriesCacheTime = null;
+    _inFlightTopCategories = null;
+  }
+
+  Future<List<TopCategory>> fetchTopCategories({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedTopCategories != null && _topCategoriesCacheTime != null) {
+      if (DateTime.now().difference(_topCategoriesCacheTime!) < const Duration(minutes: 5)) {
+        return _cachedTopCategories!;
+      }
+    }
+    if (!forceRefresh && _inFlightTopCategories != null) {
+      return _inFlightTopCategories!;
+    }
+
+    final future = _fetchTopCategoriesInternal();
+    _inFlightTopCategories = future;
+    try {
+      final res = await future;
+      _cachedTopCategories = res;
+      _topCategoriesCacheTime = DateTime.now();
+      return res;
+    } finally {
+      _inFlightTopCategories = null;
+    }
+  }
+
+  Future<List<TopCategory>> _fetchTopCategoriesInternal() async {
     try {
       debugPrint('ApiService: Fetching top categories...');
       final snapshot = await FirebaseFirestore.instance
@@ -32,7 +79,29 @@ class ApiService {
     }
   }
 
-  Future<List<Restaurant>> fetchRestaurants() async {
+  Future<List<Restaurant>> fetchRestaurants({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedRestaurants != null && _restaurantsCacheTime != null) {
+      if (DateTime.now().difference(_restaurantsCacheTime!) < const Duration(minutes: 5)) {
+        return _cachedRestaurants!;
+      }
+    }
+    if (!forceRefresh && _inFlightRestaurants != null) {
+      return _inFlightRestaurants!;
+    }
+
+    final future = _fetchRestaurantsInternal();
+    _inFlightRestaurants = future;
+    try {
+      final res = await future;
+      _cachedRestaurants = res;
+      _restaurantsCacheTime = DateTime.now();
+      return res;
+    } finally {
+      _inFlightRestaurants = null;
+    }
+  }
+
+  Future<List<Restaurant>> _fetchRestaurantsInternal() async {
     try {
       debugPrint('ApiService: Fetching restaurants and menus from Firestore...');
       
@@ -324,7 +393,11 @@ class ApiService {
     }
 
     // Görüntü URL'si (Panel logoUrl kullanıyor)
-    String imageUrl = data['logoUrl'] ?? data['Resim'] ?? data['imageUrl'] ?? "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400";
+    String resName = (data['name'] ?? data['restaurantName'] ?? data['Dükkan Adı'] ?? '').toString();
+    String defaultLogo = (resName.toLowerCase().contains('mugt') || resName.toLowerCase().contains('mugut'))
+        ? "assets/images/mugt_restoran_logo.png"
+        : "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400";
+    String imageUrl = data['logoUrl'] ?? data['Resim'] ?? data['imageUrl'] ?? defaultLogo;
     if (imageUrl.startsWith('static/')) {
         imageUrl = '$baseUrl/$imageUrl';
     }
@@ -425,7 +498,29 @@ class ApiService {
     }
   }
 
-  Future<List<Campaign>> fetchCampaigns() async {
+  Future<List<Campaign>> fetchCampaigns({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedCampaigns != null && _campaignsCacheTime != null) {
+      if (DateTime.now().difference(_campaignsCacheTime!) < const Duration(minutes: 5)) {
+        return _cachedCampaigns!;
+      }
+    }
+    if (!forceRefresh && _inFlightCampaigns != null) {
+      return _inFlightCampaigns!;
+    }
+
+    final future = _fetchCampaignsInternal();
+    _inFlightCampaigns = future;
+    try {
+      final res = await future;
+      _cachedCampaigns = res;
+      _campaignsCacheTime = DateTime.now();
+      return res;
+    } finally {
+      _inFlightCampaigns = null;
+    }
+  }
+
+  Future<List<Campaign>> _fetchCampaignsInternal() async {
     try {
       debugPrint('ApiService: Fetching active campaigns from Kampanyalar collection...');
       final snapshot = await FirebaseFirestore.instance

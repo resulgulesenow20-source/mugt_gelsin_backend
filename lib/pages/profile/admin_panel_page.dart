@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:mugut_gelsin/providers/language_provider.dart';
 
 class AdminPanelPage extends StatefulWidget {
   const AdminPanelPage({super.key});
@@ -18,6 +20,8 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
   String? _selectedRestaurantName;
   final Map<String, TextEditingController> _replyControllers = {};
   bool _isSavingReply = false;
+
+  bool get isRu => Provider.of<LanguageProvider>(context, listen: false).isRu;
 
   @override
   void initState() {
@@ -56,12 +60,15 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = Provider.of<LanguageProvider>(context);
+    final isRu = langProvider.selectedLang == 'RU';
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text(
-          "Yönetici Paneli",
-          style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.5),
+        title: Text(
+          isRu ? "Панель администратора" : "Dolandyryş paneli",
+          style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: -0.5),
         ),
         centerTitle: true,
         backgroundColor: Colors.white,
@@ -74,26 +81,26 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
           indicatorColor: AppColors.primary,
           indicatorWeight: 3,
           labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          tabs: const [
-            Tab(icon: Icon(Icons.storefront), text: "Dükkan Onayları"),
-            Tab(icon: Icon(Icons.campaign_outlined), text: "Reklam Yönetimi"),
-            Tab(icon: Icon(Icons.rate_review_outlined), text: "Yorum Cevaplama"),
+          tabs: [
+            Tab(icon: const Icon(Icons.storefront), text: isRu ? "Подтверждения" : "Dükan tassyklamalary"),
+            Tab(icon: const Icon(Icons.campaign_outlined), text: isRu ? "Реклама" : "Mahabat"),
+            Tab(icon: const Icon(Icons.rate_review_outlined), text: isRu ? "Ответы на отзывы" : "Syn jogaplary"),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabController,
         children: [
-          _buildRestaurantApprovalsTab(),
-          _buildAdvertisementManagementTab(),
-          _buildReviewRepliesTab(),
+          _buildRestaurantApprovalsTab(isRu),
+          _buildAdvertisementManagementTab(isRu),
+          _buildReviewRepliesTab(isRu),
         ],
       ),
     );
   }
 
   // --- RESTORAN ONAYLARI TABI ---
-  Widget _buildRestaurantApprovalsTab() {
+  Widget _buildRestaurantApprovalsTab(bool isRu) {
     return StreamBuilder<QuerySnapshot>(
       stream: _firestore
           .collection('Dukkanlar')
@@ -111,9 +118,9 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
               children: [
                 Icon(Icons.storefront_outlined, size: 80, color: Colors.grey.shade300),
                 const SizedBox(height: 16),
-                const Text(
-                  "Bekleyen başvuru bulunamadı.",
-                  style: TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.w500),
+                Text(
+                  isRu ? "Нет ожидающих заявок." : "Garaşylýan arza ýok.",
+                  style: const TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -128,22 +135,22 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
           itemBuilder: (context, index) {
             final data = docs[index].data() as Map<String, dynamic>;
             final String docId = docs[index].id;
-            return _buildRestaurantCard(docId, data);
+            return _buildRestaurantCard(docId, data, isRu);
           },
         );
       },
     );
   }
 
-  Widget _buildRestaurantCard(String docId, Map<String, dynamic> data) {
-    final String restaurantName = data['restaurantName'] ?? 'İsimsiz Restoran';
-    final String ownerName = data['ownerName'] ?? 'Belirtilmemiş';
+  Widget _buildRestaurantCard(String docId, Map<String, dynamic> data, bool isRu) {
+    final String restaurantName = data['restaurantName'] ?? (isRu ? 'Безымянный ресторан' : 'Atlandyrylmadyk restoran');
+    final String ownerName = data['ownerName'] ?? (isRu ? 'Не указан' : 'Görkezilmedik');
     final String phone = data['phone'] ?? docId;
-    final String address = data['address'] ?? 'Adres belirtilmemiş';
+    final String address = data['address'] ?? (isRu ? 'Адрес не указан' : 'Salgy görkezilmedik');
     final Timestamp? timestamp = data['registrationDate'] as Timestamp?;
     final String dateStr = timestamp != null 
         ? DateFormat('dd.MM.yyyy HH:mm').format(timestamp.toDate())
-        : 'Tarih yok';
+        : (isRu ? 'Нет даты' : 'Sene ýok');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -180,7 +187,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        "Başvuru: $dateStr",
+                        "${isRu ? "Заявка:" : "Arza:"} $dateStr",
                         style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
                       ),
                     ],
@@ -192,25 +199,25 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                     color: Colors.orange.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Text(
-                    "Bekliyor",
-                    style: TextStyle(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.bold),
+                  child: Text(
+                    isRu ? "Ожидает" : "Garaşylýar",
+                    style: const TextStyle(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
             ),
             const Divider(height: 32),
-            _buildInfoRow(Icons.person_outline, "Sahibi:", ownerName),
+            _buildInfoRow(Icons.person_outline, isRu ? "Владелец:" : "Eýesi:", ownerName),
             const SizedBox(height: 10),
-            _buildInfoRow(Icons.phone_android_outlined, "Telefon:", phone),
+            _buildInfoRow(Icons.phone_android_outlined, isRu ? "Телефон:" : "Telefon:", phone),
             const SizedBox(height: 10),
-            _buildInfoRow(Icons.location_on_outlined, "Adres:", address),
+            _buildInfoRow(Icons.location_on_outlined, isRu ? "Адрес:" : "Salgy:", address),
             const SizedBox(height: 24),
             Row(
               children: [
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () => _approveRestaurant(docId, restaurantName),
+                    onPressed: () => _approveRestaurant(docId, restaurantName, isRu),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.green,
                       foregroundColor: Colors.white,
@@ -218,7 +225,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       elevation: 0,
                     ),
-                    child: const Text("ONAYLA", style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: Text(isRu ? "ПОДТВЕРДИТЬ" : "TASSYKLA", style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -228,9 +235,9 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: IconButton(
-                    onPressed: () => _rejectRestaurant(docId, restaurantName),
+                    onPressed: () => _rejectRestaurant(docId, restaurantName, isRu),
                     icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    tooltip: "Başvuruyu Sil",
+                    tooltip: isRu ? "Удалить заявку" : "Arzany poz",
                   ),
                 ),
               ],
@@ -265,19 +272,19 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
   }
 
   // --- REKLAM/KAMPANYA YÖNETİMİ TABI ---
-  Widget _buildAdvertisementManagementTab() {
+  Widget _buildAdvertisementManagementTab(bool isRu) {
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddCampaignDialog,
+        onPressed: () => _showAddCampaignDialog(isRu),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
-        label: const Text("Yeni Reklam Ekle", style: TextStyle(fontWeight: FontWeight.bold)),
+        label: Text(isRu ? "Добавить рекламу" : "Täze mahabat goş", style: const TextStyle(fontWeight: FontWeight.bold)),
       ),
       body: Column(
         children: [
-          _buildWalletTextEditor(),
+          _buildWalletTextEditor(isRu),
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
               stream: _firestore.collection('Kampanyalar').snapshots(),
@@ -293,9 +300,9 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                 children: [
                   Icon(Icons.campaign_outlined, size: 80, color: Colors.grey.shade300),
                   const SizedBox(height: 16),
-                  const Text(
-                    "Henüz reklam veya kampanya bulunmamaktadır.",
-                    style: TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.w500),
+                  Text(
+                    isRu ? "Пока нет рекламы или акций." : "Heniz mahabat ýa-da aksiýa ýok.",
+                    style: const TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
@@ -310,7 +317,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
             itemBuilder: (context, index) {
               final data = docs[index].data() as Map<String, dynamic>;
               final String docId = docs[index].id;
-              return _buildCampaignCard(docId, data);
+              return _buildCampaignCard(docId, data, isRu);
             },
           );
           },
@@ -321,7 +328,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     );
   }
 
-  Widget _buildWalletTextEditor() {
+  Widget _buildWalletTextEditor(bool isRu) {
     return StreamBuilder<DocumentSnapshot>(
       stream: _firestore.collection('SystemSettings').doc('WalletConfig').snapshots(),
       builder: (context, snapshot) {
@@ -351,9 +358,9 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                "Cüzdan Geçici Mesajı (Gazanan TMT)",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
+              Text(
+                isRu ? "Временное сообщение кошелька (Gazanan TMT)" : "Gapjyk wagtlaýyn habary (Gazanan TMT)",
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
               ),
               const SizedBox(height: 8),
               Row(
@@ -362,7 +369,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                     child: TextField(
                       controller: _walletTextController,
                       decoration: InputDecoration(
-                        hintText: "Örn: Bu ay sonuna kadar geçerlidir!",
+                        hintText: isRu ? "Напр: Действительно до конца месяца!" : "Meselem: Aýyň ahyryna çenli güýçli!",
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       ),
@@ -375,7 +382,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                         'tempMessage': _walletTextController.text.trim(),
                       }, SetOptions(merge: true));
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Geçici mesaj güncellendi!')),
+                        SnackBar(content: Text(isRu ? 'Временное сообщение обновлено!' : 'Wagtlaýyn habar täzelendi!')),
                       );
                     },
                     style: ElevatedButton.styleFrom(
@@ -383,7 +390,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
                     ),
-                    child: const Text("Kaydet", style: TextStyle(color: Colors.white)),
+                    child: Text(isRu ? "Сохранить" : "Ýatda sakla", style: const TextStyle(color: Colors.white)),
                   ),
                 ],
               ),
@@ -394,7 +401,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     );
   }
 
-  Widget _buildSearchTextEditor() {
+  Widget _buildSearchTextEditor(bool isRu) {
     return StreamBuilder<DocumentSnapshot>(
       stream: _firestore.collection('SystemSettings').doc('AppConfig').snapshots(),
       builder: (context, snapshot) {
@@ -424,9 +431,9 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                "Arama Çubuğu Metni (Ana Sayfa)",
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
+              Text(
+                isRu ? "Текст строки поиска (Главная)" : "Gözleg setiriniň teksti (Baş sahypa)",
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
               ),
               const SizedBox(height: 8),
               Row(
@@ -435,7 +442,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                     child: TextField(
                       controller: _searchTextController,
                       decoration: InputDecoration(
-                        hintText: "Örn: Restoran ýa-da tagam gözläň...",
+                        hintText: isRu ? "Напр: Ищите заведение или блюдо..." : "Meselem: Restoran ýa-da tagam gözläň...",
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       ),
@@ -448,7 +455,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                         'searchHint': _searchTextController.text.trim(),
                       }, SetOptions(merge: true));
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Arama metni güncellendi!')),
+                        SnackBar(content: Text(isRu ? 'Текст поиска обновлен!' : 'Gözleg teksti täzelendi!')),
                       );
                     },
                     style: ElevatedButton.styleFrom(
@@ -456,7 +463,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
                     ),
-                    child: const Text("Kaydet", style: TextStyle(color: Colors.white)),
+                    child: Text(isRu ? "Сохранить" : "Ýatda sakla", style: const TextStyle(color: Colors.white)),
                   ),
                 ],
               ),
@@ -467,8 +474,8 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     );
   }
 
-  Widget _buildCampaignCard(String docId, Map<String, dynamic> data) {
-    final String title = data['title'] ?? 'İsimsiz Reklam';
+  Widget _buildCampaignCard(String docId, Map<String, dynamic> data, bool isRu) {
+    final String title = data['title'] ?? (isRu ? 'Безымянная реклама' : 'Atlandyrylmadyk mahabat');
     final String description = data['description'] ?? '';
     final String? imageUrl = data['imageUrl'] ?? data['image_url'] ?? data['Resim'];
     final bool isActive = data['isActive'] ?? true;
@@ -565,17 +572,17 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                         children: [
                           if (code != null && code.isNotEmpty)
                             Text(
-                              "Kupon Kodu: $code",
+                              "${isRu ? "Промокод:" : "Kupon kody:"} $code",
                               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.blueGrey),
                             ),
                           Text(
-                            "İndirim Değeri: ${type == 'percentage' ? '%$value' : '$value TMT'}",
+                            "${isRu ? "Скидка:" : "Arzanladyş:"} ${type == 'percentage' ? '%$value' : '$value TMT'}",
                             style: const TextStyle(fontSize: 12, color: Colors.grey),
                           ),
                           if (shopId.isEmpty)
-                            const Text(
-                              "İlişkili Dükkan: Sistem Genelinde (Tüm Dükkanlar)",
-                              style: TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
+                            Text(
+                              isRu ? "Заведение: Для всех заведений" : "Dükan: Ähli dükanlar üçin",
+                              style: const TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
                             )
                           else
                             FutureBuilder<DocumentSnapshot>(
@@ -584,7 +591,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                                 if (shopSnapshot.hasData && shopSnapshot.data!.exists) {
                                   final shopData = shopSnapshot.data!.data() as Map<String, dynamic>;
                                   return Text(
-                                    "İlişkili Dükkan: ${shopData['restaurantName'] ?? shopData['name'] ?? 'Bilinmeyen'}",
+                                    "${isRu ? "Заведение:" : "Dükan:"} ${shopData['restaurantName'] ?? shopData['name'] ?? (isRu ? 'Неизвестно' : 'Nätanyş')}",
                                     style: const TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w600),
                                   );
                                 }
@@ -594,7 +601,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                         ],
                       ),
                       IconButton(
-                        onPressed: () => _deleteCampaign(docId, title),
+                        onPressed: () => _deleteCampaign(docId, title, isRu),
                         icon: const Icon(Icons.delete_outline, color: Colors.red),
                       ),
                     ],
@@ -609,7 +616,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
   }
 
   // --- KAMPANYA EKLEME DİYALOĞU ---
-  void _showAddCampaignDialog() async {
+  void _showAddCampaignDialog(bool isRu) async {
     final List<Map<String, dynamic>> approvedShops = await _fetchApprovedRestaurants();
     
     final TextEditingController titleController = TextEditingController();
@@ -629,38 +636,38 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text("Yeni Reklam/Kampanya Ekle", style: TextStyle(fontWeight: FontWeight.bold)),
+          title: Text(isRu ? "Добавить рекламу/акцию" : "Täze mahabat/aksiýa goş", style: const TextStyle(fontWeight: FontWeight.bold)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: titleController,
-                  decoration: const InputDecoration(labelText: "Başlık *", hintText: "Örn: Gurme Burger Fırsatı"),
+                  decoration: InputDecoration(labelText: isRu ? "Заголовок *" : "Sözbasy *", hintText: isRu ? "Напр: Бургер акция" : "Meselem: Burger aksiýasy"),
                 ),
                 TextField(
                   controller: descController,
-                  decoration: const InputDecoration(labelText: "Açıklama *", hintText: "Örn: Seçili burgerlerde %20 indirim"),
+                  decoration: InputDecoration(labelText: isRu ? "Описание *" : "Düşündiriş *", hintText: isRu ? "Напр: Скидка 20%" : "Meselem: 20% arzanladyş"),
                 ),
                 TextField(
                   controller: imageController,
-                  decoration: const InputDecoration(
-                    labelText: "Görsel Linki (URL)",
-                    hintText: "Örn: https://images.unsplash.com/...",
+                  decoration: InputDecoration(
+                    labelText: isRu ? "Ссылка на фото (URL)" : "Surat salgysy (URL)",
+                    hintText: "https://images.unsplash.com/...",
                   ),
                 ),
                 TextField(
                   controller: codeController,
-                  decoration: const InputDecoration(labelText: "Kupon Kodu (Varsa)", hintText: "Örn: BURGER20"),
+                  decoration: InputDecoration(labelText: isRu ? "Промокод (при наличии)" : "Kupon kody (bar bolsa)", hintText: "BURGER20"),
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   value: selectedType,
-                  decoration: const InputDecoration(labelText: "Kampanya Tipi"),
-                  items: const [
-                    DropdownMenuItem(value: 'percentage', child: Text("Yüzdelik İndirim (%)")),
-                    DropdownMenuItem(value: 'fixed', child: Text("Sabit Tutar İndirimi (TMT)")),
-                    DropdownMenuItem(value: 'coupon', child: Text("Kupon")),
+                  decoration: InputDecoration(labelText: isRu ? "Тип акции" : "Aksiýanyň görnüşi"),
+                  items: [
+                    DropdownMenuItem(value: 'percentage', child: Text(isRu ? "Процентная скидка (%)" : "Göterim arzanladyş (%)")),
+                    DropdownMenuItem(value: 'fixed', child: Text(isRu ? "Фиксированная сумма (TMT)" : "Bellenen möçber (TMT)")),
+                    DropdownMenuItem(value: 'coupon', child: Text(isRu ? "Купон" : "Kupon")),
                   ],
                   onChanged: (val) {
                     if (val != null) {
@@ -673,21 +680,21 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                 TextField(
                   controller: valueController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: "İndirim Miktarı/Değeri *", hintText: "Örn: 20"),
+                  decoration: InputDecoration(labelText: isRu ? "Размер скидки *" : "Arzanladyş möçberi *", hintText: "20"),
                 ),
                 TextField(
                   controller: minAmountController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: "Minimum Sepet Tutarı (TMT)", hintText: "Örn: 50"),
+                  decoration: InputDecoration(labelText: isRu ? "Минимальная сумма корзины (TMT)" : "Sebediň iň az möçberi (TMT)", hintText: "50"),
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   value: selectedShopId,
-                  decoration: const InputDecoration(labelText: "İlişkili Dükkan"),
+                  decoration: InputDecoration(labelText: isRu ? "Связанное заведение" : "Degişli dükan"),
                   items: [
-                    const DropdownMenuItem<String>(
+                    DropdownMenuItem<String>(
                       value: '',
-                      child: Text("Sistem Genelinde (Dükkan İlişkisi Yok)"),
+                      child: Text(isRu ? "Для всех заведений" : "Ähli dükanlar üçin"),
                     ),
                     ...approvedShops.map((shop) {
                       return DropdownMenuItem<String>(
@@ -708,7 +715,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text("İptal"),
+              child: Text(isRu ? "Отмена" : "Bes et"),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -716,7 +723,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                     descController.text.trim().isEmpty ||
                     valueController.text.trim().isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Lütfen zorunlu (*) alanları doldurun."), backgroundColor: Colors.red),
+                    SnackBar(content: Text(isRu ? "Заполните обязательные (*) поля." : "Hökmany (*) meýdanlary dolduryň."), backgroundColor: Colors.red),
                   );
                   return;
                 }
@@ -726,7 +733,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
 
                 if (val == null) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("İndirim miktarı geçerli bir sayı olmalıdır."), backgroundColor: Colors.red),
+                    SnackBar(content: Text(isRu ? "Сумма скидки должна быть числом." : "Arzanladyş möçberi dogry san bolmaly."), backgroundColor: Colors.red),
                   );
                   return;
                 }
@@ -740,26 +747,26 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                     'type': selectedType,
                     'value': val,
                     'minAmount': minAmt,
-                    'shop_id': selectedShopId ?? '',
+                    'shop_id': selectedShopId,
                     'isActive': true,
                     'createdAt': FieldValue.serverTimestamp(),
                   });
                   if (context.mounted) {
                     Navigator.pop(context);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Reklam başarıyla eklendi! 🚀"), backgroundColor: Colors.green),
+                      SnackBar(content: Text(isRu ? "Реклама успешно добавлена! 🚀" : "Mahabat üstünlikli goşuldy! 🚀"), backgroundColor: Colors.green),
                     );
                   }
                 } catch (e) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text("Hata oluştu: $e"), backgroundColor: Colors.red),
+                      SnackBar(content: Text(isRu ? "Произошла ошибка: $e" : "Ýalňyşlyk ýüze çykdy: $e"), backgroundColor: Colors.red),
                     );
                   }
                 }
               },
               style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
-              child: const Text("Ekle"),
+              child: Text(isRu ? "Добавить" : "Goş"),
             ),
           ],
         ),
@@ -782,18 +789,18 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     }
   }
 
-  Future<void> _deleteCampaign(String docId, String title) async {
+  Future<void> _deleteCampaign(String docId, String title, bool isRu) async {
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Reklamı Sil"),
-        content: Text("'$title' reklamını silmek istediğinize emin misiniz?"),
+        title: Text(isRu ? "Удалить рекламу" : "Mahabaty poz"),
+        content: Text(isRu ? "Вы уверены, что хотите удалить рекламу '$title'?" : "'$title' mahabatyny pozmak isleýärsiňizmi?"),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Vazgeç")),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(isRu ? "Отмена" : "Bes et")),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text("Sil"),
+            child: Text(isRu ? "Удалить" : "Poz"),
           ),
         ],
       ),
@@ -804,7 +811,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
         await _firestore.collection('Kampanyalar').doc(docId).delete();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Reklam silindi."), backgroundColor: Colors.red),
+            SnackBar(content: Text(isRu ? "Реклама удалена." : "Mahabat pozuldy."), backgroundColor: Colors.red),
           );
         }
       } catch (e) {
@@ -817,18 +824,18 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     }
   }
 
-  Future<void> _approveRestaurant(String docId, String name) async {
+  Future<void> _approveRestaurant(String docId, String name, bool isRu) async {
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Onay"),
-        content: Text("$name restoranını onaylamak istiyor musunuz?"),
+        title: Text(isRu ? "Подтверждение" : "Tassyklama"),
+        content: Text(isRu ? "Вы хотите подтвердить ресторан $name?" : "$name restoranyny tassyklamak isleýärsiňizmi?"),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Vazgeç")),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(isRu ? "Отмена" : "Bes et")),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.green),
-            child: const Text("Evet, Onayla"),
+            child: Text(isRu ? "Да, подтвердить" : "Hawa, tassykla"),
           ),
         ],
       ),
@@ -842,7 +849,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
         });
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("$name onaylandı! ✨"), backgroundColor: Colors.green),
+            SnackBar(content: Text(isRu ? "$name подтвержден! ✨" : "$name tassyklandy! ✨"), backgroundColor: Colors.green),
           );
         }
       } catch (e) {
@@ -855,18 +862,18 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     }
   }
 
-  Future<void> _rejectRestaurant(String docId, String name) async {
+  Future<void> _rejectRestaurant(String docId, String name, bool isRu) async {
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Başvuruyu Sil"),
-        content: Text("$name restoran başvurusunu silmek istediğinize emin misiniz?"),
+        title: Text(isRu ? "Удалить заявку" : "Arzany poz"),
+        content: Text(isRu ? "Вы уверены, что хотите удалить заявку $name?" : "$name restoran arzasyny pozmak isleýärsiňizmi?"),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text("Vazgeç")),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(isRu ? "Отмена" : "Bes et")),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text("Sil"),
+            child: Text(isRu ? "Удалить" : "Poz"),
           ),
         ],
       ),
@@ -877,13 +884,13 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
         await _firestore.collection('Dukkanlar').doc(docId).delete();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text("Başvuru silindi."), backgroundColor: Colors.red),
+            SnackBar(content: Text(isRu ? "Заявка удалена." : "Arza pozuldy."), backgroundColor: Colors.red),
           );
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Hata: $e"), backgroundColor: Colors.red),
+            SnackBar(content: Text(isRu ? "Ошибка: $e" : "Ýalňyşlyk: $e"), backgroundColor: Colors.red),
           );
         }
       }
@@ -891,7 +898,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
   }
 
   // --- YORUM CEVAPLAMA TABI ---
-  Widget _buildReviewRepliesTab() {
+  Widget _buildReviewRepliesTab(bool isRu) {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _fetchApprovedRestaurants(),
       builder: (context, snapshot) {
@@ -900,8 +907,8 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
         }
 
         if (!snapshot.hasData || snapshot.data!.isEmpty) {
-          return const Center(
-            child: Text("Yorumlarını cevaplayabileceğiniz onaylı bir restoran bulunamadı."),
+          return Center(
+            child: Text(isRu ? "Нет подтвержденных ресторанов для ответа на отзывы." : "Synlaryna jogap berip boljak tassyklanan restoran tapylmady."),
           );
         }
 
@@ -923,15 +930,15 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                   children: [
                     const Icon(Icons.storefront_rounded, color: AppColors.primary),
                     const SizedBox(width: 12),
-                    const Text(
-                      "Restoran Seçin:",
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                    Text(
+                      isRu ? "Выберите ресторан:" : "Restoran saýlaň:",
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: DropdownButton<String>(
                         value: _selectedRestaurantId,
-                        hint: const Text("Seçiniz..."),
+                        hint: Text(isRu ? "Выберите..." : "Saýlaň..."),
                         isExpanded: true,
                         underline: const SizedBox(),
                         items: restaurants.map((res) {
@@ -956,8 +963,8 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
             // Seçili Restorana Ait Yorumlar
             Expanded(
               child: _selectedRestaurantId == null
-                  ? const Center(
-                      child: Text("Yorumları listelemek için yukarıdan bir restoran seçin."),
+                  ? Center(
+                      child: Text(isRu ? "Выберите ресторан выше, чтобы просмотреть отзывы." : "Synlary görmek üçin ýokardan restoran saýlaň."),
                     )
                   : StreamBuilder<QuerySnapshot>(
                       stream: _firestore
@@ -969,7 +976,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                         }
 
                         if (!reviewSnapshot.hasData || reviewSnapshot.data!.docs.isEmpty) {
-                          return const Center(child: Text("Bu restorana ait yorum bulunamadı."));
+                          return Center(child: Text(isRu ? "Отзывов для этого ресторана не найдено." : "Bu restorana degişli syn tapylmady."));
                         }
 
                         // Restorana göre filtreleme
@@ -980,7 +987,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                         }).toList();
 
                         if (docs.isEmpty) {
-                          return const Center(child: Text("Bu restorana ait yorum bulunamadı."));
+                          return Center(child: Text(isRu ? "Отзывов для этого ресторана не найдено." : "Bu restorana degişli syn tapylmady."));
                         }
 
                         // Tarihe göre sırala
@@ -999,7 +1006,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                           itemBuilder: (context, index) {
                             final doc = docs[index];
                             final data = doc.data() as Map<String, dynamic>;
-                            final userName = data['userName'] ?? data['customerName'] ?? 'Anonim';
+                            final userName = data['userName'] ?? data['customerName'] ?? (isRu ? 'Аноним' : 'Anonim');
                             final comment = data['comment'] ?? '';
                             final rating = data['rating']?.toString() ?? '0.0';
                             final currentReply = data['reply']?.toString() ?? '';
@@ -1065,7 +1072,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                                         const Icon(Icons.reply, size: 18, color: Colors.blueAccent),
                                         const SizedBox(width: 6),
                                         Text(
-                                          currentReply.isNotEmpty ? "Cevabınız:" : "Cevap Yazın:",
+                                          currentReply.isNotEmpty ? (isRu ? "Ваш ответ:" : "Jogabyňyz:") : (isRu ? "Написать ответ:" : "Jogap ýazyň:"),
                                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.blueAccent),
                                         ),
                                       ],
@@ -1075,7 +1082,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                                       controller: _replyControllers[doc.id],
                                       maxLines: 2,
                                       decoration: InputDecoration(
-                                        hintText: "Cevabınızı buraya yazın...",
+                                        hintText: isRu ? "Напишите ваш ответ здесь..." : "Jogabyňyzy şu ýere ýazyň...",
                                         hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
                                         fillColor: Colors.grey.shade50,
                                         filled: true,
@@ -1100,13 +1107,14 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                                         onPressed: _isSavingReply 
                                             ? null 
                                             : () => _saveReply(
+                                                  isRu,
                                                   doc.id, 
                                                   comment, 
                                                   userId, 
                                                   _replyControllers[doc.id]!.text.trim(),
                                                 ),
                                         icon: const Icon(Icons.send_rounded, size: 16),
-                                        label: Text(currentReply.isNotEmpty ? "Cevabı Güncelle" : "Cevapla"),
+                                        label: Text(currentReply.isNotEmpty ? (isRu ? "Обновить ответ" : "Jogaby täzele") : (isRu ? "Ответить" : "Jogap ber")),
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor: Colors.blueAccent,
                                           foregroundColor: Colors.white,
@@ -1133,10 +1141,10 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     );
   }
 
-  Future<void> _saveReply(String reviewDocId, String comment, String userId, String replyText) async {
+  Future<void> _saveReply(bool isRu, String reviewDocId, String comment, String userId, String replyText) async {
     if (replyText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Lütfen boş cevap göndermeyin."), backgroundColor: Colors.orange),
+        SnackBar(content: Text(isRu ? "Пожалуйста, не отправляйте пустой ответ." : "Boş jogap ugratmaň."), backgroundColor: Colors.orange),
       );
       return;
     }
@@ -1166,13 +1174,13 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Cevabınız başarıyla kaydedildi."), backgroundColor: Colors.green),
+          SnackBar(content: Text(isRu ? "Ваш ответ успешно сохранен." : "Jogabyňyz üstünlikli ýatda saklandy."), backgroundColor: Colors.green),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text("Cevap kaydedilirken hata oluştu: $e"), backgroundColor: Colors.red),
+          SnackBar(content: Text(isRu ? "Ошибка при сохранении ответа: $e" : "Jogap ýatda saklananda säwlik ýüze çykdy: $e"), backgroundColor: Colors.red),
         );
       }
     } finally {

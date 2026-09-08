@@ -47,14 +47,13 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
     final restaurantIsOpen = widget.restaurantIsOpen;
     final onTap = widget.onTap;
 
-    final quickAddText = langProvider.selectedLang == 'TR'
-        ? "+ Ekle"
-        : (langProvider.selectedLang == 'TM' ? "+ Goş" : "+ Добавить");
+    final quickAddText = langProvider.translate('quick_add');
 
     return HoverWrapper(
       child: Container(
-        width: 145,
-        margin: const EdgeInsets.only(right: 12, bottom: 4, top: 1),
+        width: 148,
+        margin: const EdgeInsets.only(right: 10, bottom: 4, top: 2),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
@@ -78,7 +77,7 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
               children: [
                 // 1. Food Image Container with uniform aspect ratio & scale
                 Container(
-                  height: 100,
+                  height: 90,
                   width: double.infinity,
                   decoration: const BoxDecoration(
                     color: Color(0xFFF8FAFC),
@@ -134,7 +133,7 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
 
                 // 2. Card Details & Bottom-Aligned Action Area
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -172,31 +171,36 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           // Price
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (food.oldPrice != null && food.oldPrice! > food.price)
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (food.oldPrice != null && food.oldPrice! > food.price)
+                                  Text(
+                                    "${food.oldPrice!.toInt()} TMT",
+                                    style: GoogleFonts.inter(
+                                      decoration: TextDecoration.lineThrough,
+                                      color: Colors.grey.shade400,
+                                      fontSize: 9.0,
+                                      height: 1.0,
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                  ),
                                 Text(
-                                  "${food.oldPrice!.toInt()} TMT",
+                                  "${food.price.toStringAsFixed(food.price % 1 == 0 ? 0 : 2)} TMT",
                                   style: GoogleFonts.inter(
-                                    decoration: TextDecoration.lineThrough,
-                                    color: Colors.grey.shade400,
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w400,
+                                    color: const Color(0xFF0F172A),
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12.5,
+                                    height: 1.1,
+                                    letterSpacing: -0.2,
                                   ),
                                 ),
-                              Text(
-                                "${food.price.toStringAsFixed(food.price % 1 == 0 ? 0 : 2)} TMT",
-                                style: GoogleFonts.inter(
-                                  color: const Color(0xFF0F172A),
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12.0,
-                                  letterSpacing: -0.2,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 4),
 
                           // Dark Navy/Purple + Goş Button
                           GestureDetector(

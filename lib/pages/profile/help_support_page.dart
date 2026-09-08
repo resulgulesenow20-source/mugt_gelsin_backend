@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 
+import 'package:provider/provider.dart';
+import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/pages/profile/live_support_page.dart';
 
 class HelpSupportPage extends StatelessWidget {
@@ -8,10 +10,12 @@ class HelpSupportPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final langProvider = context.watch<LanguageProvider>();
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F7),
       appBar: AppBar(
-        title: const Text("Kömek we Goldaw", style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(langProvider.translate('help_center_title'), style: const TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
         backgroundColor: Colors.white,
         foregroundColor: Colors.black,
@@ -21,9 +25,9 @@ class HelpSupportPage extends StatelessWidget {
         child: Column(
           children: [
             const SizedBox(height: 20),
-            _buildContactSection(context),
+            _buildContactSection(context, langProvider),
             const SizedBox(height: 20),
-            _buildFAQSection(),
+            _buildFAQSection(langProvider),
             const SizedBox(height: 30),
           ],
         ),
@@ -31,7 +35,7 @@ class HelpSupportPage extends StatelessWidget {
     );
   }
 
-  Widget _buildContactSection(BuildContext context) {
+  Widget _buildContactSection(BuildContext context, LanguageProvider langProvider) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(20),
@@ -43,15 +47,15 @@ class HelpSupportPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Biziň bilen habarlaşyň",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+          Text(
+            langProvider.translate('contact_us'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
           ),
           const SizedBox(height: 16),
           _buildContactItem(
             icon: Icons.support_agent_outlined,
-            title: "Gönüden-göni goldaw",
-            subtitle: "Müşderi wekili bilen derrew gürleşiň",
+            title: langProvider.translate('direct_support'),
+            subtitle: langProvider.translate('live_support_sub'),
             color: AppColors.textPrimary,
             onTap: () {
               Navigator.push(
@@ -63,8 +67,8 @@ class HelpSupportPage extends StatelessWidget {
           const Divider(),
           _buildContactItem(
             icon: Icons.chat_bubble_outline,
-            title: "WhatsApp Goldaw Liniýasy",
-            subtitle: "Derrew çözgüt üçin bize ýazyň",
+            title: langProvider.translate('whatsapp_line'),
+            subtitle: langProvider.translate('whatsapp_desc'),
             color: Colors.green,
             onTap: () {
               // WhatsApp yönlendirmesi eklenebilir
@@ -73,8 +77,8 @@ class HelpSupportPage extends StatelessWidget {
           const Divider(),
           _buildContactItem(
             icon: Icons.phone_in_talk_outlined,
-            title: "Müşderi hyzmatyna jaň ediň",
-            subtitle: "Hepde içi 09:00 - 18:00",
+            title: langProvider.translate('call_support'),
+            subtitle: langProvider.translate('call_support_hours'),
             color: Colors.blue,
             onTap: () {
               // Arama yönlendirmesi eklenebilir
@@ -83,7 +87,7 @@ class HelpSupportPage extends StatelessWidget {
           const Divider(),
           _buildContactItem(
             icon: Icons.mail_outline,
-            title: "E-poçta iberiň",
+            title: langProvider.translate('send_email'),
             subtitle: "destek@mugutgelsin.com",
             color: AppColors.textPrimary,
             onTap: () {
@@ -114,12 +118,12 @@ class HelpSupportPage extends StatelessWidget {
         child: Icon(icon, color: color),
       ),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text(subtitle, style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+      subtitle: Text(subtitle, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
       trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
     );
   }
 
-  Widget _buildFAQSection() {
+  Widget _buildFAQSection(LanguageProvider langProvider) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
@@ -130,20 +134,20 @@ class HelpSupportPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.all(20),
+          Padding(
+            padding: const EdgeInsets.all(20),
             child: Text(
-              "Köp soralýan soraglar",
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              langProvider.translate('faq_title'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
             ),
           ),
-          _buildFAQItem("Sargydym haçan geler?", "Sargytlaryňyz dükanyň işjeňligine görä ortaça 30-45 minudyň dowamynda gowşurylýar."),
+          _buildFAQItem(langProvider.translate('faq_q1'), langProvider.translate('faq_a1')),
           const Divider(height: 1),
-          _buildFAQItem("Töleg görnüşleri nämeler?", "Häzirki wagtda gapyda nagt ýa-da bank karty bilen töläp bilersiňiz."),
+          _buildFAQItem(langProvider.translate('faq_q2'), langProvider.translate('faq_a2')),
           const Divider(height: 1),
-          _buildFAQItem("Sargydy nähili bes edip bilerin?", "Sargydyňyz taýýarlanyp başlamazdan öň 'Kömek' liniýasy arkaly habarlaşyp bes edip bilersiňiz."),
+          _buildFAQItem(langProvider.translate('faq_q3'), langProvider.translate('faq_a3')),
           const Divider(height: 1),
-          _buildFAQItem("Adresimi nähili üýtgedip bilerin?", "Profil bölümindäki 'Adreslerim' ýerinden täze adres goşup ýa-da üýtgedip bilersiňiz."),
+          _buildFAQItem(langProvider.translate('faq_q4'), langProvider.translate('faq_a4')),
         ],
       ),
     );

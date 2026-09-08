@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/navigation_provider.dart';
+import 'package:mugut_gelsin/providers/language_provider.dart';
 
 class PromoSceneData {
   final String tag;
@@ -75,6 +76,63 @@ const List<PromoSceneData> kDefaultPromoScenes = [
     subtitle: "Çıtır kartoşka we salkyn içgi bilen",
     imagePath: "assets/images/balkan_gamburger.png",
     ctaText: "Kombo Sargyt Et",
+    gradientColors: [Color(0xFF1B2A4A), Color(0xFF2B0F6B), Color(0xFF0F1E36)],
+    floatingEmojis: ["🍟", "🍔", "💛"],
+  ),
+];
+
+const List<PromoSceneData> kDefaultPromoScenesRu = [
+  // 1. BURGER RESTORAN
+  PromoSceneData(
+    tag: "🍔 BURGER HOUSE",
+    title: "В Mugt Gelsin\nзакажи сочный\nбургер с доставкой!",
+    subtitle: "100% свежее мясо с нежным сыром",
+    imagePath: "assets/images/hamburger.png",
+    ctaText: "Заказать бургер",
+    gradientColors: [Color(0xFF2B0F6B), Color(0xFF4A1E8C), Color(0xFF1E0B4B)],
+    floatingEmojis: ["🍔", "✨", "🧀"],
+  ),
+
+  // 2. PIZZA RESTORAN
+  PromoSceneData(
+    tag: "🍕 DOMINO'S PIZZA",
+    title: "В Mugt Gelsin\nзакажи горячую\nпиццу с сыром!",
+    subtitle: "Тонкое тесто, много моцареллы",
+    imagePath: "assets/images/pizzaze.png",
+    ctaText: "Заказать пиццу",
+    gradientColors: [Color(0xFF5A1212), Color(0xFF8B1E1E), Color(0xFF2B0F6B)],
+    floatingEmojis: ["🍕", "🔥", "✨"],
+  ),
+
+  // 3. DÖNER RESTORAN
+  PromoSceneData(
+    tag: "🌯 HATAY DÖNER",
+    title: "В Mugt Gelsin\nзакажи донер\nс соусом и мясом!",
+    subtitle: "Во французском багете с люля-кебабом",
+    imagePath: "assets/images/frans_doneri.png",
+    ctaText: "Заказать донер",
+    gradientColors: [Color(0xFF4A102F), Color(0xFF7A1B48), Color(0xFF2B0F6B)],
+    floatingEmojis: ["🌯", "🔥", "✨"],
+  ),
+
+  // 4. KEBAP & MANGAL
+  PromoSceneData(
+    tag: "🍢 МАНГАЛ И КЕБАБ",
+    title: "В Mugt Gelsin\nзакажи кебаб\nна углях!",
+    subtitle: "Горячий люля, шашлык и свежий хлеб",
+    imagePath: "assets/images/kepapze.png",
+    ctaText: "Заказать кебаб",
+    gradientColors: [Color(0xFF381B11), Color(0xFF5D2A18), Color(0xFF2B0F6B)],
+    floatingEmojis: ["🍢", "🥩", "🔥"],
+  ),
+
+  // 5. FAST FOOD & GAMBURGER
+  PromoSceneData(
+    tag: "👑 МЕГА КОМБО",
+    title: "В Mugt Gelsin\nзакажи комбо\nс бургером!",
+    subtitle: "С хрустящей картошкой и напитком",
+    imagePath: "assets/images/balkan_gamburger.png",
+    ctaText: "Заказать комбо",
     gradientColors: [Color(0xFF1B2A4A), Color(0xFF2B0F6B), Color(0xFF0F1E36)],
     floatingEmojis: ["🍟", "🍔", "💛"],
   ),
@@ -352,8 +410,9 @@ class PromoCommercialBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isRu = context.watch<LanguageProvider>().isRu;
     return PromoSingleBannerCard(
-      scene: kDefaultPromoScenes.first,
+      scene: (isRu ? kDefaultPromoScenesRu : kDefaultPromoScenes).first,
       height: height,
       margin: margin,
       borderRadius: borderRadius,

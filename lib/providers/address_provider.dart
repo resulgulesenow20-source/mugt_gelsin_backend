@@ -114,7 +114,7 @@ class AddressProvider with ChangeNotifier {
       debugPrint("UPDATE: Adres güncellendi.");
     } catch (e) {
       debugPrint("UPDATE HATASI: $e");
-      throw "Adres güncellenemedi: $e";
+      throw "Salgy täzelenmedi: $e";
     }
   }
 

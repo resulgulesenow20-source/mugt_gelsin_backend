@@ -68,10 +68,12 @@ class _AddAddressPageState extends State<AddAddressPage> {
   Future<void> _submitForm() async {
     if (_formKey.currentState!.validate()) {
       final addressProvider = Provider.of<AddressProvider>(context, listen: false);
+      final langProvider = Provider.of<LanguageProvider>(context, listen: false);
+      final isRu = langProvider.isRu;
 
       final newAddress = Address(
         id: widget.existingAddress?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
-        title: _selectedType == 'home' ? 'Öý' : _selectedType == 'work' ? 'Iş' : 'Başga',
+        title: _selectedType == 'home' ? (isRu ? 'Дом' : 'Öý') : _selectedType == 'work' ? (isRu ? 'Работа' : 'Iş') : (isRu ? 'Другое' : 'Başga'),
         city: _selectedCity ?? '',
         district: _selectedDistrict ?? '',
         street: _streetController.text.trim(),
@@ -98,8 +100,8 @@ class _AddAddressPageState extends State<AddAddressPage> {
         
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("Salgy üstünlikli ýatda saklandy!"),
+            SnackBar(
+              content: Text(isRu ? "Адрес успешно сохранен!" : "Salgy üstünlikli ýatda saklandy!"),
               backgroundColor: Colors.green,
             ),
           );
@@ -119,15 +121,16 @@ class _AddAddressPageState extends State<AddAddressPage> {
   }
 
   void _showErrorDialog(String message) {
+    final isRu = Provider.of<LanguageProvider>(context, listen: false).isRu;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("⚠️ Ýalňyşlyk"),
+        title: Text(isRu ? "⚠️ Ошибка" : "⚠️ Ýalňyşlyk"),
         content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("BOLÝAR"),
+            child: Text(isRu ? "ХОРОШО" : "BOLÝAR"),
           ),
         ],
       ),
@@ -136,11 +139,13 @@ class _AddAddressPageState extends State<AddAddressPage> {
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
+
     return Scaffold(
       backgroundColor: const Color(0xFFF3EDFA),
       appBar: AppBar(
         title: Text(
-          widget.existingAddress == null ? "Täze Salgy Goş" : "Salgyny Üýtget",
+          widget.existingAddress == null ? lang.translate('add_address_title') : lang.translate('edit_address'),
           style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w900, color: Colors.white, fontSize: 18),
         ),
         centerTitle: true,
@@ -169,7 +174,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 10),
-                  _buildMapSelector(),
+                  _buildMapSelector(lang),
                   const SizedBox(height: 8),
                   
                   Padding(
@@ -177,7 +182,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildSectionTitle("SALGY MAGLUMATLARY"),
+                        _buildSectionTitle(lang.translate('address_info')),
                         
                         Consumer<RegionProvider>(
                           builder: (context, regionProvider, child) {
@@ -199,7 +204,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
                                   flex: 5,
                                   child: _buildDropdown(
                                     value: _selectedCity,
-                                    label: "Welaýat",
+                                    label: lang.selectedLang == 'RU' ? "Велаят" : "Welaýat",
                                     icon: Icons.grid_view_rounded,
                                     items: regions.map((r) => r.name).toList(),
                                     onChanged: (val) {
@@ -208,7 +213,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
                                         _selectedDistrict = null;
                                       });
                                     },
-                                    validator: (val) => val == null || val.isEmpty ? "Welaýat saýlaň" : null,
+                                    validator: (val) => val == null || val.isEmpty ? (lang.selectedLang == 'RU' ? "Выберите велаят" : "Welaýat saýlaň") : null,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -216,7 +221,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
                                   flex: 4,
                                   child: _buildDropdown(
                                     value: _selectedDistrict,
-                                    label: "Etrap",
+                                    label: lang.selectedLang == 'RU' ? "Этрап" : "Etrap",
                                     icon: Icons.view_column_rounded,
                                     items: currentRegion?.districts ?? [],
                                     onChanged: (val) {
@@ -224,7 +229,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
                                         _selectedDistrict = val;
                                       });
                                     },
-                                    validator: (val) => val == null || val.isEmpty ? "Etrap saýlaň" : null,
+                                    validator: (val) => val == null || val.isEmpty ? (lang.selectedLang == 'RU' ? "Выберите этрап" : "Etrap saýlaň") : null,
                                   ),
                                 ),
                               ],
@@ -232,28 +237,28 @@ class _AddAddressPageState extends State<AddAddressPage> {
                           }
                         ),
                         
-                        _buildInput(_streetController, "Köçe / Şaýoly", Icons.add_road_rounded),
+                        _buildInput(_streetController, lang.translate('street_hint'), Icons.add_road_rounded),
                         
                         Row(
                           children: [
-                            Expanded(flex: 3, child: _buildInput(_buildingNoController, "Bina...", Icons.business_rounded)),
+                            Expanded(flex: 3, child: _buildInput(_buildingNoController, lang.translate('building_hint'), Icons.business_rounded)),
                             const SizedBox(width: 10),
-                            Expanded(flex: 3, child: _buildInput(_floorController, "Gat", Icons.layers_outlined)),
+                            Expanded(flex: 3, child: _buildInput(_floorController, lang.translate('floor_hint'), Icons.layers_outlined)),
                             const SizedBox(width: 10),
-                            Expanded(flex: 3, child: _buildInput(_doorNoController, "Gap...", Icons.door_front_door_outlined)),
+                            Expanded(flex: 3, child: _buildInput(_doorNoController, lang.translate('door_hint'), Icons.door_front_door_outlined)),
                           ],
                         ),
 
-                        _buildInput(_detailsController, "Salgy Doly Maglumaty", Icons.description_outlined),
+                        _buildInput(_detailsController, lang.translate('address_detail_hint'), Icons.description_outlined),
                         
                         const SizedBox(height: 4),
-                        _buildSectionTitle("SALGY GÖRNÜŞI"),
+                        _buildSectionTitle(lang.translate('address_type')),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _buildTypeChip("Öý", Icons.home_rounded, "home"),
-                            _buildTypeChip("Iş", Icons.work_rounded, "work"),
-                            _buildTypeChip("Başga", Icons.place_rounded, "other"),
+                            _buildTypeChip(lang.translate('home'), Icons.home_rounded, "home"),
+                            _buildTypeChip(lang.translate('work'), Icons.work_rounded, "work"),
+                            _buildTypeChip(lang.translate('other'), Icons.place_rounded, "other"),
                           ],
                         ),
                         
@@ -271,14 +276,14 @@ class _AddAddressPageState extends State<AddAddressPage> {
                             ),
                             child: _isLoading 
                               ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFF2B0F6B)))
-                              : const Text("Salgyny ýatda sakla", style: TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w900)),
+                              : Text(lang.translate('save_address'), style: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w900)),
                           ),
                         ),
                         
                         const SizedBox(height: 16),
                         Center(
                           child: Text(
-                            "Hemme zat taýýar bolanda eltip bereris.",
+                            lang.translate('delivery_ready_note'),
                             style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: Colors.grey[600], fontWeight: FontWeight.w500),
                           ),
                         ),
@@ -418,7 +423,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
     );
   }
 
-  Widget _buildMapSelector() {
+  Widget _buildMapSelector(LanguageProvider lang) {
     final bool hasLocation = _latitude != null && _longitude != null;
 
     return Padding(
@@ -490,7 +495,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          hasLocation ? "Ýer saýlandy ✓" : "Kartada ýer saýla",
+                          hasLocation ? lang.translate('location_selected') : lang.translate('select_on_map'),
                           style: const TextStyle(
                             fontFamily: 'Inter',
                             fontWeight: FontWeight.w900,

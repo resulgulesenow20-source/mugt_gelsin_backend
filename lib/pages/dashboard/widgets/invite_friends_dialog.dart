@@ -27,7 +27,10 @@ class InviteFriendsDialog extends StatelessWidget {
         ? "MUGT${userPhone.substring(userPhone.length - 4)}" 
         : "MUGT25";
 
-    final shareText = "Mugt Gelsin bilen mugt eltip bermek we 25 TMT sowgat balans al! 🎁\nÇakylyk kodum: $inviteCode\n\n👉 https://mugut-gelsin-com.web.app";
+    final isRu = lang.selectedLang == 'RU';
+    final shareText = isRu 
+        ? "Получите бесплатную доставку и 25 TMT на баланс с Mugt Gelsin! 🎁\nМой код приглашения: $inviteCode\n\n👉 https://mugut-gelsin-com.web.app"
+        : "Mugt Gelsin bilen mugt eltip bermek we 25 TMT sowgat balans al! 🎁\nÇakylyk kodum: $inviteCode\n\n👉 https://mugut-gelsin-com.web.app";
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -109,10 +112,12 @@ class InviteFriendsDialog extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
-                    "Dostuň ilk sargydyny edende, ikinize hem 25 TMT sowgat berilýär!",
+                  Text(
+                    isRu
+                        ? "Когда ваш друг сделает первый заказ, вы оба получите 25 TMT в подарок!"
+                        : "Dostuň ilk sargydyny edende, ikinize hem 25 TMT sowgat berilýär!",
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontFamily: 'Inter',
                       color: Colors.white70,
                       fontSize: 12,
@@ -137,9 +142,9 @@ class InviteFriendsDialog extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        "Siziň çakylyk kodyňyz:",
-                        style: TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold),
+                      Text(
+                        isRu ? "Ваш пригласительный код:" : "Siziň çakylyk kodyňyz:",
+                        style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -159,7 +164,7 @@ class InviteFriendsDialog extends StatelessWidget {
                       Clipboard.setData(ClipboardData(text: inviteCode));
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text("Çakylyk kody göçürildi: $inviteCode"),
+                          content: Text(isRu ? "Код приглашения скопирован: $inviteCode" : "Çakylyk kody göçürildi: $inviteCode"),
                           backgroundColor: const Color(0xFF2B0F6B),
                           behavior: SnackBarBehavior.floating,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -174,13 +179,13 @@ class InviteFriendsDialog extends StatelessWidget {
                         color: const Color(0xFFFFD500),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(Icons.copy_rounded, size: 16, color: Color(0xFF2B0F6B)),
-                          SizedBox(width: 6),
+                          const Icon(Icons.copy_rounded, size: 16, color: Color(0xFF2B0F6B)),
+                          const SizedBox(width: 6),
                           Text(
-                            "Göçür",
-                            style: TextStyle(
+                            isRu ? "Копировать" : "Göçür",
+                            style: const TextStyle(
                               fontFamily: 'Inter',
                               fontWeight: FontWeight.w800,
                               fontSize: 12,
@@ -221,11 +226,9 @@ class InviteFriendsDialog extends StatelessWidget {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                lang.selectedLang == 'TM'
-                                    ? "Çakylyk teksti we linki göçürildi! IMO açylýar..."
-                                    : (lang.selectedLang == 'TR'
-                                        ? "Davet metni ve link kopyalandı! IMO açılıyor..."
-                                        : "Текст и ссылка скопированы! IMO открывается..."),
+                                isRu
+                                    ? "Текст и ссылка скопированы! IMO открывается..."
+                                    : "Çakylyk teksti we linki göçürildi! IMO açylýar...",
                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                               ),
                             ),
