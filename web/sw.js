@@ -1,5 +1,5 @@
 // mugtgelsin Customer Service Worker for Background Notifications & PWA
-const CACHE_NAME = 'mugtgelsin-customer-sw-v1';
+const CACHE_NAME = 'mugtgelsin-customer-sw-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -21,13 +21,13 @@ self.addEventListener('message', (event) => {
     const { title, body, notifId } = event.data;
     const options = {
       body: body || 'Täze bildiriş geldi!',
-      icon: 'icons/Icon-192.png',
-      badge: 'icons/Icon-192.png',
+      icon: '/icons/Icon-192.png',
+      badge: '/icons/Icon-192.png',
       tag: notifId || ('notif-' + Date.now()),
       renotify: true,
       requireInteraction: true,
       silent: false,
-      sound: 'order_ringtone.wav',
+      sound: '/order_ringtone.wav',
       vibrate: [500, 200, 500, 200, 800, 300, 1000],
       data: {
         url: self.location.origin
@@ -72,20 +72,29 @@ self.addEventListener('push', (event) => {
 
   const title = (data.notification && data.notification.title) || data.title || '🔔 Mugt Gelsin Bildirimi';
   const body = (data.notification && data.notification.body) || data.body || 'Täze bildiriş geldi!';
+  const notifTag = (data.data && data.data.notifId) || data.tag || ('push-' + Date.now());
+
   const options = {
     body: body,
-    icon: 'icons/Icon-192.png',
-    badge: 'icons/Icon-192.png',
-    tag: data.tag || ('push-' + Date.now()),
+    icon: '/icons/Icon-192.png',
+    badge: '/icons/Icon-192.png',
+    tag: notifTag,
     renotify: true,
     requireInteraction: true,
     silent: false,
-    sound: 'order_ringtone.wav',
+    sound: '/order_ringtone.wav',
     vibrate: [500, 200, 500, 200, 800, 300, 1000],
     data: {
       url: self.location.origin
     }
   };
+
+  // Wake up client tabs to play audio
+  self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
+    clientList.forEach(function(client) {
+      client.postMessage({ type: 'PLAY_CUSTOMER_SOUND' });
+    });
+  });
 
   event.waitUntil(
     self.registration.showNotification(title, options)

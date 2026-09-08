@@ -71,7 +71,14 @@ class NotificationService {
 
   static Future<void> saveDeviceToken([String? tokenParam]) async {
     try {
-      String? token = tokenParam ?? await _messaging.getToken();
+      String? token = tokenParam;
+      if (token == null) {
+        try {
+          token = await _messaging.getToken();
+        } catch (e) {
+          debugPrint("FCM getToken() note: $e");
+        }
+      }
       if (token != null && token.isNotEmpty) {
         final currentUid = FirebaseAuth.instance.currentUser?.uid;
         // Global device_tokens koleksiyonuna kaydet (Tüm cihazlar)

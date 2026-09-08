@@ -36,6 +36,7 @@ class _MainScreenState extends State<MainScreen> {
 
   static bool _hasShownWelcomeDialog = false;
   Timer? _welcomeTimer;
+  String _notificationPermission = AlertService.getNotificationPermission();
 
   @override
   void initState() {
@@ -121,14 +122,73 @@ class _MainScreenState extends State<MainScreen> {
         },
         child: Scaffold(
         extendBody: true, // Allow body to scroll behind floating nav bar
-        body: IndexedStack(
-          index: selectedIndex,
+        body: Stack(
           children: [
-            _buildTabNavigator(_dashboardNavKey, const DashboardPage()),
-            _buildTabNavigator(_ordersNavKey, const OrdersPage()),
-            _buildTabNavigator(_homeNavKey, const HomePage()),
-            _buildTabNavigator(_cartNavKey, const CartPage()),
-            _buildTabNavigator(_profileNavKey, const ProfilePage()),
+            IndexedStack(
+              index: selectedIndex,
+              children: [
+                _buildTabNavigator(_dashboardNavKey, const DashboardPage()),
+                _buildTabNavigator(_ordersNavKey, const OrdersPage()),
+                _buildTabNavigator(_homeNavKey, const HomePage()),
+                _buildTabNavigator(_cartNavKey, const CartPage()),
+                _buildTabNavigator(_profileNavKey, const ProfilePage()),
+              ],
+            ),
+            if (_notificationPermission != 'granted')
+              Positioned(
+                top: MediaQuery.of(context).padding.top + 8,
+                left: 12,
+                right: 12,
+                child: Material(
+                  elevation: 8,
+                  borderRadius: BorderRadius.circular(16),
+                  color: const Color(0xFF2B0F6B),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFFFD500), width: 1.5),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.notifications_active_rounded, color: Color(0xFFFFD500), size: 24),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            "Kampanya bildirimi ve sesini almak için izni açın",
+                            style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFFFD500),
+                            foregroundColor: const Color(0xFF2B0F6B),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            elevation: 0,
+                          ),
+                          onPressed: () async {
+                            final res = await AlertService.requestNotificationPermission();
+                            AlertService.enableBackgroundKeepAlive();
+                            AlertService.unlockAudio();
+                            AlertService.playChime();
+                            AlertService.showNotification(
+                              title: "🎉 Mugt Gelsin Bildirimleri Açık!",
+                              body: "Telefon kilitliyken de kampanya ve indirimlerden sesli haberdar olacaksınız.",
+                              notifId: "test_welcome_flutter",
+                            );
+                            setState(() {
+                              _notificationPermission = res;
+                            });
+                          },
+                          child: const Text("İZİN VER", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
         bottomNavigationBar: Container(

@@ -17,33 +17,44 @@
   // 1. Register Service Worker for robust background notifications & PWA
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('firebase-messaging-sw.js?v=20260908_v6').then((reg) => {
-        console.log('[CustomerAlerts] Unified Service Worker registered:', reg.scope);
+      navigator.serviceWorker.register('/firebase-messaging-sw.js?v=20260908_v8', { scope: '/' }).then((reg) => {
+        console.log('[CustomerAlerts] Unified Service Worker registered with scope:', reg.scope);
       }).catch((err) => {
-        console.warn('[CustomerAlerts] Unified SW failed, trying sw.js:', err);
-        navigator.serviceWorker.register('sw.js?v=20260908_v6');
+        console.warn('[CustomerAlerts] Unified SW registration failed, trying sw.js:', err);
+        navigator.serviceWorker.register('/sw.js?v=20260908_v8', { scope: '/' });
       });
+    });
+
+    // Listen to messages from Service Worker (e.g. background push received)
+    navigator.serviceWorker.addEventListener('message', function(event) {
+      if (event.data && (event.data.type === 'PLAY_CUSTOMER_SOUND' || event.data.type === 'PLAY_ORDER_SOUND')) {
+        console.log('[CustomerAlerts] Sound trigger received from ServiceWorker');
+        window.playCustomerChime();
+      }
     });
   }
 
   // 2. Preload user custom order ringtone audio element
   function initCustomAudio() {
     if (!customAudioEl) {
-      customAudioEl = document.createElement('audio');
-      customAudioEl.id = 'customerAlertAudio';
-      customAudioEl.preload = 'auto';
+      customAudioEl = document.getElementById('customerAlarmAudio');
+      if (!customAudioEl) {
+        customAudioEl = document.createElement('audio');
+        customAudioEl.id = 'customerAlarmAudio';
+        customAudioEl.preload = 'auto';
 
-      const sWav = document.createElement('source');
-      sWav.src = 'order_ringtone.wav?v=20260908_v1';
-      sWav.type = 'audio/wav';
-      customAudioEl.appendChild(sWav);
+        const sWav = document.createElement('source');
+        sWav.src = '/order_ringtone.wav?v=20260908_v2';
+        sWav.type = 'audio/wav';
+        customAudioEl.appendChild(sWav);
 
-      const sM4a = document.createElement('source');
-      sM4a.src = 'order_ringtone.m4a?v=20260908_v1';
-      sM4a.type = 'audio/mp4';
-      customAudioEl.appendChild(sM4a);
+        const sM4a = document.createElement('source');
+        sM4a.src = '/order_ringtone.m4a?v=20260908_v2';
+        sM4a.type = 'audio/mp4';
+        customAudioEl.appendChild(sM4a);
 
-      document.body.appendChild(customAudioEl);
+        document.body.appendChild(customAudioEl);
+      }
     }
   }
 
@@ -64,10 +75,9 @@
     try {
       if (!keepAliveAudio) {
         keepAliveAudio = document.createElement('audio');
-        // Silent 1-second WAV base64 loop
-        keepAliveAudio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        keepAliveAudio.src = '/silence.wav?v=20260908_v2';
         keepAliveAudio.loop = true;
-        keepAliveAudio.volume = 0.001;
+        keepAliveAudio.volume = 0.01;
         document.body.appendChild(keepAliveAudio);
       }
 
@@ -80,8 +90,8 @@
             artist: '🔔 Bildirim Sistemi Aktif',
             album: 'Canlı Kampanya & Sipariş Takibi',
             artwork: [
-              { src: 'icons/Icon-192.png', sizes: '192x192', type: 'image/png' },
-              { src: 'icons/Icon-512.png', sizes: '512x512', type: 'image/png' }
+              { src: '/icons/Icon-192.png', sizes: '192x192', type: 'image/png' },
+              { src: '/icons/Icon-512.png', sizes: '512x512', type: 'image/png' }
             ]
           });
           navigator.mediaSession.playbackState = 'playing';
@@ -127,6 +137,46 @@
     window.addEventListener(evt, unlockAudio, { passive: true });
   });
 
+  // Synthesizer helper fallback if audio file fails
+  function strikeBell(ctx, freq, startTime, duration, masterGain) {
+    const osc1 = ctx.createOscillator();
+    const g1 = ctx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, startTime);
+    g1.gain.setValueAtTime(masterGain * 0.85, startTime);
+    g1.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    osc1.connect(g1);
+    g1.connect(ctx.destination);
+    osc1.start(startTime);
+    osc1.stop(startTime + duration);
+
+    const osc2 = ctx.createOscillator();
+    const g2 = ctx.createGain();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 2.02, startTime);
+    g2.gain.setValueAtTime(masterGain * 0.3, startTime);
+    g2.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.7);
+    osc2.connect(g2);
+    g2.connect(ctx.destination);
+    osc2.start(startTime);
+    osc2.stop(startTime + duration);
+  }
+
+  function playSynthesizedChime() {
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') ctx.resume();
+      const now = ctx.currentTime;
+      strikeBell(ctx, 1046.50, now + 0.05, 0.7, 0.95);
+      strikeBell(ctx, 1318.51, now + 0.35, 0.8, 1.0);
+      strikeBell(ctx, 1567.98, now + 0.68, 1.4, 1.0);
+      strikeBell(ctx, 1046.50, now + 1.55, 0.7, 0.95);
+      strikeBell(ctx, 1318.51, now + 1.85, 0.8, 1.0);
+      strikeBell(ctx, 1567.98, now + 2.18, 1.6, 1.0);
+    } catch (e) {}
+  }
+
   // Play user custom alert ringtone (order_ringtone.wav)
   window.playCustomerChime = function() {
     try {
@@ -139,9 +189,12 @@
         const p = customAudioEl.play();
         if (p !== undefined) {
           p.catch(err => {
-            console.warn('[CustomerAlerts] Custom audio play error:', err);
+            console.warn('[CustomerAlerts] Custom audio play error, falling back to synth:', err);
+            playSynthesizedChime();
           });
         }
+      } else {
+        playSynthesizedChime();
       }
 
       // Vibration on supported mobile devices
@@ -152,6 +205,7 @@
       }
     } catch (err) {
       console.error('[CustomerAlerts] playCustomerChime error:', err);
+      playSynthesizedChime();
     }
   };
 
@@ -207,12 +261,12 @@
         navigator.serviceWorker.ready.then((reg) => {
           reg.showNotification(notifTitle, {
             body: notifBody,
-            icon: 'icons/Icon-192.png',
-            badge: 'icons/Icon-192.png',
+            icon: '/icons/Icon-192.png',
+            badge: '/icons/Icon-192.png',
             tag: notifTag,
             renotify: true,
             requireInteraction: true,
-            sound: 'order_ringtone.wav',
+            sound: '/order_ringtone.wav',
             vibrate: [500, 200, 500, 200, 800, 300, 1000]
           });
         }).catch(() => {
@@ -230,12 +284,12 @@
     try {
       const notif = new Notification(title, {
         body: body,
-        icon: 'icons/Icon-192.png',
-        badge: 'icons/Icon-192.png',
+        icon: '/icons/Icon-192.png',
+        badge: '/icons/Icon-192.png',
         tag: notifId,
         renotify: true,
         requireInteraction: true,
-        sound: 'order_ringtone.wav',
+        sound: '/order_ringtone.wav',
         silent: false
       });
       notif.onclick = function() {
@@ -273,5 +327,5 @@
     }
   });
 
-  console.log('[CustomerAlerts] Engine initialized v1 with custom order_ringtone');
+  console.log('[CustomerAlerts] Engine initialized v2 with custom order_ringtone & silence keepalive');
 })();

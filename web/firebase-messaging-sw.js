@@ -1,6 +1,6 @@
 importScripts("https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js");
-importScripts("sw.js?v=20260908_v6");
+importScripts("/sw.js?v=20260908_v8");
 
 firebase.initializeApp({
   apiKey: "AIzaSyCN9rccJKr3uDIQkCDImcqBD82fAWVE1hQ",
@@ -22,17 +22,23 @@ messaging.onBackgroundMessage(function(payload) {
 
   const notificationOptions = {
     body: body,
-    icon: 'icons/Icon-192.png',
-    badge: 'icons/Icon-192.png',
+    icon: '/icons/Icon-192.png',
+    badge: '/icons/Icon-192.png',
     tag: notifId,
     renotify: true,
     requireInteraction: true,
-    sound: 'order_ringtone.wav',
+    sound: '/order_ringtone.wav',
     vibrate: [500, 200, 500, 200, 800, 300, 1000],
     data: {
       url: self.location.origin
     }
   };
+
+  self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clientList) {
+    clientList.forEach(function(client) {
+      client.postMessage({ type: 'PLAY_CUSTOMER_SOUND' });
+    });
+  });
 
   return self.registration.showNotification(title, notificationOptions);
 });
