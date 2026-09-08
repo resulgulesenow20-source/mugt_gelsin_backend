@@ -264,6 +264,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         'street': address.street,
         'district': address.district,
         'city': address.city,
+        'deliveryTime': '30-45 dk',
         'latitude': address.latitude,
         'longitude': address.longitude,
         'time': DateTime.now().toLocal().toString().substring(11, 16),
