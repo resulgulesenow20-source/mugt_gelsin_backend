@@ -20,57 +20,84 @@ class NotificationService {
         sound: true,
       );
 
-    if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-      debugPrint('Bildirim izni verildi.');
+      if (settings.authorizationStatus == AuthorizationStatus.authorized) {
+        debugPrint('Bildirim izni verildi.');
 
-      // Eğer kullanıcı giriş yapmışsa token'ı hemen kaydet
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        await saveTokenToDatabase(user.uid);
-      }
+        // 1. Kampanya ve genel bildirim konularına abone ol (Uygulama kapalıyken de bildirim düşer)
+        try {
+          await _messaging.subscribeToTopic('campaigns');
+          await _messaging.subscribeToTopic('all_users');
+          debugPrint('FCM konularına (campaigns, all_users) başarıyla abone olundu.');
+        } catch (e) {
+          debugPrint("FCM Topic abone olma hatası: $e");
+        }
 
-      try {
-        FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-      } catch (e) {
-        debugPrint("Background message handler hatası: $e");
-      }
+        // 2. Cihaz token'ını al ve Firestore'a kaydet (Kullanıcı giriş yapmamış olsa bile)
+        await saveDeviceToken();
 
-      // Ön plandayken bildirim dinleme
-      try {
-        FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-          debugPrint('Ön planda bildirim geldi: ${message.notification?.title}');
+        // 3. Kullanıcı oturum açtığında/değiştiğinde token'ı eşleştir
+        FirebaseAuth.instance.authStateChanges().listen((User? user) {
+          if (user != null) {
+            saveDeviceToken();
+          }
         });
-      } catch (e) {
-        debugPrint("OnMessage listen hatası: $e");
+
+        // 4. Token yenilendiğinde güncelle
+        _messaging.onTokenRefresh.listen((newToken) {
+          saveDeviceToken(newToken);
+        });
+
+        try {
+          FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+        } catch (e) {
+          debugPrint("Background message handler hatası: $e");
+        }
+
+        // Ön plandayken bildirim dinleme
+        try {
+          FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+            debugPrint('Ön planda bildirim geldi: ${message.notification?.title}');
+          });
+        } catch (e) {
+          debugPrint("OnMessage listen hatası: $e");
+        }
+      } else {
+        debugPrint('Bildirim izni verilmedi.');
       }
-    } else {
-      debugPrint('Bildirim izni verilmedi.');
-    }
     } catch (e) {
       debugPrint("Initialize hatası: $e");
     }
   }
 
-  static Future<void> saveTokenToDatabase(String uid) async {
+  static Future<void> saveDeviceToken([String? tokenParam]) async {
     try {
-      String? token = await _messaging.getToken(
-        // vapidKey: "FIREBASE_CONSOLE_DAN_ALINAN_VAPID_KEY", // Eğer hata verirse buraya VAPID anahtarı girmek gerekebilir.
-      );
-      if (token != null) {
-        await FirebaseFirestore.instance.collection('users').doc(uid).set({
-          'fcmToken': token,
+      String? token = tokenParam ?? await _messaging.getToken();
+      if (token != null && token.isNotEmpty) {
+        final currentUid = FirebaseAuth.instance.currentUser?.uid;
+        // Global device_tokens koleksiyonuna kaydet (Tüm cihazlar)
+        await FirebaseFirestore.instance.collection('device_tokens').doc(token).set({
+          'token': token,
+          'platform': defaultTargetPlatform.name,
+          'uid': currentUid,
+          'lastActive': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
-        debugPrint("FCM Token kaydedildi: $token");
-      }
+        debugPrint("FCM Device Token kaydedildi: $token");
 
-      // Token güncellemelerini dinle
-      _messaging.onTokenRefresh.listen((newToken) {
-        FirebaseFirestore.instance.collection('users').doc(uid).set({
-          'fcmToken': newToken,
-        }, SetOptions(merge: true));
-      });
+        // Kullanıcı giriş yapmışsa users belgesine de senkronize et
+        if (currentUid != null) {
+          await FirebaseFirestore.instance.collection('users').doc(currentUid).set({
+            'fcmToken': token,
+            'lastActive': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+          debugPrint("FCM Token users tablosuna bağlandı: $currentUid");
+        }
+      }
     } catch (e) {
-      debugPrint("Token kaydetme hatası: $e");
+      debugPrint("Device token kaydetme hatası: $e");
     }
+  }
+
+  static Future<void> saveTokenToDatabase(String uid) async {
+    await saveDeviceToken();
   }
 }
