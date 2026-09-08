@@ -1,5 +1,5 @@
-// mugtgelsin Customer Service Worker for Background Notifications & PWA
-const CACHE_NAME = 'mugtgelsin-customer-sw-v2';
+// mugtgelsin Customer Service Worker for Background Notifications & Web Push
+const CACHE_NAME = 'mugtgelsin-customer-sw-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -21,13 +21,13 @@ self.addEventListener('message', (event) => {
     const { title, body, notifId } = event.data;
     const options = {
       body: body || 'Täze bildiriş geldi!',
-      icon: '/icons/Icon-192.png',
-      badge: '/icons/Icon-192.png',
+      icon: 'icons/Icon-192.png',
+      badge: 'icons/Icon-192.png',
       tag: notifId || ('notif-' + Date.now()),
       renotify: true,
       requireInteraction: true,
       silent: false,
-      sound: '/order_ringtone.wav',
+      sound: 'order_ringtone.wav',
       vibrate: [500, 200, 500, 200, 800, 300, 1000],
       data: {
         url: self.location.origin
@@ -59,8 +59,9 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-// Handle push events (for Web Push via FCM or server push)
+// Handle Web Push events (Direct Apple APNs and FCM WebPush delivery when phone is locked / app is closed)
 self.addEventListener('push', (event) => {
+  console.log('[CustomerSW] Push event received!');
   let data = {};
   if (event.data) {
     try {
@@ -76,13 +77,13 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: body,
-    icon: '/icons/Icon-192.png',
-    badge: '/icons/Icon-192.png',
+    icon: 'icons/Icon-192.png',
+    badge: 'icons/Icon-192.png',
     tag: notifTag,
     renotify: true,
     requireInteraction: true,
     silent: false,
-    sound: '/order_ringtone.wav',
+    sound: 'order_ringtone.wav',
     vibrate: [500, 200, 500, 200, 800, 300, 1000],
     data: {
       url: self.location.origin

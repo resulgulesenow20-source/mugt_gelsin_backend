@@ -58,23 +58,41 @@ class NotificationProvider extends ChangeNotifier {
       return;
     }
 
-    // Newly arrived notifications: trigger alert and play custom sound immediately
+    Map<String, dynamic>? alertData;
+    String? alertId;
+
+    // 1. Check docChanges
     for (var change in snapshot.docChanges) {
-      if (change.type == DocumentChangeType.added && !_knownNotificationIds.contains(change.doc.id)) {
+      if (!_knownNotificationIds.contains(change.doc.id)) {
         _knownNotificationIds.add(change.doc.id);
-        final data = change.doc.data() as Map<String, dynamic>?;
-        if (data != null) {
-          final title = data['title']?.toString() ?? '🔔 Mugt Gelsin';
-          final body = data['body']?.toString() ?? 'Täze bildiriş geldi!';
-          debugPrint("🔔 New Notification Received! Playing chime and showing alert: $title");
-          AlertService.playChime();
-          AlertService.showNotification(
-            title: title,
-            body: body,
-            notifId: change.doc.id,
-          );
+        alertData = change.doc.data() as Map<String, dynamic>?;
+        alertId = change.doc.id;
+        break;
+      }
+    }
+
+    // 2. Fallback check all docs in snapshot
+    if (alertData == null) {
+      for (var doc in snapshot.docs) {
+        if (!_knownNotificationIds.contains(doc.id)) {
+          _knownNotificationIds.add(doc.id);
+          alertData = doc.data() as Map<String, dynamic>?;
+          alertId = doc.id;
+          break;
         }
       }
+    }
+
+    if (alertData != null) {
+      final title = alertData['title']?.toString() ?? '🔔 Mugt Gelsin';
+      final body = alertData['body']?.toString() ?? 'Täze bildiriş geldi!';
+      debugPrint("🔔 New Notification Received! Playing chime and showing alert: $title");
+      AlertService.playChime();
+      AlertService.showNotification(
+        title: title,
+        body: body,
+        notifId: alertId,
+      );
     }
 
     _calculateUnread(snapshot.docs);

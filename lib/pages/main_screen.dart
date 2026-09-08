@@ -136,7 +136,7 @@ class _MainScreenState extends State<MainScreen> {
             ),
             if (_notificationPermission != 'granted')
               Positioned(
-                top: MediaQuery.of(context).padding.top + 8,
+                bottom: 82,
                 left: 12,
                 right: 12,
                 child: Material(

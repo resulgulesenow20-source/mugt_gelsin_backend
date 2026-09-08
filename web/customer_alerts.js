@@ -1,40 +1,115 @@
 // mugtgelsin Customer Web Audio & Notification Engine
-// Plays custom order_ringtone.wav / order_ringtone.m4a directly on campaign / order arrival,
-// manages Service Worker notifications with custom sound & vibration,
-// and maintains MediaSession background keep-alive so notifications work when the phone is locked.
+// Integrates standard W3C Web Push (APNs for iOS Safari & FCM for Chrome/Android),
+// plays custom order_ringtone.wav on campaign/order arrival,
+// and maintains MediaSession background keep-alive for uninterrupted lockscreen playback.
 
 (function() {
+  const VAPID_PUBLIC_KEY = 'BI-68hdxAQA-sO34r48Rmc9fBmlYvNtCWhogUPBk4dOfiWHkN0TyKzwlxMohELRygSAwutV-ca1h8PSaq6fIkEI';
+  const FIRESTORE_BASE = 'https://firestore.googleapis.com/v1/projects/mugt-gelsin/databases/(default)/documents';
+
   let audioCtx = null;
   let isAudioUnlocked = false;
   let screenWakeLock = null;
-  let blinkTimer = null;
-  let originalTitle = document.title || 'Mugt Gelsin';
-  let isBlinking = false;
   let keepAliveAudio = null;
   let isKeepAliveRunning = false;
   let customAudioEl = null;
 
-  // 1. Register Service Worker for robust background notifications & PWA
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+
+  // 1. Register Service Worker with root scope
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/firebase-messaging-sw.js?v=20260908_v8', { scope: '/' }).then((reg) => {
-        console.log('[CustomerAlerts] Unified Service Worker registered with scope:', reg.scope);
+      navigator.serviceWorker.register('sw.js?v=20260908_v10').then((reg) => {
+        console.log('[CustomerAlerts] Service Worker registered:', reg.scope);
+        // If permission is already granted, ensure WebPush subscription is synced to Firestore
+        if ('Notification' in window && Notification.permission === 'granted') {
+          registerWebPushSubscription(reg);
+        }
       }).catch((err) => {
-        console.warn('[CustomerAlerts] Unified SW registration failed, trying sw.js:', err);
-        navigator.serviceWorker.register('/sw.js?v=20260908_v8', { scope: '/' });
+        console.warn('[CustomerAlerts] SW register failed:', err);
       });
     });
 
-    // Listen to messages from Service Worker (e.g. background push received)
     navigator.serviceWorker.addEventListener('message', function(event) {
       if (event.data && (event.data.type === 'PLAY_CUSTOMER_SOUND' || event.data.type === 'PLAY_ORDER_SOUND')) {
-        console.log('[CustomerAlerts] Sound trigger received from ServiceWorker');
+        console.log('[CustomerAlerts] Play sound event received from SW');
         window.playCustomerChime();
       }
     });
   }
 
-  // 2. Preload user custom order ringtone audio element
+  // 2. Register Web Push with PushManager and save to Firestore
+  async function registerWebPushSubscription(reg) {
+    try {
+      if (!reg && 'serviceWorker' in navigator) {
+        reg = await navigator.serviceWorker.ready;
+      }
+      if (!reg || !('pushManager' in reg)) {
+        console.warn('[CustomerAlerts] PushManager not available');
+        return;
+      }
+
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        });
+      }
+
+      if (sub) {
+        const subJson = sub.toJSON();
+        console.log('[CustomerAlerts] Web Push subscription acquired:', subJson);
+
+        // Extract clean unique document ID from endpoint URL
+        const endpoint = subJson.endpoint || '';
+        const docId = endpoint.split('/').pop() || ('sub_' + Date.now());
+
+        // Save directly to Firestore via REST API
+        const payload = {
+          fields: {
+            endpoint: { stringValue: endpoint },
+            keys: {
+              mapValue: {
+                fields: {
+                  p256dh: { stringValue: (subJson.keys && subJson.keys.p256dh) || '' },
+                  auth: { stringValue: (subJson.keys && subJson.keys.auth) || '' }
+                }
+              }
+            },
+            platform: { stringValue: navigator.userAgent.includes('iPhone') ? 'iOS_Safari_PWA' : 'Web_Browser' },
+            userAgent: { stringValue: navigator.userAgent.substring(0, 150) },
+            lastActive: { timestampValue: new Date().toISOString() }
+          }
+        };
+
+        const firestoreUrl = `${FIRESTORE_BASE}/web_push_subscriptions/${encodeURIComponent(docId)}`;
+        fetch(firestoreUrl, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(r => {
+          console.log('[CustomerAlerts] Subscription synced to Firestore:', r.status);
+        }).catch(err => {
+          console.warn('[CustomerAlerts] Firestore sync warning:', err);
+        });
+      }
+    } catch (err) {
+      console.error('[CustomerAlerts] registerWebPushSubscription error:', err);
+    }
+  }
+  window.registerWebPushSubscription = registerWebPushSubscription;
+
+  // 3. Preload user custom order ringtone audio element
   function initCustomAudio() {
     if (!customAudioEl) {
       customAudioEl = document.getElementById('customerAlarmAudio');
@@ -44,12 +119,12 @@
         customAudioEl.preload = 'auto';
 
         const sWav = document.createElement('source');
-        sWav.src = '/order_ringtone.wav?v=20260908_v2';
+        sWav.src = 'order_ringtone.wav?v=20260908_v1';
         sWav.type = 'audio/wav';
         customAudioEl.appendChild(sWav);
 
         const sM4a = document.createElement('source');
-        sM4a.src = '/order_ringtone.m4a?v=20260908_v2';
+        sM4a.src = 'order_ringtone.m4a?v=20260908_v1';
         sM4a.type = 'audio/mp4';
         customAudioEl.appendChild(sM4a);
 
@@ -58,7 +133,7 @@
     }
   }
 
-  // 3. AudioContext initialization
+  // 4. AudioContext initialization
   function getAudioContext() {
     if (!audioCtx) {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -69,15 +144,15 @@
     return audioCtx;
   }
 
-  // 4. Background Keep-Alive Audio (MediaSession keeps mobile tab awake in background/lockscreen)
+  // 5. Background Keep-Alive Audio (Proven base64 WAV loop with MediaSession)
   function enableBackgroundKeepAlive() {
     if (isKeepAliveRunning) return;
     try {
       if (!keepAliveAudio) {
         keepAliveAudio = document.createElement('audio');
-        keepAliveAudio.src = '/silence.wav?v=20260908_v2';
+        keepAliveAudio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
         keepAliveAudio.loop = true;
-        keepAliveAudio.volume = 0.01;
+        keepAliveAudio.volume = 0.001;
         document.body.appendChild(keepAliveAudio);
       }
 
@@ -90,8 +165,8 @@
             artist: '🔔 Bildirim Sistemi Aktif',
             album: 'Canlı Kampanya & Sipariş Takibi',
             artwork: [
-              { src: '/icons/Icon-192.png', sizes: '192x192', type: 'image/png' },
-              { src: '/icons/Icon-512.png', sizes: '512x512', type: 'image/png' }
+              { src: 'icons/Icon-192.png', sizes: '192x192', type: 'image/png' },
+              { src: 'icons/Icon-512.png', sizes: '512x512', type: 'image/png' }
             ]
           });
           navigator.mediaSession.playbackState = 'playing';
@@ -105,7 +180,7 @@
   }
   window.enableBackgroundKeepAlive = enableBackgroundKeepAlive;
 
-  // 5. Auto-unlock audio on any user gesture
+  // 6. Auto-unlock audio on any user gesture
   function unlockAudio() {
     initCustomAudio();
     if (customAudioEl) {
@@ -131,7 +206,6 @@
     enableBackgroundKeepAlive();
   }
 
-  // Attach global user interaction listeners
   const unlockEvents = ['click', 'touchstart', 'touchend', 'keydown', 'mousedown', 'pointerdown'];
   unlockEvents.forEach(evt => {
     window.addEventListener(evt, unlockAudio, { passive: true });
@@ -189,7 +263,7 @@
         const p = customAudioEl.play();
         if (p !== undefined) {
           p.catch(err => {
-            console.warn('[CustomerAlerts] Custom audio play error, falling back to synth:', err);
+            console.warn('[CustomerAlerts] Custom audio play error, trying synth fallback:', err);
             playSynthesizedChime();
           });
         }
@@ -197,7 +271,6 @@
         playSynthesizedChime();
       }
 
-      // Vibration on supported mobile devices
       if ('vibrate' in navigator) {
         try {
           navigator.vibrate([500, 200, 500, 200, 800, 300, 1000]);
@@ -209,7 +282,7 @@
     }
   };
 
-  // Request browser desktop/mobile notification permission
+  // Request browser desktop/mobile notification permission and register Push
   window.requestNotificationPermission = async function() {
     if (!('Notification' in window)) {
       console.warn('[CustomerAlerts] Notification API not supported');
@@ -220,6 +293,9 @@
       initCustomAudio();
       const permission = await Notification.requestPermission();
       console.log('[CustomerAlerts] Notification permission:', permission);
+      if (permission === 'granted') {
+        registerWebPushSubscription();
+      }
       return permission;
     } catch (err) {
       console.error('[CustomerAlerts] Notification permission error:', err);
@@ -246,10 +322,8 @@
       const notifBody = body || 'Täze bildiriş geldi! Barlamak üçin basyň.';
       const notifTag = notifId || ('notif-' + Date.now());
 
-      // Play sound immediately
       window.playCustomerChime();
 
-      // Try Service Worker registration first (superior background delivery on mobile)
       if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
         navigator.serviceWorker.controller.postMessage({
           type: 'SHOW_CUSTOMER_NOTIFICATION',
@@ -261,12 +335,12 @@
         navigator.serviceWorker.ready.then((reg) => {
           reg.showNotification(notifTitle, {
             body: notifBody,
-            icon: '/icons/Icon-192.png',
-            badge: '/icons/Icon-192.png',
+            icon: 'icons/Icon-192.png',
+            badge: 'icons/Icon-192.png',
             tag: notifTag,
             renotify: true,
             requireInteraction: true,
-            sound: '/order_ringtone.wav',
+            sound: 'order_ringtone.wav',
             vibrate: [500, 200, 500, 200, 800, 300, 1000]
           });
         }).catch(() => {
@@ -284,12 +358,12 @@
     try {
       const notif = new Notification(title, {
         body: body,
-        icon: '/icons/Icon-192.png',
-        badge: '/icons/Icon-192.png',
+        icon: 'icons/Icon-192.png',
+        badge: 'icons/Icon-192.png',
         tag: notifId,
         renotify: true,
         requireInteraction: true,
-        sound: '/order_ringtone.wav',
+        sound: 'order_ringtone.wav',
         silent: false
       });
       notif.onclick = function() {
@@ -322,10 +396,9 @@
       unlockAudio();
       requestWakeLock();
     } else {
-      // Entering background: ensure keepalive audio is playing
       enableBackgroundKeepAlive();
     }
   });
 
-  console.log('[CustomerAlerts] Engine initialized v2 with custom order_ringtone & silence keepalive');
+  console.log('[CustomerAlerts] Engine initialized v3 with WebPush & order_ringtone');
 })();

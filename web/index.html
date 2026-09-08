@@ -235,13 +235,16 @@
       if ('Notification' in window) {
         Notification.requestPermission().then(function(perm) {
           if (perm === 'granted') {
+            if (window.registerWebPushSubscription) {
+              window.registerWebPushSubscription();
+            }
             if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
               navigator.serviceWorker.ready.then(function(reg) {
                 reg.showNotification('🎉 Mugt Gelsin Bildirimleri Açık!', {
                   body: 'Telefon kilitliyken de kampanya ve indirimlerden sesli haberdar olacaksınız.',
-                  icon: '/icons/Icon-192.png',
-                  badge: '/icons/Icon-192.png',
-                  sound: '/order_ringtone.wav',
+                  icon: 'icons/Icon-192.png',
+                  badge: 'icons/Icon-192.png',
+                  sound: 'order_ringtone.wav',
                   tag: 'test-welcome',
                   vibrate: [500, 200, 500, 200, 800]
                 });

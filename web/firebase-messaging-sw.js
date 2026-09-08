@@ -1,6 +1,6 @@
 importScripts("https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js");
-importScripts("/sw.js?v=20260908_v8");
+importScripts("sw.js?v=20260908_v10");
 
 firebase.initializeApp({
   apiKey: "AIzaSyCN9rccJKr3uDIQkCDImcqBD82fAWVE1hQ",
@@ -14,7 +14,7 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(function(payload) {
-  console.log('[firebase-messaging-sw.js] Arka planda FCM bildirimi alındı:', payload);
+  console.log('[firebase-messaging-sw.js] Background message received:', payload);
 
   const title = (payload && payload.notification && payload.notification.title) || (payload && payload.data && payload.data.title) || '🔔 Mugt Gelsin Bildirimi';
   const body = (payload && payload.notification && payload.notification.body) || (payload && payload.data && payload.data.body) || 'Täze bildiriş geldi!';
@@ -22,12 +22,12 @@ messaging.onBackgroundMessage(function(payload) {
 
   const notificationOptions = {
     body: body,
-    icon: '/icons/Icon-192.png',
-    badge: '/icons/Icon-192.png',
+    icon: 'icons/Icon-192.png',
+    badge: 'icons/Icon-192.png',
     tag: notifId,
     renotify: true,
     requireInteraction: true,
-    sound: '/order_ringtone.wav',
+    sound: 'order_ringtone.wav',
     vibrate: [500, 200, 500, 200, 800, 300, 1000],
     data: {
       url: self.location.origin
