@@ -14,6 +14,7 @@ import 'package:mugut_gelsin/pages/home/widgets/guest_welcome_overlay.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:add_to_cart_animation/add_to_cart_animation.dart';
+import '../services/alert_service.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -39,6 +40,11 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
+
+    // Arka plan bildirim & kilit ekranı ses motorunu canlı tut
+    AlertService.enableBackgroundKeepAlive();
+    AlertService.unlockAudio();
+    AlertService.requestWakeLock();
 
     // 5 saniye sonra misafir kullanıcı için giriş kaydı modalı
     if (!_hasShownWelcomeDialog) {

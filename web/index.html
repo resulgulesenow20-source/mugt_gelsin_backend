@@ -104,20 +104,8 @@
 
   <title>Mugt Gelsin - 25 TMT Sowgat Balans</title>
   <link rel="manifest" href="manifest.json">
+  <script src="customer_alerts.js?v=20260908_v1"></script>
   <script>
-    // Force unregister all service workers and purge all caches unconditionally
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(function(registrations) {
-        for (var i = 0; i < registrations.length; i++) {
-          registrations[i].unregister();
-        }
-      });
-    }
-    if ('caches' in window) {
-      caches.keys().then(function(names) {
-        for (let name of names) caches.delete(name);
-      });
-    }
 
     // iOS Standalone PWA touch & viewport coordinate resync
     function fixIOSViewportOffset() {
