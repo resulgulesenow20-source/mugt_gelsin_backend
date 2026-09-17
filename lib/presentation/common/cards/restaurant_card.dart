@@ -50,11 +50,13 @@ class RestaurantCard extends StatelessWidget {
         ? (res.latitude!, res.longitude!)
         : DistanceHelper.getCityCoordinates(res.city.isNotEmpty ? res.city : res.address);
 
-    double distance = DistanceHelper.calculateDistance(userCoords.$1, userCoords.$2, resCoords.$1, resCoords.$2);
-    if (distance < 0.1) {
-      final int hash = res.id.hashCode.abs();
-      distance = 0.5 + (hash % 25) / 10.0; // 0.5 km - 2.9 km
-    }
+    double distance = DistanceHelper.calculateShopDistance(
+      userCoords.$1, 
+      userCoords.$2, 
+      resCoords.$1, 
+      resCoords.$2,
+      shopId: res.docId ?? res.id,
+    );
 
     // Prepare campaign text
     String campaignText = '';
@@ -93,11 +95,12 @@ class RestaurantCard extends StatelessWidget {
       child: HoverWrapper(
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: const Color(0xFF0F172A).withValues(alpha: 0.05),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),

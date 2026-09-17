@@ -13,6 +13,12 @@ import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/pages/home/widgets/banner_slider.dart';
 import 'package:mugut_gelsin/pages/home/widgets/category_list.dart';
+import 'package:mugut_gelsin/pages/home/widgets/ticker_announcement_bar.dart';
+import 'package:mugut_gelsin/models/ticker_announcement_model.dart';
+import 'package:mugut_gelsin/pages/home/widgets/slim_promo_banner_slider.dart';
+import 'package:mugut_gelsin/models/slim_banner_model.dart';
+import 'package:mugut_gelsin/models/flash_discount_model.dart';
+import 'package:mugut_gelsin/pages/home/widgets/flash_discount_banner.dart';
 import 'package:mugut_gelsin/pages/home/all_categories_page.dart';
 import 'package:mugut_gelsin/pages/home/widgets/daily_offer_widget.dart';
 import 'package:mugut_gelsin/pages/home/daily_offers_page.dart';
@@ -52,6 +58,9 @@ class _HomePageState extends State<HomePage> {
   List<Restaurant> allRestaurants = []; //
   List<Campaign> _campaigns = []; // âœ… Orijinal listeyi tutmak için
   List<TopCategory> _topCategories = []; // Dynamic Top Categories
+  List<TickerAnnouncement> _tickerAnnouncements = []; // Dynamic Ticker Announcements
+  List<SlimBannerItem> _slimBanners = []; // GetirYemek-style Slim Banners
+  FlashDiscountCampaign? _flashCampaign; // ⚡ Yemekte Flaş İndirimler Kampanyası
   List<FoodWithRestaurant> cheapestFoods = []; // âœ… En ucuz yemekler listesi
   List<FoodWithRestaurant> matchedFoods = []; // âœ… Arama ile eşleşen yemekler
   String _searchQuery = ""; // âœ… Mevcut arama sorgusu
@@ -138,9 +147,15 @@ class _HomePageState extends State<HomePage> {
       debugPrint("Campaigns load error: $e");
     }
     final topCategoriesData = await apiService.fetchTopCategories();
+    final tickerData = await apiService.fetchTickerAnnouncements();
+    final slimBannerData = await apiService.fetchSlimBanners();
+    final flashData = await apiService.fetchFlashDiscount();
     setState(() {
       _campaigns = campaignsData;
       _topCategories = topCategoriesData;
+      _tickerAnnouncements = tickerData;
+      _slimBanners = slimBannerData;
+      _flashCampaign = flashData;
       if (restaurants.isEmpty) {
         allRestaurants = dummyRestaurants;
       } else {
@@ -294,155 +309,138 @@ class _HomePageState extends State<HomePage> {
       backgroundColor: AppColors.background, // Beyaz/gri arka plan
       body: isLoading 
           ? const Center(child: CircularProgressIndicator()) 
-          : Stack(
+          : Column(
               children: [
-                // Pull-to-refresh sırasında tepede "bölünme" (boşluk) görünmemesi için arkaya beyaz zemin atıyoruz.
-                Positioned(
-                  top: -500, // Extend way up for pull to refresh
-                  left: 0,
-                  right: 0,
-                  height: 550, // 500 up + 50 down
-                  child: const IgnorePointer(
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 550,
-                      child: ColoredBox(
-                        color: Color(0xFF2B0F6B), // Same as header for seamless stretch
+                // --- SABİT / PINNED MOR ÜST BAR (DÜZ VE ASLA KAYMAZ) ---
+                Container(
+                  color: const Color(0xFF2B0F6B), // Dark Purple
+                  child: SafeArea(
+                    bottom: false,
+                    child: Container(
+                      height: 54,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // Sol: Menü İkonu
+                          IconButton(
+                            icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 26),
+                            onPressed: () {
+                              try {
+                                Scaffold.of(context).openDrawer();
+                              } catch (_) {}
+                            },
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                          ),
+                          // Orta: Logo
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6.0),
+                            child: RichText(
+                              text: TextSpan(
+                                style: GoogleFonts.nunito(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 24,
+                                  height: 1.0,
+                                  letterSpacing: -0.5,
+                                ),
+                                children: const [
+                                  TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
+                                ],
+                              ),
+                            ),
+                          ),
+                          // Sağ: Bildirim
+                          Consumer<NotificationProvider>(
+                            builder: (context, notifProvider, _) {
+                              final unreadCount = notifProvider.unreadCount;
+                              return InkWell(
+                                onTap: () async {
+                                  notifProvider.markAllAsRead();
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => const NotificationsPage(),
+                                    ),
+                                  );
+                                },
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  alignment: Alignment.center,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 26),
+                                      if (unreadCount > 0)
+                                        Positioned(
+                                          top: -3,
+                                          right: -4,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFFFD500),
+                                              shape: BoxShape.circle,
+                                              border: Border.all(color: const Color(0xFF2B0F6B), width: 1.5),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.black.withValues(alpha: 0.25),
+                                                  blurRadius: 4,
+                                                  offset: const Offset(0, 1),
+                                                ),
+                                              ],
+                                            ),
+                                            child: Text(
+                                              unreadCount > 9 ? "9+" : "$unreadCount",
+                                              style: const TextStyle(
+                                                color: Color(0xFF1C0A46),
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w900,
+                                                height: 1.0,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-                RefreshIndicator(
-                  onRefresh: _loadData,
-                  child: SingleChildScrollView(
-                    controller: _scrollController,
-                    padding: EdgeInsets.zero,
-                    physics: const AlwaysScrollableScrollPhysics(), // Important for stretch feel
-                    child: Column(
-                      children: [
 
-                        // --- SLIM, ELEGANT PURPLE TOP APP BAR ---
-                        Container(
-                          padding: EdgeInsets.only(
-                            top: MediaQuery.of(context).padding.top > 0 ? (MediaQuery.of(context).padding.top + 2) : 10,
-                            bottom: 8, // Slim, compact bottom padding
-                            left: 16,
-                            right: 16,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF2B0F6B), // Dark Purple
-                            borderRadius: BorderRadius.vertical(
-                              bottom: Radius.elliptical(MediaQuery.of(context).size.width, 14),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              // Sol: Menü İkonu
-                              IconButton(
-                                icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 26),
-                                onPressed: () {
-                                  Scaffold.of(context).openDrawer();
-                                },
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                              ),
-                              // Orta: Logo
-                              Padding(
-                                padding: const EdgeInsets.only(left: 6.0),
-                                child: RichText(
-                                  text: TextSpan(
-                                    style: GoogleFonts.nunito(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 24,
-                                      height: 1.0,
-                                      letterSpacing: -0.5,
-                                    ),
-                                    children: const [
-                                      TextSpan(text: "mugt", style: TextStyle(color: Colors.white)),
-                                      TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              // Sağ: Bildirim
-                              Consumer<NotificationProvider>(
-                                builder: (context, notifProvider, _) {
-                                  final unreadCount = notifProvider.unreadCount;
-                                  return InkWell(
-                                    onTap: () async {
-                                      notifProvider.markAllAsRead();
-                                      await Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => const NotificationsPage(),
-                                        ),
-                                      );
-                                    },
-                                    borderRadius: BorderRadius.circular(20),
-                                    child: Container(
-                                      width: 40,
-                                      height: 40,
-                                      alignment: Alignment.center,
-                                      child: Stack(
-                                        alignment: Alignment.center,
-                                        clipBehavior: Clip.none,
-                                        children: [
-                                          const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 26),
-                                          if (unreadCount > 0)
-                                            Positioned(
-                                              top: -3,
-                                              right: -4,
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                                                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                                                alignment: Alignment.center,
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0xFFFFD500),
-                                                  shape: BoxShape.circle,
-                                                  border: Border.all(color: const Color(0xFF2B0F6B), width: 1.5),
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color: Colors.black.withValues(alpha: 0.25),
-                                                      blurRadius: 4,
-                                                      offset: const Offset(0, 1),
-                                                    ),
-                                                  ],
-                                                ),
-                                                child: Text(
-                                                  unreadCount > 9 ? "9+" : "$unreadCount",
-                                                  style: const TextStyle(
-                                                    color: Color(0xFF1C0A46),
-                                                    fontSize: 9.5,
-                                                    fontWeight: FontWeight.w900,
-                                                    height: 1.0,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                        
-                        const SizedBox(height: 6),
-                        
-                        // Orta: Adres Çubuğu
+                // --- AŞAĞI YUKARI KAYAN İÇERİK (SABİT ÜST BARIN ALTINDAN GEÇER) ---
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: _loadData,
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      padding: EdgeInsets.zero,
+                      physics: const AlwaysScrollableScrollPhysics(), // Important for stretch feel
+                      child: Column(
+                        children: [
+                          const SizedBox(height: 10),
+                          
+                          // Orta: Adres Çubuğu
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16.0),
                           child: Container(
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.06),
+                                  color: const Color(0xFF0F172A).withValues(alpha: 0.05),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
                                 ),
@@ -516,7 +514,7 @@ class _HomePageState extends State<HomePage> {
                                   onCategorySelected: _filterByCategory,
                                 ),
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
@@ -543,12 +541,12 @@ class _HomePageState extends State<HomePage> {
                                               langProvider.translate('all'),
                                               style: GoogleFonts.inter(
                                                 color: const Color(0xFF5D3EBC),
-                                                fontWeight: FontWeight.w800,
-                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13.5,
                                               ),
                                             ),
                                             const SizedBox(width: 2),
-                                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 18),
+                                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 17),
                                           ],
                                         ),
                                       ),
@@ -561,34 +559,33 @@ class _HomePageState extends State<HomePage> {
                                   onCategorySelected: (cat) => _filterByCategory(cat),
                                 ),
 
-                                const SizedBox(height: 12),
+                                if (_slimBanners.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  SlimPromoBannerSlider(banners: _slimBanners),
+                                ],
+
+                                const SizedBox(height: 6),
 
                                 if (filteredDisplayedRestaurants.isEmpty)
                                   Padding(
-                                    padding: const EdgeInsets.only(top: 40),
+                                    padding: const EdgeInsets.only(top: 24),
                                     child: HomeEmptyState(onRetry: _loadData),
                                   )
                                 else ...[
                                   Padding(
-                                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                                     child: Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: [
-                                        Row(
-                                          children: [
-                                            Text(
-                                              langProvider.translate('highlights'),
-                                              style: GoogleFonts.inter(
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 18,
-                                                color: const Color(0xFF130A2A),
-                                                letterSpacing: -0.4,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 5),
-                                            const Text("⭐", style: TextStyle(fontSize: 17)),
-                                          ],
+                                        Text(
+                                          langProvider.translate('highlights'),
+                                          style: GoogleFonts.inter(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 17,
+                                            color: const Color(0xFF130A2A),
+                                            letterSpacing: -0.2,
+                                          ),
                                         ),
                                         GestureDetector(
                                           onTap: () {
@@ -606,12 +603,12 @@ class _HomePageState extends State<HomePage> {
                                                 "${langProvider.translate('all')} (${filteredDisplayedRestaurants.length})",
                                                 style: GoogleFonts.inter(
                                                   color: const Color(0xFF5D3EBC),
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 13.5,
                                                 ),
                                               ),
                                               const SizedBox(width: 2),
-                                              const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 18),
+                                              const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 17),
                                             ],
                                           ),
                                         ),
@@ -626,20 +623,14 @@ class _HomePageState extends State<HomePage> {
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: [
-                                        Row(
-                                          children: [
-                                            Text(
-                                              langProvider.translate('best_deals'),
-                                              style: GoogleFonts.inter(
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 18,
-                                                color: const Color(0xFF130A2A),
-                                                letterSpacing: -0.4,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 5),
-                                            const Text("🔥", style: TextStyle(fontSize: 17)),
-                                          ],
+                                        Text(
+                                          langProvider.translate('best_deals'),
+                                          style: GoogleFonts.inter(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 17,
+                                            color: const Color(0xFF130A2A),
+                                            letterSpacing: -0.2,
+                                          ),
                                         ),
                                         GestureDetector(
                                           onTap: () {
@@ -657,12 +648,12 @@ class _HomePageState extends State<HomePage> {
                                                 "${langProvider.translate('all')} (${effectiveCheapestFoods.length})",
                                                 style: GoogleFonts.inter(
                                                   color: const Color(0xFF5D3EBC),
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 13.5,
                                                 ),
                                               ),
                                               const SizedBox(width: 2),
-                                              const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 18),
+                                              const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 17),
                                             ],
                                           ),
                                         ),
@@ -683,10 +674,10 @@ class _HomePageState extends State<HomePage> {
                                         Text(
                                           langProvider.translate('restaurants'),
                                           style: GoogleFonts.inter(
-                                            fontWeight: FontWeight.w900,
-                                            fontSize: 18,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 17,
                                             color: const Color(0xFF130A2A),
-                                            letterSpacing: -0.4,
+                                            letterSpacing: -0.2,
                                           ),
                                         ),
                                         GestureDetector(
@@ -705,12 +696,12 @@ class _HomePageState extends State<HomePage> {
                                                 langProvider.translate('view_all'),
                                                 style: GoogleFonts.inter(
                                                   color: const Color(0xFF5D3EBC),
-                                                  fontWeight: FontWeight.w800,
-                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 13.5,
                                                 ),
                                               ),
                                               const SizedBox(width: 2),
-                                              const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 18),
+                                              const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 17),
                                             ],
                                           ),
                                         ),
@@ -728,8 +719,9 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
     );
   }
 }

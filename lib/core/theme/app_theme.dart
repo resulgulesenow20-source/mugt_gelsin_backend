@@ -2,11 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 
+class DirectPageTransitionsBuilder extends PageTransitionsBuilder {
+  const DirectPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return FadeTransition(
+      opacity: animation,
+      child: child,
+    );
+  }
+}
+
 class AppTheme {
   static final ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     primaryColor: AppColors.primary,
     scaffoldBackgroundColor: AppColors.background,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: DirectPageTransitionsBuilder(),
+        TargetPlatform.iOS: DirectPageTransitionsBuilder(),
+        TargetPlatform.macOS: DirectPageTransitionsBuilder(),
+        TargetPlatform.windows: DirectPageTransitionsBuilder(),
+        TargetPlatform.linux: DirectPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: DirectPageTransitionsBuilder(),
+      },
+    ),
     colorScheme: ColorScheme.fromSeed(
       seedColor: AppColors.primary,
       primary: AppColors.primary,

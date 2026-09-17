@@ -55,14 +55,14 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
         margin: const EdgeInsets.only(right: 10, bottom: 4, top: 2),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFF1F5F9), width: 1.0),
+          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2B0F6B).withValues(alpha: 0.07),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
@@ -80,8 +80,9 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                   height: 90,
                   width: double.infinity,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFF8FAFC),
+                    color: Colors.white,
                     borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                    border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0), width: 0.8)),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Center(

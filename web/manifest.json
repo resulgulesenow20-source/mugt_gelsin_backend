@@ -1,11 +1,11 @@
 {
-    "name": "Mugt Gelsin",
-    "short_name": "Mugt Gelsin",
+    "name": "gelsin",
+    "short_name": "gelsin",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#2B0F6B",
     "theme_color": "#2B0F6B",
-    "description": "Mugt Gelsin - 25 TMT Sowgat Balans we Mugt Eltip Bermek",
+    "description": "gelsin - 25 TMT Sowgat Balans we Mugt Eltip Bermek",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

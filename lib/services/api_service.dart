@@ -1,11 +1,16 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/restaurant_model.dart';
 import '../models/campaign_model.dart';
+import '../models/order_model.dart';
 import '../models/top_category_model.dart';
 import '../models/delivery_zone_model.dart';
+import '../models/flash_discount_model.dart';
+import '../models/ticker_announcement_model.dart';
+import '../models/slim_banner_model.dart';
 
 class ApiService {
   // --- CONFIGURATION ---
@@ -77,6 +82,170 @@ class ApiService {
       debugPrint('ApiService: Error fetching top categories: $e');
       return [];
     }
+  }
+
+  static List<TickerAnnouncement>? _cachedTickerAnnouncements;
+  static DateTime? _tickerAnnouncementsCacheTime;
+
+  Future<List<TickerAnnouncement>> fetchTickerAnnouncements({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedTickerAnnouncements != null && _tickerAnnouncementsCacheTime != null) {
+      if (DateTime.now().difference(_tickerAnnouncementsCacheTime!) < const Duration(minutes: 3)) {
+        return _cachedTickerAnnouncements!;
+      }
+    }
+    try {
+      debugPrint('ApiService: Fetching ticker announcements...');
+      final snapshot = await FirebaseFirestore.instance
+          .collection('ticker_announcements')
+          .where('is_active', isEqualTo: true)
+          .get();
+      
+      var list = snapshot.docs.map((doc) => TickerAnnouncement.fromFirestore(doc)).toList();
+      list.sort((a, b) => a.order.compareTo(b.order));
+      if (list.isEmpty) {
+        list = _getDefaultAnnouncements();
+      }
+      _cachedTickerAnnouncements = list;
+      _tickerAnnouncementsCacheTime = DateTime.now();
+      return list;
+    } catch (e) {
+      debugPrint('ApiService: Error fetching ticker announcements: $e');
+      return _getDefaultAnnouncements();
+    }
+  }
+
+  static List<TickerAnnouncement> _getDefaultAnnouncements() {
+    return [
+      TickerAnnouncement(
+        id: 'default_1',
+        text: 'Ilkinji sargydyňyza 25 TMT sowgat balans we mugt eltip bermek! 🎁',
+        icon: '🎁',
+        order: 1,
+        target: 'wallet',
+      ),
+      TickerAnnouncement(
+        id: 'default_2',
+        text: 'Aşgabadyň iň çalt eltip bermek hyzmaty — tagamyňyz gyzgyn gelsin! ⚡',
+        icon: '⚡',
+        order: 2,
+        target: 'fast_delivery',
+      ),
+      TickerAnnouncement(
+        id: 'default_3',
+        text: 'Saýlanan meşhur restoranlarda 20%-e çenli ýörite arzanladyşlar! 🍕',
+        icon: '🍕',
+        order: 3,
+        target: 'discounts',
+      ),
+      TickerAnnouncement(
+        id: 'default_4',
+        text: 'Dostuňy gelsin-e çagyr, bilelikde bonus balans gazan! 👥',
+        icon: '👥',
+        order: 4,
+        target: 'referral',
+      ),
+    ];
+  }
+
+  static List<SlimBannerItem>? _cachedSlimBanners;
+  static DateTime? _slimBannersCacheTime;
+
+  Future<List<SlimBannerItem>> fetchSlimBanners({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedSlimBanners != null && _slimBannersCacheTime != null) {
+      if (DateTime.now().difference(_slimBannersCacheTime!) < const Duration(minutes: 3)) {
+        return _cachedSlimBanners!;
+      }
+    }
+    try {
+      debugPrint('ApiService: Fetching slim banners...');
+      final snapshot = await FirebaseFirestore.instance
+          .collection('slim_banners')
+          .where('is_active', isEqualTo: true)
+          .get();
+      
+      var list = snapshot.docs.map((doc) => SlimBannerItem.fromFirestore(doc)).toList();
+      list.sort((a, b) => a.order.compareTo(b.order));
+      if (list.isEmpty) {
+        list = _getDefaultSlimBanners();
+      }
+      _cachedSlimBanners = list;
+      _slimBannersCacheTime = DateTime.now();
+      return list;
+    } catch (e) {
+      debugPrint('ApiService: Error fetching slim banners: $e');
+      return _getDefaultSlimBanners();
+    }
+  }
+
+  static List<SlimBannerItem> _getDefaultSlimBanners() {
+    return [
+      SlimBannerItem(
+        id: 'default_slim_1',
+        subtitle: 'Ilkinji 3 sargydyňyzda jemi',
+        discountTitle: '25 TMT SOWGAT',
+        badgeText: '1-30 Sentýabr',
+        tagTitle: 'GELSIN FIRSAT',
+        couponCode: 'GELSIN25',
+        foodAsset: 'assets/images/hamburger.png',
+        bgStartColor: const Color(0xFF2E1065),
+        bgEndColor: const Color(0xFF6D28D9),
+        target: 'wallet',
+        order: 1,
+      ),
+      SlimBannerItem(
+        id: 'default_slim_2',
+        subtitle: 'Aşgabat boýunça ýörite',
+        discountTitle: 'MUGT ELTİP BERMEK',
+        badgeText: '100% Çalt & Amatly',
+        tagTitle: 'GURME LEZZET',
+        couponCode: 'MUGT2026',
+        foodAsset: 'assets/images/pizzade.png',
+        bgStartColor: const Color(0xFF1E1B4B),
+        bgEndColor: const Color(0xFF4338CA),
+        target: 'wallet',
+        order: 2,
+      ),
+    ];
+  }
+
+  Future<FlashDiscountCampaign> fetchFlashDiscount() async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('flash_discounts')
+          .doc('active_campaign')
+          .get();
+      return FlashDiscountCampaign.fromFirestore(doc);
+    } catch (e) {
+      debugPrint('ApiService: Error fetching flash discount: $e');
+      return FlashDiscountCampaign(
+        isActive: true,
+        title: 'TAGAMDA FLAŞ',
+        titleTm: 'TAGAMDA FLAŞ',
+        titleRu: 'ФЛЭШ СКИДКИ',
+        titleTr: 'YEMEKTE FLAŞ',
+        subtitle: 'minut içinde bu restoranlardan sargyt et, arzanladyşlary kap!',
+        subtitleTm: 'minut içinde bu restoranlardan sargyt et, arzanladyşlary kap!',
+        subtitleRu: 'минут закажите из этих ресторанов и получите скидку!',
+        subtitleTr: 'içinde bu restoranlardan sipariş ver, indirimlerden birini kap!',
+        durationMinutes: 15,
+        allRestaurants: true,
+        restaurantIds: const [],
+        tiers: [
+          FlashDiscountTier(min: 50, discount: 15),
+          FlashDiscountTier(min: 100, discount: 30),
+          FlashDiscountTier(min: 150, discount: 50),
+          FlashDiscountTier(min: 200, discount: 70),
+        ],
+      );
+    }
+  }
+
+  Stream<FlashDiscountCampaign> streamFlashDiscount() {
+    return FirebaseFirestore.instance
+        .collection('flash_discounts')
+        .doc('active_campaign')
+        .snapshots()
+        .map((doc) => FlashDiscountCampaign.fromFirestore(doc));
   }
 
   Future<List<Restaurant>> fetchRestaurants({bool forceRefresh = false}) async {
@@ -416,15 +585,33 @@ class ApiService {
 
     final double? latitude = (data['latitude'] as num?)?.toDouble() ?? (data['lat'] as num?)?.toDouble();
     final double? longitude = (data['longitude'] as num?)?.toDouble() ?? (data['lng'] as num?)?.toDouble();
-    String city = data['city']?.toString() ?? data['region']?.toString() ?? data['Bölge']?.toString() ?? 'Aşkabat';
-    String address = data['address']?.toString() ?? data['adres']?.toString() ?? city;
+    String city = data['city']?.toString() ?? data['region']?.toString() ?? data['saher']?.toString() ?? data['sehir']?.toString() ?? data['welayat']?.toString() ?? data['welaýat']?.toString() ?? data['Bölge']?.toString() ?? '';
+    String address = data['address']?.toString() ?? data['adres']?.toString() ?? '';
 
     String rawCityLower = city.toLowerCase().replaceAll('ş', 's').replaceAll('ý', 'y').replaceAll('ı', 'i');
     String rawAddressLower = address.toLowerCase().replaceAll('ş', 's').replaceAll('ý', 'y').replaceAll('ı', 'i');
     
-    if (rawCityLower.contains('turkmenbasi') || rawCityLower.contains('turkmenbasy') || rawCityLower.contains('turkmenbashy') ||
+    if (rawCityLower.contains('balkanabat') || rawAddressLower.contains('balkanabat')) {
+      city = 'Balkanabat';
+    } else if (rawCityLower.contains('turkmenbasi') || rawCityLower.contains('turkmenbasy') || rawCityLower.contains('turkmenbashy') ||
         rawAddressLower.contains('turkmenbasi') || rawAddressLower.contains('turkmenbasy') || rawAddressLower.contains('turkmenbashy')) {
       city = 'Türkmenbaşı';
+    } else if (rawCityLower.contains('balkan') || rawAddressLower.contains('balkan')) {
+      city = 'Balkan';
+    } else if (rawCityLower.contains('serdar') || rawAddressLower.contains('serdar')) {
+      city = 'Serdar';
+    } else if (rawCityLower.contains('bereket') || rawAddressLower.contains('bereket')) {
+      city = 'Bereket';
+    } else if (city.isEmpty) {
+      if (longitude != null && longitude < 57.0 && latitude != null && latitude > 38.0) {
+        city = 'Balkan';
+      } else {
+        city = 'Aşgabat';
+      }
+    }
+
+    if (address.isEmpty) {
+      address = city;
     }
 
     final List<String> deliveryDistricts = (data['deliveryDistricts'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [];

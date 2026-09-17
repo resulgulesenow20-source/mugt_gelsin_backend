@@ -15,6 +15,10 @@ import 'package:mugut_gelsin/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:add_to_cart_animation/add_to_cart_animation.dart';
 import '../services/alert_service.dart';
+import '../services/api_service.dart';
+import '../models/flash_discount_model.dart';
+import '../models/restaurant_model.dart';
+import 'home/widgets/flash_discount_banner.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -37,10 +41,22 @@ class _MainScreenState extends State<MainScreen> {
   static bool _hasShownWelcomeDialog = false;
   Timer? _welcomeTimer;
   String _notificationPermission = AlertService.getNotificationPermission();
+  bool _showNotificationModal = true;
+  FlashDiscountCampaign? _flashCampaign;
+  List<Restaurant> _allRestaurants = [];
+  bool _isHomeRoot = true;
 
   @override
   void initState() {
     super.initState();
+
+    // Flaş İndirim Kampanyasını ve Restoranları yükle
+    ApiService().fetchFlashDiscount().then((camp) {
+      if (mounted) setState(() => _flashCampaign = camp);
+    });
+    ApiService().fetchRestaurants().then((res) {
+      if (mounted) setState(() => _allRestaurants = res);
+    });
 
     // Arka plan bildirim & kilit ekranı ses motorunu canlı tut
     AlertService.enableBackgroundKeepAlive();
@@ -121,6 +137,7 @@ class _MainScreenState extends State<MainScreen> {
           });
         },
         child: Scaffold(
+        backgroundColor: AppColors.background,
         extendBody: true, // Allow body to scroll behind floating nav bar
         body: Stack(
           children: [
@@ -134,91 +151,212 @@ class _MainScreenState extends State<MainScreen> {
                 _buildTabNavigator(_profileNavKey, const ProfilePage()),
               ],
             ),
-            if (_notificationPermission != 'granted')
-              Positioned(
-                bottom: 82,
-                left: 12,
-                right: 12,
-                child: Material(
-                  elevation: 8,
-                  borderRadius: BorderRadius.circular(16),
-                  color: const Color(0xFF2B0F6B),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFFFD500), width: 1.5),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.notifications_active_rounded, color: Color(0xFFFFD500), size: 24),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Text(
-                            "Kampanya bildirimi ve sesini almak için izni açın",
-                            style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+            if (_notificationPermission != 'granted' && _showNotificationModal)
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black.withOpacity(0.78),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                  alignment: Alignment.center,
+                  child: Material(
+                    elevation: 20,
+                    borderRadius: BorderRadius.circular(28),
+                    color: const Color(0xFF2B0F6B),
+                    child: Container(
+                      width: double.infinity,
+                      constraints: const BoxConstraints(maxWidth: 380),
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(color: const Color(0xFFFFD500), width: 2.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFFFD500).withOpacity(0.4),
+                            blurRadius: 35,
+                            spreadRadius: 2,
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFFFD500),
-                            foregroundColor: const Color(0xFF2B0F6B),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            elevation: 0,
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Kapatma Butonu (Sağ Üst)
+                          Align(
+                            alignment: Alignment.topRight,
+                            child: InkWell(
+                              onTap: () {
+                                setState(() {
+                                  _showNotificationModal = false;
+                                });
+                              },
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.15),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.close, color: Colors.white, size: 20),
+                              ),
+                            ),
                           ),
-                          onPressed: () async {
-                            final res = await AlertService.requestNotificationPermission();
-                            AlertService.enableBackgroundKeepAlive();
-                            AlertService.unlockAudio();
-                            AlertService.playChime();
-                            AlertService.showNotification(
-                              title: "🎉 Mugt Gelsin Bildirimleri Açık!",
-                              body: "Telefon kilitliyken de kampanya ve indirimlerden sesli haberdar olacaksınız.",
-                              notifId: "test_welcome_flutter",
-                            );
-                            setState(() {
-                              _notificationPermission = res;
-                            });
-                          },
-                          child: const Text("İZİN VER", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
-                        ),
-                      ],
+                          const SizedBox(height: 4),
+                          // Büyük Parlayan Zil İkonu
+                          Container(
+                            width: 84,
+                            height: 84,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFFFFD500).withOpacity(0.15),
+                              border: Border.all(color: const Color(0xFFFFD500), width: 2.5),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFFFFD500).withOpacity(0.45),
+                                  blurRadius: 25,
+                                ),
+                              ],
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                Icons.notifications_active_rounded,
+                                color: Color(0xFFFFD500),
+                                size: 46,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          const Text(
+                            "Gelsin Bildirimleri",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Color(0xFFFFD500),
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            "Kampanya indirimleri, hediye bakiye ve sipariş bildirimlerini ekran kapalıyken bile sesli alabilmek için lütfen bildirimlere izin verin!",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Color(0xFFEDE8F5),
+                              fontSize: 14,
+                              height: 1.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 26),
+                          // Kocaman İzin Ver Butonu
+                          SizedBox(
+                            width: double.infinity,
+                            height: 54,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFFFD500),
+                                foregroundColor: const Color(0xFF2B0F6B),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                elevation: 6,
+                                shadowColor: const Color(0xFFFFD500).withOpacity(0.6),
+                              ),
+                              onPressed: () async {
+                                final res = await AlertService.requestNotificationPermission();
+                                AlertService.enableBackgroundKeepAlive();
+                                AlertService.unlockAudio();
+                                AlertService.playChime();
+                                AlertService.showNotification(
+                                  title: "🎉 Gelsin",
+                                  body: "Bildirimleriniz ve sesli uyarılarınız aktif edildi!",
+                                  notifId: "test_welcome_flutter",
+                                );
+                                setState(() {
+                                  _notificationPermission = res;
+                                  _showNotificationModal = false;
+                                });
+                              },
+                              child: const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.notifications_active_rounded, size: 24),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    "BİLDİRİMLERE İZİN VER",
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 15,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          InkWell(
+                            onTap: () {
+                              setState(() {
+                                _showNotificationModal = false;
+                              });
+                            },
+                            child: const Padding(
+                              padding: EdgeInsets.all(6),
+                              child: Text(
+                                "Daha Sonra",
+                                style: TextStyle(
+                                  color: Color(0xFFABA0CA),
+                                  fontSize: 13,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
           ],
         ),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.05),
-                blurRadius: 10,
-                offset: const Offset(0, -4),
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (selectedIndex == 2 && _isHomeRoot && _flashCampaign != null && _flashCampaign!.isActive)
+              FlashDiscountBanner(
+                campaign: _flashCampaign!,
+                allRestaurants: _allRestaurants,
               ),
-            ],
-          ),
-          child: SafeArea(
-            bottom: true,
-            minimum: const EdgeInsets.only(bottom: 14),
-            child: SizedBox(
-              height: 64,
-              child: Row(
-                children: [
-                  _buildNavItem(0, Icons.dashboard, Icons.dashboard_outlined, langProvider.translate('nav_deals'), selectedIndex, navProvider),
-                  _buildNavItem(1, Icons.receipt_long, Icons.receipt_long, langProvider.translate('nav_orders'), selectedIndex, navProvider),
-                  _buildCenterNavItem(2, selectedIndex, navProvider, langProvider),
-                  _buildNavItem(3, Icons.shopping_cart, Icons.shopping_cart_outlined, langProvider.translate('nav_cart'), selectedIndex, navProvider),
-                  _buildNavItem(4, Icons.person, Icons.person_outline, langProvider.translate('nav_profile'), selectedIndex, navProvider),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, -4),
+                  ),
                 ],
               ),
+              child: SafeArea(
+                bottom: true,
+                minimum: const EdgeInsets.only(bottom: 14),
+                child: SizedBox(
+                  height: 64,
+                  child: Row(
+                    children: [
+                      _buildNavItem(0, Icons.dashboard, Icons.dashboard_outlined, langProvider.translate('nav_deals'), selectedIndex, navProvider),
+                      _buildNavItem(1, Icons.receipt_long, Icons.receipt_long, langProvider.translate('nav_orders'), selectedIndex, navProvider),
+                      _buildCenterNavItem(2, selectedIndex, navProvider, langProvider),
+                      _buildNavItem(3, Icons.shopping_cart, Icons.shopping_cart_outlined, langProvider.translate('nav_cart'), selectedIndex, navProvider),
+                      _buildNavItem(4, Icons.person, Icons.person_outline, langProvider.translate('nav_profile'), selectedIndex, navProvider),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     ));
@@ -386,12 +524,60 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Widget _buildTabNavigator(GlobalKey<NavigatorState> key, Widget page) {
-    return Navigator(
-      key: key,
-      onGenerateRoute: (settings) => MaterialPageRoute(
-        builder: (context) => page,
+    return Container(
+      color: AppColors.background,
+      child: Navigator(
+        key: key,
+        observers: [
+          if (key == _homeNavKey) _HomeNavigatorObserver(
+            onRouteChanged: (isRoot) {
+              if (_isHomeRoot != isRoot) {
+                setState(() {
+                  _isHomeRoot = isRoot;
+                });
+              }
+            },
+          ),
+        ],
+        onGenerateRoute: (settings) => MaterialPageRoute(
+          builder: (context) => page,
+        ),
       ),
     );
+  }
+}
+
+class _HomeNavigatorObserver extends NavigatorObserver {
+  final Function(bool isRoot) onRouteChanged;
+  int _routeCount = 0;
+
+  _HomeNavigatorObserver({required this.onRouteChanged});
+
+  @override
+  void didPush(Route route, Route? previousRoute) {
+    super.didPush(route, previousRoute);
+    _routeCount++;
+    onRouteChanged(_routeCount <= 1);
+  }
+
+  @override
+  void didPop(Route route, Route? previousRoute) {
+    super.didPop(route, previousRoute);
+    if (_routeCount > 0) _routeCount--;
+    onRouteChanged(_routeCount <= 1);
+  }
+
+  @override
+  void didRemove(Route route, Route? previousRoute) {
+    super.didRemove(route, previousRoute);
+    if (_routeCount > 0) _routeCount--;
+    onRouteChanged(_routeCount <= 1);
+  }
+
+  @override
+  void didReplace({Route? newRoute, Route? oldRoute}) {
+    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
+    onRouteChanged(_routeCount <= 1);
   }
 }
 

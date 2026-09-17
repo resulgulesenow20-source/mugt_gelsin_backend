@@ -20,7 +20,6 @@ class _AppBarLogo extends StatelessWidget {
           letterSpacing: -0.5,
         ),
         children: const [
-          TextSpan(text: "mugt", style: TextStyle(color: Colors.white)),
           TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
         ],
       ),

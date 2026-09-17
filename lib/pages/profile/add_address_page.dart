@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../../providers/address_provider.dart';
 import '../../providers/region_provider.dart';
@@ -79,8 +81,14 @@ class _AddAddressPageState extends State<AddAddressPage> {
         street: _streetController.text.trim(),
         buildingNo: _buildingNoController.text.trim(),
         floor: _floorController.text.trim(),
-        doorNo: _doorNoController.text.trim(),
-        fullAddress: _detailsController.text.trim(),
+        fullAddress: _detailsController.text.trim().isNotEmpty
+            ? _detailsController.text.trim()
+            : [
+                _selectedCity,
+                _selectedDistrict,
+                _streetController.text.trim(),
+                if (_buildingNoController.text.trim().isNotEmpty) "Jaý: ${_buildingNoController.text.trim()}",
+              ].where((s) => s != null && s.isNotEmpty).join(', '),
         type: _selectedType,
         isDefault: widget.existingAddress?.isDefault ?? false,
         latitude: _latitude,
@@ -425,61 +433,113 @@ class _AddAddressPageState extends State<AddAddressPage> {
 
   Widget _buildMapSelector(LanguageProvider lang) {
     final bool hasLocation = _latitude != null && _longitude != null;
+    final LatLng mapCenter = hasLocation
+        ? LatLng(_latitude!, _longitude!)
+        : const LatLng(37.96, 58.32); // Default: Aşgabat
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () async {
-            final result = await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const LocationPickerPage()),
-            );
+      child: GestureDetector(
+        onTap: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => LocationPickerPage(
+                initialLocation: hasLocation ? mapCenter : null,
+              ),
+            ),
+          );
 
-            if (result != null && result is Map<String, dynamic>) {
-              setState(() {
-                _latitude = result['lat'];
-                _longitude = result['lng'];
-                if (result['city'] != null) _selectedCity = result['city'];
-                if (result['district'] != null) _selectedDistrict = result['district'];
-                if (result['street'] != null) _streetController.text = result['street'];
-                if (result['address'] != null) _detailsController.text = result['address'];
-              });
-            }
-          },
+          if (result != null && result is Map<String, dynamic>) {
+            setState(() {
+              _latitude = result['lat'];
+              _longitude = result['lng'];
+              if (result['city'] != null) _selectedCity = result['city'];
+              if (result['district'] != null) _selectedDistrict = result['district'];
+              if (result['street'] != null) _streetController.text = result['street'];
+              if (result['address'] != null) _detailsController.text = result['address'];
+            });
+          }
+        },
+        child: ClipRRect(
           borderRadius: BorderRadius.circular(24),
           child: Container(
             height: 180,
             decoration: BoxDecoration(
-              color: Colors.white,
               borderRadius: BorderRadius.circular(24),
-              image: const DecorationImage(
-                image: AssetImage('assets/images/delivery_map_banner.png'),
-                fit: BoxFit.cover,
-              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.08),
                   blurRadius: 20,
                   offset: const Offset(0, 10),
-                )
+                ),
               ],
             ),
             child: Stack(
               children: [
-                // Floating Action Badge on the map
+                // 🗺️ Live Mini Map
+                IgnorePointer(
+                  child: FlutterMap(
+                    options: MapOptions(
+                      initialCenter: mapCenter,
+                      initialZoom: hasLocation ? 16.0 : 13.0,
+                      interactionOptions: const InteractionOptions(
+                        flags: InteractiveFlag.none, // Harita kilitli, sadece gösterim
+                      ),
+                    ),
+                    children: [
+                      TileLayer(
+                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'com.mugut.gelsin.app',
+                        tileDisplay: const TileDisplay.fadeIn(),
+                      ),
+                      if (hasLocation)
+                        MarkerLayer(
+                          markers: [
+                            Marker(
+                              point: mapCenter,
+                              width: 48,
+                              height: 56,
+                              child: const Icon(
+                                Icons.location_on_rounded,
+                                color: Color(0xFF5D24C6),
+                                size: 48,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+
+                // Gradient overlay so badge stays readable
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.10),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Floating action badge
                 Positioned(
                   bottom: 14,
                   right: 14,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFD500),
+                      color: hasLocation ? const Color(0xFF2B0F6B) : const Color(0xFFFFD500),
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
+                          color: Colors.black.withValues(alpha: 0.20),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
@@ -488,19 +548,21 @@ class _AddAddressPageState extends State<AddAddressPage> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
-                          Icons.location_on_rounded,
+                        Icon(
+                          hasLocation ? Icons.edit_location_alt_rounded : Icons.add_location_alt_rounded,
                           size: 16,
-                          color: Color(0xFF2B0F6B),
+                          color: hasLocation ? Colors.white : const Color(0xFF2B0F6B),
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          hasLocation ? lang.translate('location_selected') : lang.translate('select_on_map'),
-                          style: const TextStyle(
+                          hasLocation
+                              ? lang.translate('location_selected')
+                              : lang.translate('select_on_map'),
+                          style: TextStyle(
                             fontFamily: 'Inter',
                             fontWeight: FontWeight.w900,
                             fontSize: 13,
-                            color: Color(0xFF2B0F6B),
+                            color: hasLocation ? Colors.white : const Color(0xFF2B0F6B),
                             letterSpacing: -0.2,
                           ),
                         ),
@@ -508,6 +570,35 @@ class _AddAddressPageState extends State<AddAddressPage> {
                     ),
                   ),
                 ),
+
+                // If no location yet, show center tap prompt
+                if (!hasLocation)
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFDDD6FE), width: 1),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.touch_app_rounded, color: Color(0xFF5D24C6), size: 18),
+                          const SizedBox(width: 6),
+                          Text(
+                            lang.translate('select_on_map'),
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: Color(0xFF2B0F6B),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

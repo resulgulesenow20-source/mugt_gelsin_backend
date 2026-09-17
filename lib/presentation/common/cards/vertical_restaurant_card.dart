@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/providers/address_provider.dart';
+import 'package:mugut_gelsin/providers/auth_provider.dart';
+import 'package:mugut_gelsin/providers/region_provider.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/pages/restaurant/restaurant_detail_page.dart';
 import 'package:mugut_gelsin/models/campaign_model.dart';
+import 'package:mugut_gelsin/utils/distance_helper.dart';
 
 class VerticalRestaurantCard extends StatelessWidget {
   final Restaurant res;
@@ -22,6 +26,65 @@ class VerticalRestaurantCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final langProvider = context.watch<LanguageProvider>();
     final isRu = langProvider.selectedLang == 'RU';
+
+    final addressProvider = Provider.of<AddressProvider>(context);
+    final defaultAddress = addressProvider.defaultAddress;
+
+    final regionProvider = Provider.of<RegionProvider>(context);
+    final userRegionOrCity = defaultAddress?.district.isNotEmpty == true
+        ? defaultAddress!.district
+        : (defaultAddress?.city.isNotEmpty == true
+            ? defaultAddress!.city
+            : (regionProvider.selectedGuestDistrict ?? regionProvider.selectedGuestRegion ?? 'Aşgabat'));
+
+    final (double, double) userCoords;
+    if (defaultAddress != null && defaultAddress.latitude != null && defaultAddress.longitude != null) {
+      userCoords = (defaultAddress.latitude!, defaultAddress.longitude!);
+    } else {
+      userCoords = DistanceHelper.getCityCoordinates(userRegionOrCity);
+    }
+
+    final resCoords = res.latitude != null && res.longitude != null
+        ? (res.latitude!, res.longitude!)
+        : DistanceHelper.getCityCoordinates(res.city.isNotEmpty ? res.city : res.address);
+
+    double actualDistance = distance ?? DistanceHelper.calculateShopDistance(
+      userCoords.$1, 
+      userCoords.$2, 
+      resCoords.$1, 
+      resCoords.$2,
+      shopId: res.docId ?? res.id,
+    );
+
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    String? currentRegion;
+    String? currentDistrict;
+    if (authProvider.isLoggedIn && defaultAddress != null) {
+      currentRegion = defaultAddress.city;
+      currentDistrict = defaultAddress.district;
+    } else {
+      currentRegion = regionProvider.selectedGuestRegion;
+    }
+
+    final activeZone = res.getActiveZone(
+      defaultAddress?.latitude, 
+      defaultAddress?.longitude, 
+      userRegion: currentRegion, 
+      userDistrict: currentDistrict,
+    );
+
+    double displayMinOrder = activeZone != null ? activeZone.minOrder : res.minOrderAmount;
+    String displayDeliveryTime = activeZone != null && activeZone.deliveryTime.isNotEmpty
+        ? activeZone.deliveryTime
+        : (res.deliveryTime.isNotEmpty ? res.deliveryTime : "25-35 min");
+
+    if (langProvider.selectedLang == 'RU') {
+      displayDeliveryTime = displayDeliveryTime.replaceAll(RegExp(r'\s*(dk|min|минут)\b', caseSensitive: false), ' мин');
+    } else if (langProvider.selectedLang == 'TM' || langProvider.selectedLang == 'EN') {
+      displayDeliveryTime = displayDeliveryTime.replaceAll(RegExp(r'\s*(dk|мин|минут)\b', caseSensitive: false), ' min');
+    } else {
+      displayDeliveryTime = displayDeliveryTime.replaceAll(RegExp(r'\s*(min|мин|минут)\b', caseSensitive: false), ' dk');
+    }
 
     // Rastgele sahte yorum sayısı ve tag'ler
     final reviewCount = (100 + res.id.hashCode % 9000).toString() + "+";
@@ -157,13 +220,26 @@ class VerticalRestaurantCard extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        // Satır 2: Mesafe
+                        // Satır 2: Mesafe & Teslimat Süresi
                         Row(
                           children: [
                             Icon(Icons.location_on, color: Colors.grey.shade600, size: 14),
                             const SizedBox(width: 4),
                             Text(
-                              distance != null ? "${distance!.toStringAsFixed(1)} km" : "2.4 km", // Dummy mesafe
+                              actualDistance < 1.0
+                                  ? "${(actualDistance * 1000).toStringAsFixed(0)} m"
+                                  : "${actualDistance.toStringAsFixed(1)} km",
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Icon(Icons.access_time_rounded, color: Colors.grey.shade600, size: 14),
+                            const SizedBox(width: 4),
+                            Text(
+                              displayDeliveryTime,
                               style: TextStyle(
                                 color: Colors.grey.shade600,
                                 fontSize: 13,
@@ -173,7 +249,7 @@ class VerticalRestaurantCard extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        // Satır 3: Teslimat Süresi ve Min Tutar
+                        // Satır 3: Min Tutar
                         Row(
                           children: [
                             Container(
@@ -193,7 +269,7 @@ class VerticalRestaurantCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              "Min ${res.minOrderAmount} TMT",
+                              "${isRu ? 'Мин' : 'Min'} ${displayMinOrder.toStringAsFixed(0)} TMT",
                               style: const TextStyle(
                                 color: Colors.black87,
                                 fontSize: 13,

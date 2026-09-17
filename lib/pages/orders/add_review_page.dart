@@ -65,6 +65,7 @@ class _AddReviewPageState extends State<AddReviewPage> {
         'customerName': user.displayName ?? lang.get('unknown_customer'),
         'restaurantId': widget.restaurantId,
         'shop_id': widget.restaurantId,
+        'shopId': widget.restaurantId,
         'orderId': widget.orderId,
         'rating': _rating,
         'comment': _commentController.text.trim(),

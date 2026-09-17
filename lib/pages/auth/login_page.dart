@@ -108,7 +108,6 @@ class _LoginPageState extends State<LoginPage> {
                     letterSpacing: -0.8,
                   ),
                   children: const [
-                    TextSpan(text: "mugt", style: TextStyle(color: Colors.white)),
                     TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
                   ],
                 ),

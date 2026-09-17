@@ -14,38 +14,102 @@ class LiveSupportPage extends StatefulWidget {
   State<LiveSupportPage> createState() => _LiveSupportPageState();
 }
 
-class _LiveSupportPageState extends State<LiveSupportPage> {
+class _LiveSupportPageState extends State<LiveSupportPage>
+    with TickerProviderStateMixin {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final ChatService _chatService = ChatService();
   final User? currentUser = FirebaseAuth.instance.currentUser;
-  bool get isRu => Provider.of<LanguageProvider>(context, listen: false).isRu;
+
+  // We will simulate the operator typing based on recent message from user
+  final ValueNotifier<bool> _isOperatorTypingNotifier = ValueNotifier(false);
+  
+  late AnimationController _dot1Controller;
+  late AnimationController _dot2Controller;
+  late AnimationController _dot3Controller;
+
+  bool get isRu =>
+      Provider.of<LanguageProvider>(context, listen: false).isRu;
 
   @override
   void initState() {
     super.initState();
+
     if (currentUser != null) {
       _chatService.markAsRead(currentUser!.uid);
     }
+
+    _dot1Controller = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 450));
+    _dot2Controller = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 450));
+    _dot3Controller = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 450));
+        
+    _isOperatorTypingNotifier.addListener(() {
+      if (_isOperatorTypingNotifier.value) {
+        _startDotAnimations();
+      } else {
+        _stopDotAnimations();
+      }
+    });
+  }
+
+  void _startDotAnimations() {
+    _dot1Controller.repeat(reverse: true);
+    Future.delayed(const Duration(milliseconds: 150), () {
+      if (mounted) _dot2Controller.repeat(reverse: true);
+    });
+    Future.delayed(const Duration(milliseconds: 300), () {
+      if (mounted) _dot3Controller.repeat(reverse: true);
+    });
+  }
+
+  void _stopDotAnimations() {
+    _dot1Controller.stop();
+    _dot2Controller.stop();
+    _dot3Controller.stop();
   }
 
   void _sendMessage() async {
     final text = _messageController.text.trim();
     if (text.isEmpty || currentUser == null) return;
-
     _messageController.clear();
-    await _chatService.sendMessage(currentUser?.uid ?? 'guest', text, type: 'customer');
+    await _chatService.sendMessage(currentUser?.uid ?? 'guest', text,
+        type: 'customer');
     _scrollToBottom();
+    
+    // Simulate operator typing for demonstration, since we have no backend trigger yet
+    _isOperatorTypingNotifier.value = true;
+    _scrollToBottom();
+    Future.delayed(const Duration(seconds: 4), () {
+      if (mounted) {
+        _isOperatorTypingNotifier.value = false;
+      }
+    });
   }
 
   void _scrollToBottom() {
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    _scrollController.dispose();
+    _isOperatorTypingNotifier.dispose();
+    _dot1Controller.dispose();
+    _dot2Controller.dispose();
+    _dot3Controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -55,8 +119,12 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
 
     if (currentUser == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(isRu ? "mugt Поддержка" : "mugt Goldaw")),
-        body: Center(child: Text(isRu ? "Пожалуйста, войдите в аккаунт." : "Ulama girmegiňizi haýyş edýäris.")),
+        appBar: AppBar(title: const Text("Operator")),
+        body: Center(
+          child: Text(isRu
+              ? "Пожалуйста, войдите в аккаунт."
+              : "Ulama girmegiňizi haýyş edýäris."),
+        ),
       );
     }
 
@@ -65,17 +133,28 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
       appBar: AppBar(
         title: Column(
           children: [
-            Text(isRu ? "mugt Поддержка" : "mugt Goldaw", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            const Text(
+              "Operator",
+              style: TextStyle(
+                fontWeight: FontWeight.w400,
+                fontSize: 18,
+                letterSpacing: 0.5,
+              ),
+            ),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle),
+                  decoration: const BoxDecoration(
+                      color: Colors.green, shape: BoxShape.circle),
                 ),
                 const SizedBox(width: 4),
-                Text(isRu ? "В сети" : "Onlaýn", style: const TextStyle(fontSize: 12, color: Colors.green)),
+                Text(
+                  isRu ? "В сети" : "Onlaýn",
+                  style: const TextStyle(fontSize: 12, color: Colors.green),
+                ),
               ],
             ),
           ],
@@ -95,71 +174,160 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                final messages = snapshot.hasData ? snapshot.data!.docs : [];
+
+                if (messages.isEmpty) {
                   return Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.chat_outlined, size: 80, color: Colors.grey.shade300),
+                        Icon(Icons.chat_outlined,
+                            size: 80, color: Colors.grey.shade300),
                         const SizedBox(height: 16),
                         Text(
-                          isRu ? "Чем мы можем вам помочь?" : "Size nähili kömek edip bileris?",
-                          style: const TextStyle(color: Colors.grey, fontSize: 16),
+                          isRu
+                              ? "Чем мы можем вам помочь?"
+                              : "Size nähili kömek edip bileris?",
+                          style:
+                              const TextStyle(color: Colors.grey, fontSize: 16),
                         ),
                       ],
                     ),
                   );
                 }
 
-                final messages = snapshot.data!.docs;
-                
-                WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+                _scrollToBottom();
 
-                return ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-                  itemCount: messages.length,
-                  itemBuilder: (context, index) {
-                    final data = messages[index].data() as Map<String, dynamic>;
-                    final bool isMe = data['senderId'] == (currentUser?.uid ?? 'guest');
-                    final timestamp = data['timestamp'] as Timestamp?;
-                    
-                    return _buildMessageBubble(
-                      text: data['text'] ?? "",
-                      isMe: isMe,
-                      time: timestamp != null ? DateFormat('HH:mm').format(timestamp.toDate()) : "",
+                return ValueListenableBuilder<bool>(
+                  valueListenable: _isOperatorTypingNotifier,
+                  builder: (context, isOperatorTyping, _) {
+                    return ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 20),
+                      itemCount: messages.length + (isOperatorTyping ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        // Last item: admin typing dots
+                        if (isOperatorTyping && index == messages.length) {
+                          return _buildTypingIndicator();
+                        }
+                        final data = messages[index].data()
+                            as Map<String, dynamic>;
+                        final bool isMe = data['senderId'] ==
+                            (currentUser?.uid ?? 'guest');
+                        
+                        // If there is an admin message, cancel our fake typing indicator
+                        if (!isMe && isOperatorTyping) {
+                          Future.microtask(() => _isOperatorTypingNotifier.value = false);
+                        }
+
+                        final timestamp =
+                            data['timestamp'] as Timestamp?;
+                        return _buildMessageBubble(
+                          text: data['text'] ?? "",
+                          isMe: isMe,
+                          time: timestamp != null
+                              ? DateFormat('HH:mm')
+                                  .format(timestamp.toDate())
+                              : "",
+                        );
+                      },
                     );
                   },
                 );
               },
             ),
           ),
-          _buildInputArea(),
+          _buildInputArea(isRu),
         ],
       ),
     );
   }
 
-  Widget _buildMessageBubble({required String text, required bool isMe, required String time}) {
+  /// Animated three-dot typing indicator (left-aligned, admin's side)
+  Widget _buildTypingIndicator() {
+    return Align(
+      alignment: Alignment.centerLeft, // Admin side
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+            bottomLeft: Radius.circular(0),
+            bottomRight: Radius.circular(20),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 5,
+              offset: const Offset(0, 2),
+            )
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildBouncingDot(_dot1Controller),
+            const SizedBox(width: 5),
+            _buildBouncingDot(_dot2Controller),
+            const SizedBox(width: 5),
+            _buildBouncingDot(_dot3Controller),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBouncingDot(AnimationController controller) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        return Transform.translate(
+          offset: Offset(0, -5 * controller.value),
+          child: Container(
+            width: 7,
+            height: 7,
+            decoration: const BoxDecoration(
+              color: Color(0xFF5D24C6), // Purple dots
+              shape: BoxShape.circle,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMessageBubble(
+      {required String text, required bool isMe, required String time}) {
+    // Both sides white text
+    const textColor = Colors.white;
+    final timeColor = Colors.white.withValues(alpha: 0.65);
+
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.75),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: isMe ? AppColors.primary : Colors.white,
+          color: isMe ? AppColors.primary : const Color(0xFF4A2F7C),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(20),
             topRight: const Radius.circular(20),
-            bottomLeft: Radius.circular(isMe ? 20 : 0),
-            bottomRight: Radius.circular(isMe ? 0 : 20),
+            bottomLeft: Radius.circular(isMe ? 20 : 4),
+            bottomRight: Radius.circular(isMe ? 4 : 20),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 5,
-              offset: const Offset(0, 2),
+              color: Colors.black.withValues(alpha: 0.07),
+              blurRadius: 6,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -168,18 +336,17 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
           children: [
             Text(
               text,
-              style: TextStyle(
-                color: AppColors.textPrimary,
+              style: const TextStyle(
+                color: textColor,
                 fontSize: 15,
+                fontFamily: 'Inter',
+                fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               time,
-              style: TextStyle(
-                color: isMe ? AppColors.textPrimary.withOpacity(0.6) : Colors.grey,
-                fontSize: 10,
-              ),
+              style: TextStyle(color: timeColor, fontSize: 10),
             ),
           ],
         ),
@@ -187,20 +354,26 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
     );
   }
 
-  Widget _buildInputArea() {
+  Widget _buildInputArea(bool isRu) {
+    // If keyboard is open, viewInsets.bottom > 0, so small padding.
+    // If closed, add padding to clear the wavy bottom nav bar.
+    final bottomPadding = MediaQuery.of(context).viewInsets.bottom > 0 ? 16.0 : 100.0;
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.only(left: 16, right: 16, top: 12, bottom: bottomPadding),
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             offset: const Offset(0, -2),
             blurRadius: 10,
-          ),
+          )
         ],
       ),
       child: SafeArea(
+        top: false,
+        bottom: false,
         child: Row(
           children: [
             Expanded(
@@ -209,11 +382,12 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
                 decoration: BoxDecoration(
                   color: const Color(0xFFF5F5F7),
                   borderRadius: BorderRadius.circular(25),
+                  border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
                 ),
                 child: TextField(
                   controller: _messageController,
-                  decoration: InputDecoration(
-                    hintText: isRu ? "Напишите сообщение..." : "Hatyňyzy ýazyň...",
+                  decoration: const InputDecoration(
+                    hintText: "", // Empty string to hide hint
                     border: InputBorder.none,
                   ),
                   onSubmitted: (_) => _sendMessage(),
@@ -229,7 +403,8 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
                   color: AppColors.primary,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.send, color: Colors.white, size: 20),
+                child:
+                    const Icon(Icons.send, color: Colors.white, size: 20),
               ),
             ),
           ],
@@ -237,12 +412,4 @@ class _LiveSupportPageState extends State<LiveSupportPage> {
       ),
     );
   }
-
-  @override
-  void dispose() {
-    _messageController.dispose();
-    _scrollController.dispose();
-    super.dispose();
-  }
 }
-

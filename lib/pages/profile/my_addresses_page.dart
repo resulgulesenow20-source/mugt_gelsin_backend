@@ -134,14 +134,19 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                             ],
                           ),
                         ),
-                        // Wavy shape overlay at the bottom of the map
+                        // Rounded sheet transition overlay at the bottom of the banner
                         Positioned(
                           bottom: -1,
                           left: 0,
                           right: 0,
-                          child: CustomPaint(
-                            size: Size(MediaQuery.of(context).size.width, 36),
-                            painter: WavyHeaderPainter(),
+                          height: 24,
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFF3EDFA),
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(24),
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -153,35 +158,82 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                 SliverToBoxAdapter(
                   child: Column(
                     children: [
+                      const SizedBox(height: 10),
                       // Fast delivery pill
-                      Transform.translate(
-                        offset: const Offset(0, -18),
-                        child: Center(
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFD500), // Vibrant yellow
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFFFD500).withValues(alpha: 0.35),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.bolt_rounded, size: 20, color: Color(0xFF2B0F6B)),
+                              const SizedBox(width: 8),
+                              Text(
+                                langProvider.translate('choose_for_fast_delivery'),
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  color: Color(0xFF2B0F6B),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      
+                      // ➕ Add new address button (Moved to top!)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                        child: InkWell(
+                          onTap: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const AddAddressPage()),
+                            );
+                            if (context.mounted) {
+                              addressProvider.fetchAddresses();
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(30),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                            padding: const EdgeInsets.symmetric(vertical: 15),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFFD500), // Vibrant yellow
-                              borderRadius: BorderRadius.circular(24),
+                              color: const Color(0xFFFDF0D5), // Soft yellowish background
+                              borderRadius: BorderRadius.circular(30),
+                              border: Border.all(color: const Color(0xFFFFD500), width: 1.5),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFFFFD500).withValues(alpha: 0.4),
+                                  color: const Color(0xFFFFD500).withValues(alpha: 0.25),
                                   blurRadius: 10,
-                                  offset: const Offset(0, 4),
+                                  offset: const Offset(0, 3),
                                 ),
                               ],
                             ),
                             child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.bolt_rounded, size: 20, color: Color(0xFF2B0F6B)),
+                                const Icon(Icons.add_rounded, color: Color(0xFF2E1A47), size: 22),
                                 const SizedBox(width: 8),
                                 Text(
-                                  langProvider.translate('choose_for_fast_delivery'),
+                                  langProvider.translate('add_new_address').replaceAll(RegExp(r'^\+\s*'), ''),
                                   style: const TextStyle(
                                     fontFamily: 'Inter',
-                                    color: Color(0xFF2B0F6B),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
+                                    color: Color(0xFF2E1A47),
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
                                   ),
                                 ),
                               ],
@@ -189,7 +241,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 18),
                       
                       // Addresses list
                       if (addressProvider.addresses.isEmpty)
@@ -204,53 +256,10 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                           ),
                         ),
                           
-                        const SizedBox(height: 24),
-                        
-                        // Add new address button
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 40.0),
-                          child: InkWell(
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (context) => const AddAddressPage()),
-                            ),
-                            borderRadius: BorderRadius.circular(30),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFDF0D5), // Soft yellowish background
-                                borderRadius: BorderRadius.circular(30),
-                                border: Border.all(color: const Color(0xFFFFD500).withValues(alpha: 0.5), width: 1.5),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: const Color(0xFF2E1A47), width: 1.5, style: BorderStyle.none), 
-                                    ),
-                                    child: const Icon(Icons.add, color: Color(0xFF2E1A47), size: 18),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    langProvider.translate('add_new_address'),
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      color: Color(0xFF2E1A47),
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 60),
-                      ],
-                    ),
+                      const SizedBox(height: 40),
+                    ],
                   ),
+                ),
               ],
             ),
     );
@@ -394,22 +403,58 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                 
                 const SizedBox(width: 8),
 
-                // Right side: Trash Delete Button & Selection Checkmark
+                // Right side: Edit Button, Trash Delete Button & Selection Checkmark
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // ✏️ Edit Address Button
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => AddAddressPage(existingAddress: address),
+                            ),
+                          );
+                          if (context.mounted) {
+                            provider.fetchAddresses();
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEDE9FE),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: const Color(0xFFDDD6FE),
+                              width: 1,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.edit_outlined,
+                            color: Color(0xFF5D3EBC),
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     // Trash Delete Button
                     Material(
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: () => _showDeleteAddressDialog(context, address, provider, lang),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(10),
                         child: Container(
-                          width: 36,
-                          height: 36,
+                          width: 34,
+                          height: 34,
                           decoration: BoxDecoration(
                             color: const Color(0xFFFFEBEB),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: const Color(0xFFFFCDD2),
                               width: 1,
@@ -418,16 +463,16 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                           child: const Icon(
                             Icons.delete_outline_rounded,
                             color: Color(0xFFE53935),
-                            size: 20,
+                            size: 18,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     // Selection Radio / Check
                     Container(
-                      width: 28,
-                      height: 28,
+                      width: 26,
+                      height: 26,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: isSelected ? const Color(0xFFFFD500) : Colors.transparent,
@@ -437,7 +482,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                         ),
                       ),
                       child: isSelected 
-                          ? const Icon(Icons.check, color: Color(0xFF2E1A47), size: 18)
+                          ? const Icon(Icons.check, color: Color(0xFF2E1A47), size: 16)
                           : null,
                     ),
                   ],
@@ -602,45 +647,4 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
       ),
     );
   }
-}
-
-class WavyTopClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    var path = Path();
-    path.moveTo(0, size.height);
-    path.lineTo(0, 15);
-    
-    path.quadraticBezierTo(size.width * 0.25, -5, size.width * 0.5, 10);
-    path.quadraticBezierTo(size.width * 0.75, 25, size.width, 15);
-    
-    path.lineTo(size.width, size.height);
-    path.close();
-    return path;
-  }
-
-  @override
-  bool shouldReclip(CustomClipper<Path> oldClipper) => true;
-}
-
-class WavyHeaderPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFFF9F7FC)
-      ..style = PaintingStyle.fill;
-
-    final path = Path();
-    path.moveTo(0, size.height);
-    path.lineTo(0, 15);
-    path.quadraticBezierTo(size.width * 0.25, -5, size.width * 0.5, 10);
-    path.quadraticBezierTo(size.width * 0.75, 25, size.width, 15);
-    path.lineTo(size.width, size.height);
-    path.close();
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

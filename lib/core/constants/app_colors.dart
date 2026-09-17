@@ -8,7 +8,7 @@ class AppColors {
   static const Color secondary = Color(0xFF1A1A1A); // Deeper black for better contrast
   
   // ✅ Lively / Premium UI Colors
-  static const Color background = Color(0xFFF4F5F7); // Daha griye yakın modern arka plan rengi
+  static const Color background = Color(0xFFF2F4F7); // 1 tık daha beyaz/aydınlık ve ferah arka plan rengi
   static const Color surface = Colors.white;
   static const Color surfaceSubtle = Color(0xFFF3F4F6);
   

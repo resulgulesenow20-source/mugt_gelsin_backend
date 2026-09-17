@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mugut_gelsin/models/review_model.dart';
-import 'package:mugut_gelsin/core/constants/app_colors.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 
@@ -59,8 +57,8 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
       appBar: AppBar(
         title: Text(
           widget.restaurantName.isNotEmpty 
-              ? (isRu ? "Все отзывы (${widget.restaurantName})" : "Ähli synlar (${widget.restaurantName})")
-              : (isRu ? "Все отзывы" : "Ähli synlar"),
+              ? (isRu ? "Все комментарии (${widget.restaurantName})" : "Ähli komentariýalar (${widget.restaurantName})")
+              : (isRu ? "Все комментарии" : "Ähli komentariýalar"),
           style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white, fontSize: 16),
         ),
         centerTitle: true,
@@ -77,7 +75,7 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
         iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: !_hasValidIds
-          ? Center(child: Text(isRu ? "Отзывы не найдены." : "Syn tapylmady."))
+          ? Center(child: Text(isRu ? "Комментарии не найдены." : "Komentariýa tapylmady."))
           : StreamBuilder<QuerySnapshot>(
               stream: _reviewsStream,
               builder: (context, snapshot) {
@@ -92,7 +90,7 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
                 if (docs.isEmpty) {
                   return Center(
                     child: Text(
-                      isRu ? "Отзывов пока нет." : "Heniz syn ýazylmady.",
+                      isRu ? "Комментариев пока нет." : "Heniz komentariýa ýazylmady.",
                       style: const TextStyle(color: Colors.grey, fontSize: 16),
                     ),
                   );
@@ -132,9 +130,9 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 4)),
         ],
-        border: Border.all(color: Colors.grey.withOpacity(0.08), width: 1),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.08), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,16 +161,36 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF56AA86).withOpacity(0.1),
+                  color: review.rating >= 4.0
+                      ? const Color(0xFFECFDF5)
+                      : (review.rating >= 3.0 ? const Color(0xFFFEF3C7) : const Color(0xFFFEF2F2)),
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: review.rating >= 4.0
+                        ? const Color(0xFFA7F3D0)
+                        : (review.rating >= 3.0 ? const Color(0xFFFDE68A) : const Color(0xFFFECACA)),
+                    width: 0.8,
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+                    Icon(
+                      Icons.star_rounded,
+                      color: review.rating >= 4.0
+                          ? const Color(0xFF059669)
+                          : (review.rating >= 3.0 ? const Color(0xFFD97706) : const Color(0xFFDC2626)),
+                      size: 18,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       review.rating.toStringAsFixed(1),
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF56AA86)),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: review.rating >= 4.0
+                            ? const Color(0xFF059669)
+                            : (review.rating >= 3.0 ? const Color(0xFFD97706) : const Color(0xFFDC2626)),
+                      ),
                     ),
                   ],
                 ),
@@ -190,12 +208,54 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
               _buildSmallRatingItem(Provider.of<LanguageProvider>(context, listen: false).selectedLang == 'RU' ? "Сервис" : "Hyzmaty", review.serviceRating),
             ],
           ),
+
+          if (review.tags.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: review.tags.map((tag) {
+                final isPositive = review.rating >= 4.0;
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isPositive ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: isPositive ? const Color(0xFFA7F3D0) : const Color(0xFFFECACA),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isPositive ? Icons.check_rounded : Icons.info_outline_rounded,
+                        size: 12,
+                        color: isPositive ? const Color(0xFF059669) : const Color(0xFFDC2626),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        tag,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: isPositive ? const Color(0xFF065F46) : const Color(0xFF991B1B),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
           const SizedBox(height: 12),
 
-          Text(
-            review.comment,
-            style: const TextStyle(color: Colors.black87, fontSize: 14, height: 1.5, fontWeight: FontWeight.w500),
-          ),
+          if (review.comment.trim().isNotEmpty)
+            Text(
+              review.comment,
+              style: const TextStyle(color: Colors.black87, fontSize: 14, height: 1.5, fontWeight: FontWeight.w500),
+            ),
           
           if (review.reply != null && review.reply!.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -203,9 +263,9 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF56AA86).withOpacity(0.05),
+                color: const Color(0xFF56AA86).withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF56AA86).withOpacity(0.1)),
+                border: Border.all(color: const Color(0xFF56AA86).withValues(alpha: 0.1)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

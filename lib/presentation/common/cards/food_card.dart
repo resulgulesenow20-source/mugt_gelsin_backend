@@ -231,17 +231,9 @@ class FoodCard extends StatelessWidget {
                               const Icon(Icons.access_time_rounded, size: 11, color: Colors.grey),
                               const SizedBox(width: 3),
                               Text(
-                                langProvider.selectedLang == 'RU' ? "30-40 мин" : "30-40 min",
-                                style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
-                              ),
-                              const Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 4),
-                                child: Text("•", style: TextStyle(color: Colors.grey, fontSize: 10)),
-                              ),
-                              const Icon(Icons.local_fire_department_outlined, size: 11, color: Colors.grey),
-                              const SizedBox(width: 3),
-                              Text(
-                                "425 kcal",
+                                (deliveryTime != null && deliveryTime!.isNotEmpty)
+                                    ? deliveryTime!
+                                    : (langProvider.selectedLang == 'RU' ? "30-40 мин" : "30-40 dk"),
                                 style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
                               ),
                               const Spacer(),

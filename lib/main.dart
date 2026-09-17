@@ -28,6 +28,12 @@ final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<Scaffol
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  // Yana çevrilmeyi engelle - Dikey yöne kilitle
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+  
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent, // Mavi başlıklı tasarım için şeffaf
@@ -96,14 +102,69 @@ class MugutGelsinApp extends StatelessWidget {
       theme: AppTheme.lightTheme,
       scrollBehavior: const AppScrollBehavior(),
       builder: (context, child) {
-        // Clamp text scale to prevent OS system font scaling from distorting the UI on different phones
         final mediaQuery = MediaQuery.of(context);
+        final isLandscapeOnPhone = mediaQuery.size.width > mediaQuery.size.height && mediaQuery.size.height < 550;
+
+        // Clamp text scale to prevent OS system font scaling from distorting the UI on different phones
         final clampedMediaQuery = mediaQuery.copyWith(
           textScaler: mediaQuery.textScaler.clamp(
             minScaleFactor: 0.9,
             maxScaleFactor: 1.1,
           ),
         );
+
+        if (isLandscapeOnPhone) {
+          return Directionality(
+            textDirection: TextDirection.ltr,
+            child: Scaffold(
+              backgroundColor: const Color(0xFF2B0F6B),
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.12),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.screen_lock_portrait_rounded,
+                          color: Color(0xFFFFD500),
+                          size: 48,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        "Telefonuňyzy dik tutuň",
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        "Lütfen cihazınızı dikey tutunuz\nПожалуйста, поверните устройство вертикально",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          color: Colors.white.withOpacity(0.75),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
 
         return MediaQuery(
           data: clampedMediaQuery,

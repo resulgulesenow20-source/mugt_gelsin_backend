@@ -4,7 +4,6 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
-import '../../core/constants/app_colors.dart';
 import '../../utils/geocoding_helper.dart';
 import '../../providers/language_provider.dart';
 
@@ -43,10 +42,11 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
   ];
 
   final List<String> _tileUrls = [
-    'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
-    'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',  // OSM Standard – ücretsiz, API anahtarsız
+    'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', // OSM Humanitarian – açık ve ferah
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', // Uydu görüntüsü
   ];
+
 
   @override
   void initState() {
@@ -272,7 +272,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
                       setState(() => _isMoving = true);
                       _pinAnimController.forward();
                     }
-                    _currentPosition = position.center!;
+                    _currentPosition = position.center;
                   }
                 },
                 onMapEvent: (event) {
@@ -418,7 +418,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
                           padding: const EdgeInsets.all(8),
                           shrinkWrap: true,
                           itemCount: options.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFF3F4F6)),
+                          separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF3F4F6)),
                           itemBuilder: (context, index) {
                             final option = options.elementAt(index);
                             return ListTile(
@@ -534,7 +534,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
             // Right Control Buttons (Map Layer Toggle, Zoom In, Zoom Out, GPS Locate)
             Positioned(
               right: 16,
-              bottom: 270,
+              bottom: MediaQuery.of(context).padding.bottom + 310,
               child: Column(
                 children: [
                   // Map Style Layer Toggle (Vector / Satellite)
@@ -638,7 +638,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
             Positioned(
               left: 16,
               right: 16,
-              bottom: 24,
+              bottom: MediaQuery.of(context).padding.bottom + 16,
               child: Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -727,7 +727,36 @@ class _LocationPickerPageState extends State<LocationPickerPage> with SingleTick
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 10),
+                    // Bina/Kat/Daire hatırlatması
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF5F3FF),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFDDD6FE), width: 1),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.info_outline_rounded, color: Color(0xFF5D24C6), size: 16),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              isRu
+                                  ? "Укажите номер дома, этаж и квартиру на следующем экране"
+                                  : "Bina belgisini, gatyny we öý belgisini indiki ekranda giriziň",
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF5D24C6),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
 
                     // Confirm Location Button
                     GestureDetector(

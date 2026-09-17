@@ -51,6 +51,11 @@ class OrderModel {
   final double? discountAmount;
   final String? couponCode;
   final String? note;
+  final String? district;
+  final String? city;
+  final String? buildingNo;
+  final String? floor;
+  final String? doorNo;
 
   OrderModel({
     required this.id,
@@ -69,6 +74,11 @@ class OrderModel {
     this.discountAmount,
     this.couponCode,
     this.note,
+    this.district,
+    this.city,
+    this.buildingNo,
+    this.floor,
+    this.doorNo,
   });
 
   factory OrderModel.fromFirestore(Map<String, dynamic> data, String id) {
@@ -91,6 +101,11 @@ class OrderModel {
       discountAmount: (data['discountAmount'] ?? 0).toDouble(),
       couponCode: data['couponCode'],
       note: data['note'],
+      district: data['district']?.toString(),
+      city: data['city']?.toString(),
+      buildingNo: data['buildingNo']?.toString(),
+      floor: data['floor']?.toString(),
+      doorNo: data['doorNo']?.toString(),
     );
   }
 

@@ -94,8 +94,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 letterSpacing: -0.5,
               ),
               children: const [
-                TextSpan(text: "mugt", style: TextStyle(color: Color(0xFF2B0F6B))),
-                TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFE5A800))),
+                TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFF2B0F6B))),
               ],
             ),
           ),

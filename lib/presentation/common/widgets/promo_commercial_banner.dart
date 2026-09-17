@@ -28,7 +28,7 @@ const List<PromoSceneData> kDefaultPromoScenes = [
   // 1. BURGER RESTORAN
   PromoSceneData(
     tag: "🍔 BURGER HOUSE",
-    title: "Mugt Gelsin-de\nmugt gelen burger\nsargyt et!",
+    title: "Gelsin-de\nmugt gelen burger\nsargyt et!",
     subtitle: "100% arassa et, erän peýnir bilen",
     imagePath: "assets/images/hamburger.png",
     ctaText: "Burger Sargyt Et",
@@ -39,7 +39,7 @@ const List<PromoSceneData> kDefaultPromoScenes = [
   // 2. PIZZA RESTORAN
   PromoSceneData(
     tag: "🍕 DOMINO'S PIZZA",
-    title: "Mugt Gelsin-de\nbol peýnirli pizza\nsargyt et!",
+    title: "Gelsin-de\nbol peýnirli pizza\nsargyt et!",
     subtitle: "Inçejik hamyry, bol mozarella",
     imagePath: "assets/images/pizzaze.png",
     ctaText: "Pizza Sargyt Et",
@@ -50,7 +50,7 @@ const List<PromoSceneData> kDefaultPromoScenes = [
   // 3. DÖNER RESTORAN
   PromoSceneData(
     tag: "🌯 HATAY DÖNER",
-    title: "Mugt Gelsin-de\nyörite sously döner\nsargyt et!",
+    title: "Gelsin-de\nyörite sously döner\nsargyt et!",
     subtitle: "Fransuz hamyrynda lüle lezzeti",
     imagePath: "assets/images/frans_doneri.png",
     ctaText: "Döner Sargyt Et",
@@ -61,7 +61,7 @@ const List<PromoSceneData> kDefaultPromoScenes = [
   // 4. KEBAP & MANGAL
   PromoSceneData(
     tag: "🍢 MANGAL & KEBAP",
-    title: "Mugt Gelsin-de\nkömürde bişen kebap\nsargyt et!",
+    title: "Gelsin-de\nkömürde bişen kebap\nsargyt et!",
     subtitle: "Yssy lüle, şaşlyk we etli çörek",
     imagePath: "assets/images/kepapze.png",
     ctaText: "Kebap Sargyt Et",
@@ -72,7 +72,7 @@ const List<PromoSceneData> kDefaultPromoScenes = [
   // 5. FAST FOOD & GAMBURGER
   PromoSceneData(
     tag: "👑 MEGA KOMBO",
-    title: "Mugt Gelsin-de\ndoly porsion gamburger\nsargyt et!",
+    title: "Gelsin-de\ndoly porsion gamburger\nsargyt et!",
     subtitle: "Çıtır kartoşka we salkyn içgi bilen",
     imagePath: "assets/images/balkan_gamburger.png",
     ctaText: "Kombo Sargyt Et",
@@ -85,7 +85,7 @@ const List<PromoSceneData> kDefaultPromoScenesRu = [
   // 1. BURGER RESTORAN
   PromoSceneData(
     tag: "🍔 BURGER HOUSE",
-    title: "В Mugt Gelsin\nзакажи сочный\nбургер с доставкой!",
+    title: "В Gelsin\nзакажи сочный\nбургер с доставкой!",
     subtitle: "100% свежее мясо с нежным сыром",
     imagePath: "assets/images/hamburger.png",
     ctaText: "Заказать бургер",
@@ -96,7 +96,7 @@ const List<PromoSceneData> kDefaultPromoScenesRu = [
   // 2. PIZZA RESTORAN
   PromoSceneData(
     tag: "🍕 DOMINO'S PIZZA",
-    title: "В Mugt Gelsin\nзакажи горячую\nпиццу с сыром!",
+    title: "В Gelsin\nзакажи горячую\nпиццу с сыром!",
     subtitle: "Тонкое тесто, много моцареллы",
     imagePath: "assets/images/pizzaze.png",
     ctaText: "Заказать пиццу",
@@ -107,7 +107,7 @@ const List<PromoSceneData> kDefaultPromoScenesRu = [
   // 3. DÖNER RESTORAN
   PromoSceneData(
     tag: "🌯 HATAY DÖNER",
-    title: "В Mugt Gelsin\nзакажи донер\nс соусом и мясом!",
+    title: "В Gelsin\nзакажи донер\nс соусом и мясом!",
     subtitle: "Во французском багете с люля-кебабом",
     imagePath: "assets/images/frans_doneri.png",
     ctaText: "Заказать донер",
@@ -118,7 +118,7 @@ const List<PromoSceneData> kDefaultPromoScenesRu = [
   // 4. KEBAP & MANGAL
   PromoSceneData(
     tag: "🍢 МАНГАЛ И КЕБАБ",
-    title: "В Mugt Gelsin\nзакажи кебаб\nна углях!",
+    title: "В Gelsin\nзакажи кебаб\nна углях!",
     subtitle: "Горячий люля, шашлык и свежий хлеб",
     imagePath: "assets/images/kepapze.png",
     ctaText: "Заказать кебаб",
@@ -129,7 +129,7 @@ const List<PromoSceneData> kDefaultPromoScenesRu = [
   // 5. FAST FOOD & GAMBURGER
   PromoSceneData(
     tag: "👑 МЕГА КОМБО",
-    title: "В Mugt Gelsin\nзакажи комбо\nс бургером!",
+    title: "В Gelsin\nзакажи комбо\nс бургером!",
     subtitle: "С хрустящей картошкой и напитком",
     imagePath: "assets/images/balkan_gamburger.png",
     ctaText: "Заказать комбо",
