@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../providers/coupon_provider.dart';
+import '../../providers/cart_provider.dart';
 import '../../providers/language_provider.dart';
 import '../../models/coupon_model.dart';
 import '../../core/constants/app_colors.dart';
+import '../cart/checkout_page.dart';
 
 class CouponsPage extends StatefulWidget {
   const CouponsPage({super.key});
@@ -43,7 +46,7 @@ class _CouponsPageState extends State<CouponsPage> {
       body: Consumer<CouponProvider>(
         builder: (context, provider, child) {
           if (provider.isLoading) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator(color: AppColors.primary));
           }
 
           if (provider.coupons.isEmpty) {
@@ -76,6 +79,7 @@ class _CouponsPageState extends State<CouponsPage> {
     final bool isExpired = coupon.isExpired;
     final bool isUsed = coupon.isUsed;
     final bool isDisabled = isExpired || isUsed;
+    final cart = context.watch<CartProvider>();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -181,30 +185,74 @@ class _CouponsPageState extends State<CouponsPage> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                isRu ? "Скопировать код" : "Kody göçür",
-                                style: const TextStyle(fontSize: 10, color: Colors.grey),
-                              ),
-                              Text(
-                                coupon.code,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: isDisabled ? Colors.grey : AppColors.textPrimary,
-                                  letterSpacing: 1.2,
+                          InkWell(
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: coupon.code));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(isRu ? "Код ${coupon.code} скопирован!" : "${coupon.code} kody göçürildi!"),
+                                  backgroundColor: const Color(0xFF2B0F6B),
+                                  duration: const Duration(seconds: 2),
+                                  behavior: SnackBarBehavior.floating,
                                 ),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        isRu ? "Скопировать код" : "Kody göçür",
+                                        style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      const Icon(Icons.copy_rounded, size: 11, color: Colors.grey),
+                                    ],
+                                  ),
+                                  Text(
+                                    coupon.code,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      color: isDisabled ? Colors.grey : AppColors.textPrimary,
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                          Text(
-                            "${isRu ? 'До' : 'Möhleti'}: ${DateFormat('dd.MM.yyyy').format(coupon.expiryDate)}",
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isExpired ? Colors.red : Colors.grey,
                             ),
                           ),
+                          if (!isDisabled && cart.items.isNotEmpty)
+                            ElevatedButton(
+                              onPressed: () {
+                                Clipboard.setData(ClipboardData(text: coupon.code));
+                                Navigator.of(context, rootNavigator: true).push(
+                                  MaterialPageRoute(builder: (context) => const CheckoutPage()),
+                                );
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF2B0F6B),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              child: Text(
+                                isRu ? "Применить" : "Ulan",
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            )
+                          else
+                            Text(
+                              "${isRu ? 'До' : 'Möhleti'}: ${DateFormat('dd.MM.yyyy').format(coupon.expiryDate)}",
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isExpired ? Colors.red : Colors.grey,
+                              ),
+                            ),
                         ],
                       ),
                     ],

@@ -1,4 +1,4 @@
-package com.company.mugut_gelsin
+package com.gelsin.app
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -42,4 +42,3 @@ class MainActivity : FlutterActivity() {
         }
     }
 }
-

@@ -8,8 +8,8 @@ class RegionProvider with ChangeNotifier {
   List<Region> _regions = [];
   bool _isLoading = false;
   bool _isInitialized = false;
-  String? _selectedGuestRegion;
-  String? _selectedGuestDistrict;
+  String? _selectedGuestRegion = 'Balkan';
+  String? _selectedGuestDistrict = 'Balkanabat';
 
   List<Region> get regions => _regions;
   bool get isLoading => _isLoading;
@@ -24,13 +24,27 @@ class RegionProvider with ChangeNotifier {
   Future<void> loadGuestRegion() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      _selectedGuestRegion = prefs.getString('selectedGuestRegion');
-      _selectedGuestDistrict = prefs.getString('selectedGuestDistrict');
+      final savedRegion = prefs.getString('selectedGuestRegion');
+      final savedDistrict = prefs.getString('selectedGuestDistrict');
+
+      // ✅ Varsayılan her zaman Balkan / Balkanabat olsun (Aşgabat kalıntısı varsa temizle)
+      if (savedRegion == null || savedRegion.isEmpty || savedRegion == 'Aşgabat' || savedRegion == 'Aşkabat') {
+        _selectedGuestRegion = 'Balkan';
+        _selectedGuestDistrict = 'Balkanabat';
+        await prefs.setString('selectedGuestRegion', 'Balkan');
+        await prefs.setString('selectedGuestDistrict', 'Balkanabat');
+      } else {
+        _selectedGuestRegion = savedRegion;
+        _selectedGuestDistrict = savedDistrict ?? 'Balkanabat';
+      }
       _isInitialized = true;
       notifyListeners();
     } catch (e) {
       debugPrint("Error loading guest region: $e");
+      _selectedGuestRegion = 'Balkan';
+      _selectedGuestDistrict = 'Balkanabat';
       _isInitialized = true;
+      notifyListeners();
     }
   }
 
@@ -53,6 +67,14 @@ class RegionProvider with ChangeNotifier {
   }
 
   final List<Region> _dummyRegions = [
+    Region(id: 'balkan', name: 'Balkan', districts: [
+      'Balkanabat',
+      'Türkmenbaşy',
+      'Serdar',
+      'Bereket',
+      'Etrek',
+      'Magtymguly',
+    ]),
     Region(id: 'ashgabat', name: 'Aşgabat', districts: [
       'Bagtyýarlyk',
       'Berkararlyk',
@@ -66,13 +88,6 @@ class RegionProvider with ChangeNotifier {
       'Kaka',
       'Sarahs',
       'Tejen',
-    ]),
-    Region(id: 'balkan', name: 'Balkan', districts: [
-      'Balkanabat',
-      'Serdar',
-      'Bereket',
-      'Etrek',
-      'Magtymguly',
     ]),
     Region(id: 'mary', name: 'Mary', districts: [
       'Mary',

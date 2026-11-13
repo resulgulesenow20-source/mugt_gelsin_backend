@@ -36,7 +36,7 @@ class DailyOfferWidget extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     "GÜNÜŇ TEKLIBI",
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.nunito(
                       color: Colors.white,
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
@@ -47,7 +47,7 @@ class DailyOfferWidget extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 "Iň gowy tagamlar\niň gowy bahada!",
-                style: GoogleFonts.inter(
+                style: GoogleFonts.nunito(
                   color: Colors.white.withValues(alpha: 0.9),
                   fontSize: 10,
                   height: 1.3,
@@ -66,7 +66,7 @@ class DailyOfferWidget extends StatelessWidget {
                   children: [
                     Text(
                       "GÖR",
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.nunito(
                         color: const Color(0xFF2B0F6B), // Purple
                         fontSize: 10,
                         fontWeight: FontWeight.bold,

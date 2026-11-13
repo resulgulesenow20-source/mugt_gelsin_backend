@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:mugut_gelsin/core/constants/app_colors.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mugut_gelsin/providers/cart_provider.dart';
@@ -15,6 +16,11 @@ import 'package:mugut_gelsin/models/campaign_model.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:mugut_gelsin/services/analytics_service.dart';
+import 'package:mugut_gelsin/providers/coupon_provider.dart';
+import 'package:mugut_gelsin/models/coupon_model.dart';
+import 'package:mugut_gelsin/providers/lucky_reward_provider.dart';
+import 'package:mugut_gelsin/models/restaurant_model.dart';
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({super.key});
 
@@ -35,6 +41,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   bool _isCheckingCoupon = false;
   bool _useWalletBalance = false;
   double _discountAmount = 0.0;
+  Restaurant? _restaurant;
 
   @override
   void dispose() {
@@ -48,11 +55,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
   @override
   void initState() {
     super.initState();
+    AnalyticsService.trackScreen("Sipariş Onay & Ödeme", detail: "Adres ve ödeme yöntemi seçiyor");
     // Sayfa açıldığında adresleri yükle
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<AddressProvider>().fetchAddresses();
       context.read<PaymentProvider>().fetchCards();
       
+      final cart = context.read<CartProvider>();
+      _loadRestaurant(cart.restaurantId, cart.restaurantName);
+
       // Varsayılan verileri AuthProvider'dan alıp dolduralım
       final auth = context.read<app_auth.AuthProvider>();
       if (auth.userData?['name'] != null && auth.userData?['name'] != 'Kullanıcı') {
@@ -64,9 +75,45 @@ class _CheckoutPageState extends State<CheckoutPage> {
     });
   }
 
-  Future<void> _applyCoupon(CartProvider cart, LanguageProvider lang) async {
-    final code = _couponController.text.trim().toUpperCase();
+  Future<void> _loadRestaurant(String? resId, String? resName) async {
+    try {
+      final resList = await ApiService().fetchRestaurants();
+      Restaurant? found;
+      if (resId != null && resId.isNotEmpty) {
+        try {
+          found = resList.firstWhere((r) => r.id == resId || r.docId == resId);
+        } catch (_) {}
+      }
+      if (found == null && resName != null && resName.isNotEmpty) {
+        try {
+          found = resList.firstWhere((r) => r.name.toLowerCase() == resName.toLowerCase());
+        } catch (_) {}
+      }
+      if (mounted && found != null) {
+        setState(() => _restaurant = found);
+      }
+    } catch (e) {
+      debugPrint("CheckoutPage: error loading restaurant: $e");
+    }
+  }
+
+  double _getRestaurantOfferDiscount(double subtotal) {
+    if (_restaurant == null) return 0.0;
+    return _restaurant!.calculateOfferDiscount(subtotal);
+  }
+
+  void _removeCoupon() {
+    setState(() {
+      _couponController.clear();
+      _appliedCampaign = null;
+      _discountAmount = 0.0;
+    });
+  }
+
+  Future<void> _applyCoupon(CartProvider cart, LanguageProvider lang, [String? directCode]) async {
+    final code = (directCode ?? _couponController.text).trim().toUpperCase();
     if (code.isEmpty) return;
+    _couponController.text = code;
 
     setState(() => _isCheckingCoupon = true);
 
@@ -107,7 +154,63 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text("${lang.get('coupon_applied')} 5.00 TMT"),
-              backgroundColor: Colors.green,
+              backgroundColor: const Color(0xFF10B981),
+            ),
+          );
+        }
+        return;
+      }
+
+      if (code == 'MUGT20') {
+        final double discount = cart.totalPrice * 0.20;
+        setState(() {
+          _appliedCampaign = Campaign(
+            id: 'mugt20',
+            shopId: cart.restaurantId ?? '',
+            title: lang.selectedLang == 'RU' ? 'Приветственная скидка 20%' : 'Hoş geldiňiz 20% arzanladyş',
+            description: lang.selectedLang == 'RU' ? 'Скидка 20% на весь заказ' : 'Ähli sargyda 20% arzanladyş',
+            type: 'percentage',
+            value: 20.0,
+            code: code,
+            minAmount: 0.0,
+            isActive: true,
+          );
+          _discountAmount = discount;
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("${lang.get('coupon_applied')} ${discount.toStringAsFixed(2)} TMT"),
+              backgroundColor: const Color(0xFF10B981),
+            ),
+          );
+        }
+        return;
+      }
+
+      if (code == 'MUGT50') {
+        if (cart.totalPrice < 150) {
+          throw "${lang.get('below_min_amount')}: 150 TMT";
+        }
+        setState(() {
+          _appliedCampaign = Campaign(
+            id: 'mugt50',
+            shopId: cart.restaurantId ?? '',
+            title: 'Mugt 50 TMT',
+            description: lang.selectedLang == 'RU' ? 'Скидка 50 TMT на заказ от 150 TMT' : '150 TMT we ýokary sargytlarda 50 TMT arzanladyş',
+            type: 'fixed',
+            value: 50.0,
+            code: code,
+            minAmount: 150.0,
+            isActive: true,
+          );
+          _discountAmount = 50.0;
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("${lang.get('coupon_applied')} 50.00 TMT"),
+              backgroundColor: const Color(0xFF10B981),
             ),
           );
         }
@@ -118,7 +221,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       final campaigns = await apiService.fetchCampaigns();
       
       final campaign = campaigns.firstWhere(
-        (c) => c.code?.toUpperCase() == code && (c.shopId == cart.restaurantId),
+        (c) => c.code?.toUpperCase() == code && (c.shopId == cart.restaurantId || c.shopId.isEmpty),
         orElse: () => throw lang.get('invalid_coupon'),
       );
 
@@ -142,7 +245,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("${lang.get('coupon_applied')} ${discount.toStringAsFixed(2)} TMT"),
-            backgroundColor: Colors.green,
+            backgroundColor: const Color(0xFF10B981),
           ),
         );
       }
@@ -161,6 +264,208 @@ class _CheckoutPageState extends State<CheckoutPage> {
     }
   }
 
+  void _showCouponSelectionBottomSheet(BuildContext context, CartProvider cart, LanguageProvider lang) {
+    final couponProvider = context.read<CouponProvider>();
+    if (couponProvider.coupons.isEmpty) {
+      couponProvider.fetchCoupons(lang.selectedLang);
+    }
+
+    final isRu = lang.selectedLang == 'RU';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2B0F6B).withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.confirmation_num_rounded, color: Color(0xFF2B0F6B), size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      isRu ? "Выберите купон" : "Kupon Saýlaň",
+                      style: GoogleFonts.nunito(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFF130A2A),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Consumer<CouponProvider>(
+                builder: (context, cp, _) {
+                  if (cp.isLoading) {
+                    return const Padding(
+                      padding: EdgeInsets.all(32.0),
+                      child: Center(child: CircularProgressIndicator(color: Color(0xFF2B0F6B))),
+                    );
+                  }
+
+                  final list = cp.coupons.isNotEmpty
+                      ? cp.coupons
+                      : [
+                          Coupon(
+                            id: '1',
+                            code: 'MUGT20',
+                            title: isRu ? 'Приветственная скидка' : 'Hoş geldiňiz arzanladyşy',
+                            description: isRu ? 'Скидка 20% на весь заказ!' : 'Ähli sargyda ýörite 20% arzanladyş!',
+                            discountAmount: 20,
+                            expiryDate: DateTime.now().add(const Duration(days: 30)),
+                            type: 'percentage',
+                          ),
+                          Coupon(
+                            id: '2',
+                            code: 'MUGT50',
+                            title: 'Mugt 50 TMT',
+                            description: isRu ? 'Скидка 50 TMT на заказы от 150 TMT!' : '150 TMT we ýokary sargytlarda 50 TMT arzanladyş!',
+                            discountAmount: 50,
+                            expiryDate: DateTime.now().add(const Duration(days: 15)),
+                            type: 'fixed',
+                          ),
+                        ];
+
+                  return Column(
+                    children: list.map((c) {
+                      final isCurrentApplied = _appliedCampaign?.code?.toUpperCase() == c.code.toUpperCase();
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isCurrentApplied ? const Color(0xFFF6F3FB) : const Color(0xFFF8F7FC),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isCurrentApplied ? const Color(0xFF2B0F6B) : const Color(0xFFE5E2EC),
+                            width: isCurrentApplied ? 1.6 : 1.0,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF2B0F6B),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                c.type == 'percentage' ? "%${c.discountAmount.toInt()}" : "${c.discountAmount.toInt()} TMT",
+                                style: GoogleFonts.nunito(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    c.title,
+                                    style: GoogleFonts.nunito(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14.5,
+                                      color: const Color(0xFF130A2A),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    c.description,
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: Colors.grey.shade200,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      c.code,
+                                      style: GoogleFonts.nunito(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 11,
+                                        letterSpacing: 1.0,
+                                        color: const Color(0xFF2B0F6B),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton(
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                if (isCurrentApplied) {
+                                  _removeCoupon();
+                                } else {
+                                  _applyCoupon(cart, lang, c.code);
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: isCurrentApplied ? Colors.red.shade600 : const Color(0xFF2B0F6B),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              child: Text(
+                                isCurrentApplied
+                                    ? (isRu ? "Удалить" : "Aýyr")
+                                    : (isRu ? "Применить" : "Ulan"),
+                                style: GoogleFonts.nunito(fontWeight: FontWeight.w800, fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _sendOrderToFirebase(
     BuildContext context,
     CartProvider cart,
@@ -173,6 +478,23 @@ class _CheckoutPageState extends State<CheckoutPage> {
     if (address == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(lang.get('select_address_error'))),
+      );
+      return;
+    }
+
+    // 🔒 Market ýa-da restoran ýapyk bolsa sargyt kabul edilmeýär
+    if (_restaurant != null && !_restaurant!.isOpen) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            lang.selectedLang == 'RU'
+                ? 'Этот магазин/ресторан сейчас закрыт. Оформление невозможно.'
+                : 'Bu market/restoran häzir ýapyk. Sargyt tabşyryp bolmaýar.',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
       );
       return;
     }
@@ -193,6 +515,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
     try {
       final authProvider = context.read<app_auth.AuthProvider>();
+      final luckyProvider = context.read<LuckyRewardProvider>();
+      final navProvider = context.read<NavigationProvider>();
+      final rootNav = Navigator.of(context, rootNavigator: true);
       final customerName = _nameController.text.trim();
       final customerPhone = _phoneController.text.trim();
       final orderNote = _noteController.text.trim();
@@ -214,10 +539,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
         }
       }
 
+      final activeReward = luckyProvider.reward;
+      final double luckyDiscount = (activeReward != null) ? activeReward.discountAmount : 0.0;
+      final double offerDiscount = _getRestaurantOfferDiscount(cart.totalPrice);
+
       double walletDiscount = 0.0;
       if (_useWalletBalance) {
         final double availableWallet = authProvider.walletBalance;
-        final double remainingTotal = cart.totalPrice - _discountAmount;
+        final double remainingTotal = cart.totalPrice - _discountAmount - luckyDiscount - offerDiscount;
         if (availableWallet > 0) {
           walletDiscount = availableWallet >= remainingTotal ? remainingTotal : availableWallet;
         }
@@ -225,6 +554,31 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
       final orderRef = FirebaseFirestore.instance.collection('Emirler').doc();
       final firestoreId = orderRef.id;
+
+      final List<Map<String, dynamic>> orderItems = cart.items.map((item) => {
+        'name': item.food.name,
+        'quantity': item.quantity,
+        'price': item.food.price,
+        'note': item.note,
+        'imageUrl': item.food.imageUrl,
+      }).toList();
+
+      String orderSummaryText = cart.items
+          .map((item) => "${item.quantity}x ${item.food.name}${item.note != null ? " (${item.note})" : ""}")
+          .join(", ");
+
+      if (activeReward != null && activeReward.type == 'pepsi') {
+        orderItems.add({
+          'name': '0.5L Pepsi (Bagt Çarhy Sowgady)',
+          'quantity': 1,
+          'price': 0.0,
+          'note': 'Bagt Çarhy Sowgady (MUGT)',
+          'imageUrl': 'https://images.unsplash.com/photo-1629203851122-3726ecdf080e?w=500',
+        });
+        orderSummaryText += ", 1x 0.5L Pepsi (MUGT SOWGAT)";
+      }
+
+      final double calculatedTotal = (cart.totalPrice - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
 
       final orderData = {
         'customerUid': customerUid,
@@ -236,27 +590,29 @@ class _CheckoutPageState extends State<CheckoutPage> {
         'customerName': customerName,
         'contact': customerPhone.isNotEmpty ? customerPhone : 'N/A',
         'customerPhone': customerPhone.isNotEmpty ? customerPhone : 'N/A',
-        'summary': cart.items
-            .map((item) => "${item.quantity}x ${item.food.name}${item.note != null ? " (${item.note})" : ""}")
-            .join(", "),
+        'summary': orderSummaryText,
         'note': orderNote,
-        'total': (cart.totalPrice - _discountAmount - walletDiscount).toStringAsFixed(2),
-        'totalPrice': cart.totalPrice - _discountAmount - walletDiscount,
+        'total': calculatedTotal.toStringAsFixed(2),
+        'totalPrice': calculatedTotal,
         'originalPrice': cart.totalPrice,
-        'discountAmount': _discountAmount,
+        'discountAmount': _discountAmount + luckyDiscount + offerDiscount,
+        'couponDiscountAmount': _discountAmount,
+        'luckyDiscountAmount': luckyDiscount,
+        'restaurantOfferDiscount': offerDiscount,
+        'restaurantOfferTitle': offerDiscount > 0 ? (_restaurant?.specialOfferText ?? '') : null,
+        'luckyReward': activeReward != null ? {
+          'id': activeReward.id,
+          'type': activeReward.type,
+          'title': activeReward.titleTm,
+          'discount': luckyDiscount,
+        } : null,
         'walletDiscountAmount': walletDiscount,
         'couponCode': _appliedCampaign?.code,
         'status': 'onay bekliyor',
         'payment': _paymentMethod == 'online_kart' ? 'Onlaýn Töleg' : (_paymentMethod == 'kapida_nakit' ? 'Gapda Nagt' : 'Gapda Kredi Karty'),
         'paymentMethod': _paymentMethod,
         'platform': 'MUGUT GELSİN', 
-        'items': cart.items.map((item) => {
-          'name': item.food.name,
-          'quantity': item.quantity,
-          'price': item.food.price,
-          'note': item.note,
-          'imageUrl': item.food.imageUrl,
-        }).toList(),
+        'items': orderItems,
         'deliveryAddress': address.fullAddress.isNotEmpty
             ? address.fullAddress
             : [address.city, address.district, address.street, if (address.buildingNo.isNotEmpty) "Jaý: ${address.buildingNo}"].where((s) => s.isNotEmpty).join(', '),
@@ -280,8 +636,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
       };
 
       await orderRef.set(orderData);
+
+      if (activeReward != null) {
+        await luckyProvider.useReward();
+      }
       
-      final double orderFinalPrice = cart.totalPrice - _discountAmount;
+      final double orderFinalPrice = (cart.totalPrice - _discountAmount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
       final double earnedReward = orderFinalPrice >= 60.0 ? 2.0 : 0.0;
 
       if (customerUid != null) {
@@ -295,47 +655,20 @@ class _CheckoutPageState extends State<CheckoutPage> {
       }
 
       cart.clearCart();
-      if (mounted) {
-        final navProvider = context.read<NavigationProvider>();
-        final rootContext = Navigator.of(context, rootNavigator: true).context;
-        
-        Navigator.pop(context);
-        navProvider.switchToOrdersWithTracking(firestoreId);
+      if (!mounted) return;
 
-        Future.delayed(const Duration(milliseconds: 400), () {
-          showDialog(
-            context: rootContext,
-            barrierDismissible: false,
-            builder: (BuildContext dialogContext) {
-              return AlertDialog(
-                backgroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                title: Row(
-                  children: [
-                    Icon(earnedReward > 0 ? Icons.stars : Icons.check_circle, 
-                         color: earnedReward > 0 ? Colors.amber : const Color(0xFF6BCC5E), size: 28),
-                    const SizedBox(width: 8),
-                    Text(earnedReward > 0 ? lang.translate('order_congrats_title') : lang.translate('order_success_title'), 
-                         style: const TextStyle(color: Color(0xFF130A2A), fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                content: Text(
-                  earnedReward > 0 
-                    ? lang.translate('order_congrats_desc')
-                    : lang.translate('order_success_desc'),
-                  style: const TextStyle(fontSize: 15, color: Color(0xFF130A2A)),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogContext),
-                    child: Text(lang.translate('ok'), style: const TextStyle(color: Color(0xFF2B0F6B), fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              );
-            },
-          );
-        });
-      }
+      // 1. Ana ekrandaki alt bar sekmesini "Sargytlarym" (Siparişlerim - index: 1) yap
+      navProvider.setIndex(1);
+
+      // 2. Açık olan tüm modal sayfaları (CheckoutPage, açılmışsa CartPage vb.) MainScreen'e kadar kapat
+      rootNav.popUntil((route) => route.isFirst);
+
+      // 3. Sipariş takip sayfasını (OrderTrackingPage) doğrudan aç
+      rootNav.push(
+        MaterialPageRoute(
+          builder: (context) => OrderTrackingPage(orderId: firestoreId),
+        ),
+      );
 
     } catch (e) {
       debugPrint("Sipariş gönderme hatası: $e");
@@ -358,6 +691,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final cartProvider = context.watch<CartProvider>();
     final addressProvider = context.watch<AddressProvider>();
     final langProvider = context.watch<LanguageProvider>();
+    final luckyProvider = context.watch<LuckyRewardProvider>();
+    final activeLuckyReward = luckyProvider.reward;
+    final isRu = langProvider.selectedLang == 'RU';
 
     final selectedAddress = addressProvider.addresses.isNotEmpty
         ? addressProvider.addresses.firstWhere(
@@ -367,24 +703,36 @@ class _CheckoutPageState extends State<CheckoutPage> {
         : null;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F7FC),
+      backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
         title: Text(
           langProvider.translate('complete_order'),
-          style: const TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 20,
-            letterSpacing: -0.5,
-            color: Color(0xFF130A2A),
+          style: GoogleFonts.nunito(
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+            letterSpacing: -0.3,
+            color: const Color(0xFF1E293B),
           ),
         ),
-        backgroundColor: const Color(0xFFF8F7FC),
-        foregroundColor: const Color(0xFF130A2A),
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF1E293B),
         elevation: 0,
         centerTitle: false,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Colors.white,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+        ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF130A2A), size: 26),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF1E293B), size: 20),
           onPressed: () => Navigator.pop(context),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            color: const Color(0xFFF1F5F9),
+            height: 1,
+          ),
         ),
       ),
       body: Stack(
@@ -397,6 +745,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Bagt Çarhy Sowgat Banneri
+                      if (activeLuckyReward != null) ...[
+                        _buildLuckyRewardCheckoutBanner(activeLuckyReward, isRu),
+                        const SizedBox(height: 14),
+                      ],
+
                       // Section 1: Eltip bermeli adres
                       _buildDeliveryAddressCard(selectedAddress, langProvider),
                       const SizedBox(height: 16),
@@ -422,7 +776,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       const SizedBox(height: 14),
 
                       // Section 7: Cüzdan Bakiyesi
-                      _buildWalletCard(context.read<app_auth.AuthProvider>(), langProvider),
+                      _buildWalletCard(context.watch<app_auth.AuthProvider>(), langProvider, cartProvider),
                       const SizedBox(height: 14),
 
                       // Section 8: Sargyt jemi
@@ -448,147 +802,140 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   Widget _buildDeliveryAddressCard(dynamic selectedAddress, LanguageProvider lang) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 15,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            lang.translate('delivery_address'),
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
-              color: Color(0xFF130A2A),
-            ),
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle(lang.translate('delivery_address')),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              height: 130,
-              width: double.infinity,
-              child: Stack(
-                children: [
-                  if (selectedAddress != null && selectedAddress.latitude != null && selectedAddress.longitude != null)
-                    IgnorePointer(
-                      child: FlutterMap(
-                        options: MapOptions(
-                          initialCenter: LatLng(selectedAddress.latitude!, selectedAddress.longitude!),
-                          initialZoom: 15.0,
-                        ),
-                        children: [
-                          TileLayer(
-                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                            userAgentPackageName: 'com.mugut.gelsin',
-                          ),
-                          MarkerLayer(
-                            markers: [
-                              Marker(
-                                point: LatLng(selectedAddress.latitude!, selectedAddress.longitude!),
-                                width: 44,
-                                height: 44,
-                                child: Container(
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF130A2A),
-                                    shape: BoxShape.circle,
-                                    boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 6)],
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                child: SizedBox(
+                  height: 125,
+                  width: double.infinity,
+                  child: Stack(
+                    children: [
+                      if (selectedAddress != null && selectedAddress.latitude != null && selectedAddress.longitude != null)
+                        IgnorePointer(
+                          child: FlutterMap(
+                            options: MapOptions(
+                              initialCenter: LatLng(selectedAddress.latitude!, selectedAddress.longitude!),
+                              initialZoom: 15.0,
+                            ),
+                            children: [
+                              TileLayer(
+                                urlTemplate: 'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+                                userAgentPackageName: 'com.mugut.gelsin',
+                                tileDisplay: const TileDisplay.fadeIn(),
+                                maxZoom: 19,
+                              ),
+                              MarkerLayer(
+                                markers: [
+                                  Marker(
+                                    point: LatLng(selectedAddress.latitude!, selectedAddress.longitude!),
+                                    width: 40,
+                                    height: 40,
+                                    child: Container(
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFF531ABF),
+                                        shape: BoxShape.circle,
+                                        boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 6)],
+                                      ),
+                                      child: const Icon(Icons.location_on_rounded, color: Colors.white, size: 24),
+                                    ),
                                   ),
-                                  child: const Icon(Icons.location_on, color: Colors.white, size: 26),
-                                ),
+                                ],
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    )
-                  else
-                    Container(
-                      color: const Color(0xFFF3F2F8),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
+                        )
+                      else
+                        Container(
+                          color: const Color(0xFFF8F9FA),
+                          child: Center(
+                            child: Container(
                               padding: const EdgeInsets.all(12),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF130A2A),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF531ABF).withOpacity(0.1),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.location_on, color: Colors.white, size: 28),
+                              child: const Icon(Icons.location_on_rounded, color: Color(0xFF531ABF), size: 26),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const MyAddressesPage()),
+                  );
+                },
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF531ABF).withOpacity(0.08),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.location_on_rounded, color: Color(0xFF531ABF), size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              selectedAddress != null ? selectedAddress.title : (lang.selectedLang == 'RU' ? "Другое" : "Başga"),
+                              style: GoogleFonts.nunito(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF1E293B),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              selectedAddress != null ? selectedAddress.fullAddress : "233 kwartal, Balkanabat",
+                              style: GoogleFonts.nunito(
+                                fontSize: 13,
+                                color: const Color(0xFF64748B),
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          InkWell(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const MyAddressesPage()),
-              );
-            },
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF130A2A),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.location_on, color: Colors.white, size: 22),
+                      const Icon(Icons.chevron_right_rounded, color: Color(0xFF94A3B8), size: 24),
+                    ],
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          selectedAddress != null ? selectedAddress.title : (lang.selectedLang == 'RU' ? "Другое" : "Başga"),
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF130A2A),
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          selectedAddress != null ? selectedAddress.fullAddress : "233 kwartal, Balkanabat",
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.grey.shade600,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right, color: Color(0xFF130A2A), size: 26),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -599,62 +946,58 @@ class _CheckoutPageState extends State<CheckoutPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              langProvider.translate('payment_methods'),
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF130A2A),
-              ),
-            ),
+            _buildSectionTitle(langProvider.translate('payment_methods')),
             Row(
               children: [
-                Icon(Icons.lock_outline, size: 15, color: Colors.grey.shade600),
+                const Icon(Icons.lock_rounded, size: 14, color: Color(0xFF10B981)),
                 const SizedBox(width: 4),
                 Text(
                   langProvider.translate('safe_payment'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade600,
+                  style: GoogleFonts.nunito(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF10B981),
                   ),
                 ),
               ],
             ),
           ],
         ),
-        const SizedBox(height: 10),
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withOpacity(0.04),
-                blurRadius: 15,
-                offset: const Offset(0, 4),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
               ),
             ],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Column(
             children: [
               _buildPaymentOptionRow(
                 value: 'kapida_nakit',
                 title: langProvider.translate('payment_cash_door'),
+                icon: Icons.payments_outlined,
                 isSelected: _paymentMethod == 'kapida_nakit',
+                isFirst: true,
               ),
-              const Divider(color: Color(0xFFF0EFF5), height: 1, thickness: 1),
+              const Divider(color: Color(0xFFF1F5F9), height: 1, thickness: 1),
               _buildPaymentOptionRow(
                 value: 'kapida_kart',
                 title: langProvider.translate('payment_card_door'),
+                icon: Icons.credit_card_rounded,
                 isSelected: _paymentMethod == 'kapida_kart',
               ),
-              const Divider(color: Color(0xFFF0EFF5), height: 1, thickness: 1),
+              const Divider(color: Color(0xFFF1F5F9), height: 1, thickness: 1),
               _buildPaymentOptionRow(
                 value: 'online_kart',
                 title: langProvider.translate('payment_card_online'),
+                icon: Icons.account_balance_wallet_outlined,
                 isSelected: _paymentMethod == 'online_kart',
+                isLast: true,
               ),
             ],
           ),
@@ -666,7 +1009,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Widget _buildPaymentOptionRow({
     required String value,
     required String title,
+    required IconData icon,
     required bool isSelected,
+    bool isFirst = false,
+    bool isLast = false,
   }) {
     return InkWell(
       onTap: () {
@@ -674,56 +1020,63 @@ class _CheckoutPageState extends State<CheckoutPage> {
           _paymentMethod = value;
         });
       },
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.vertical(
+        top: isFirst ? const Radius.circular(16) : Radius.zero,
+        bottom: isLast ? const Radius.circular(16) : Radius.zero,
+      ),
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: isSelected
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFFFD500), width: 1.5),
-              )
-            : null,
+        color: isSelected ? const Color(0xFF531ABF).withOpacity(0.04) : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: Row(
           children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? const Color(0xFF531ABF).withOpacity(0.12)
+                    : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                icon,
+                size: 20,
+                color: isSelected ? const Color(0xFF531ABF) : const Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: GoogleFonts.nunito(
+                  fontSize: 15,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+                  color: isSelected ? const Color(0xFF531ABF) : const Color(0xFF1E293B),
+                ),
+              ),
+            ),
             Container(
               width: 22,
               height: 22,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected ? const Color(0xFFFFD500) : Colors.grey.shade400,
+                  color: isSelected ? const Color(0xFF531ABF) : const Color(0xFFCBD5E1),
                   width: 2,
                 ),
               ),
               child: isSelected
                   ? Center(
                       child: Container(
-                        width: 10,
-                        height: 10,
+                        width: 12,
+                        height: 12,
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Color(0xFFFFD500),
+                          color: Color(0xFF531ABF),
                         ),
                       ),
                     )
                   : null,
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF130A2A),
-                ),
-              ),
-            ),
-            if (isSelected)
-              const Icon(Icons.check, color: Color(0xFFFFD500), size: 22)
-            else
-              const Icon(Icons.chevron_right, color: Color(0xFF130A2A), size: 22),
           ],
         ),
       ),
@@ -735,54 +1088,69 @@ class _CheckoutPageState extends State<CheckoutPage> {
       padding: const EdgeInsets.only(bottom: 8, top: 4),
       child: Text(
         title,
-        style: const TextStyle(
-          fontSize: 14.5,
+        style: GoogleFonts.nunito(
+          fontSize: 15,
           fontWeight: FontWeight.w800,
-          color: Color(0xFF130A2A),
+          color: const Color(0xFF1E293B),
+          letterSpacing: -0.2,
         ),
       ),
     );
   }
 
   Widget _buildCustomerNameCard(LanguageProvider langProvider) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.person_rounded, color: Color(0xFF2B0F6B), size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: _nameController,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF130A2A)),
-              decoration: InputDecoration(
-                hintText: langProvider.translate('customer_name_label'),
-                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle(langProvider.translate('customer_name_label')),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF531ABF).withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.person_rounded, color: Color(0xFF531ABF), size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _nameController,
+                  style: GoogleFonts.nunito(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1E293B),
+                  ),
+                  decoration: InputDecoration(
+                    hintText: langProvider.translate('customer_name_label'),
+                    hintStyle: GoogleFonts.nunito(
+                      color: const Color(0xFF94A3B8),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -797,32 +1165,40 @@ class _CheckoutPageState extends State<CheckoutPage> {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
+                color: Colors.black.withOpacity(0.04),
                 blurRadius: 10,
-                offset: const Offset(0, 3),
+                offset: const Offset(0, 2),
               ),
             ],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
-                  shape: BoxShape.circle,
+                  color: const Color(0xFF531ABF).withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.phone_rounded, color: Color(0xFF2B0F6B), size: 20),
+                child: const Icon(Icons.phone_rounded, color: Color(0xFF531ABF), size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: TextField(
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF130A2A)),
+                  style: GoogleFonts.nunito(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1E293B),
+                  ),
                   decoration: InputDecoration(
                     hintText: "+993 ...",
-                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                    hintStyle: GoogleFonts.nunito(
+                      color: const Color(0xFF94A3B8),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),
@@ -846,31 +1222,39 @@ class _CheckoutPageState extends State<CheckoutPage> {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
+                color: Colors.black.withOpacity(0.04),
                 blurRadius: 10,
-                offset: const Offset(0, 3),
+                offset: const Offset(0, 2),
               ),
             ],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
+                  color: const Color(0xFF531ABF).withOpacity(0.08),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.note_add_rounded, color: Color(0xFF2B0F6B), size: 20),
+                child: const Icon(Icons.note_alt_rounded, color: Color(0xFF531ABF), size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: TextField(
                   controller: _noteController,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF130A2A)),
+                  style: GoogleFonts.nunito(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF1E293B),
+                  ),
                   decoration: InputDecoration(
                     hintText: "...",
-                    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                    hintStyle: GoogleFonts.nunito(
+                      color: const Color(0xFF94A3B8),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                     border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),
@@ -884,114 +1268,378 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   Widget _buildCouponCard(CartProvider cart, LanguageProvider lang) {
+    final isRu = lang.selectedLang == 'RU';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _buildSectionTitle(isRu ? "Промокод / Купон" : "Kupon kody"),
+            InkWell(
+              onTap: () => _showCouponSelectionBottomSheet(context, cart, lang),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.confirmation_num_outlined, size: 16, color: Color(0xFF531ABF)),
+                    const SizedBox(width: 4),
+                    Text(
+                      isRu ? "Мои купоны" : "Kuponlarym",
+                      style: GoogleFonts.nunito(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF531ABF),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: _appliedCampaign != null
+                ? Border.all(color: const Color(0xFF10B981), width: 1.5)
+                : null,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: (_appliedCampaign != null ? const Color(0xFF10B981) : const Color(0xFF531ABF)).withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.discount_rounded,
+                  color: _appliedCampaign != null ? const Color(0xFF10B981) : const Color(0xFF531ABF),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _couponController,
+                  style: GoogleFonts.nunito(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1E293B),
+                  ),
+                  decoration: InputDecoration(
+                    hintText: lang.translate('coupon_input_hint'),
+                    hintStyle: GoogleFonts.nunito(
+                      color: const Color(0xFF94A3B8),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                ),
+              ),
+              if (_isCheckingCoupon)
+                const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF531ABF)))
+              else
+                InkWell(
+                  onTap: () {
+                    if (_appliedCampaign != null) {
+                      _removeCoupon();
+                    } else {
+                      _applyCoupon(cart, lang);
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _appliedCampaign != null
+                          ? Colors.red.shade50
+                          : const Color(0xFF531ABF).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _appliedCampaign != null ? lang.translate('remove_coupon_btn') : lang.translate('apply_coupon_btn'),
+                      style: GoogleFonts.nunito(
+                        color: _appliedCampaign != null ? Colors.red.shade600 : const Color(0xFF531ABF),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWalletCard(app_auth.AuthProvider auth, LanguageProvider langProvider, CartProvider cart) {
+    final double balance = auth.walletBalance;
+    final isRu = langProvider.selectedLang == 'RU';
+
+    final double offerDiscount = _getRestaurantOfferDiscount(cart.totalPrice);
+    final double remainingTotal = cart.totalPrice - _discountAmount - offerDiscount;
+    final double potentialDiscount = (balance >= remainingTotal ? remainingTotal : balance).clamp(0.0, double.infinity);
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: Colors.black.withOpacity(0.04),
             blurRadius: 10,
-            offset: const Offset(0, 3),
+            offset: const Offset(0, 2),
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: TextField(
-              controller: _couponController,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF130A2A)),
-              decoration: InputDecoration(
-                hintText: lang.translate('coupon_input_hint'),
-                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13.5),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              textCapitalization: TextCapitalization.characters,
-            ),
-          ),
-          if (_isCheckingCoupon)
-            const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2B0F6B)))
-          else
-            InkWell(
-              onTap: () => _applyCoupon(cart, lang),
-              borderRadius: BorderRadius.circular(8),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Text(
-                  _appliedCampaign != null ? lang.translate('remove_coupon_btn') : lang.translate('apply_coupon_btn'),
-                  style: const TextStyle(
-                    color: Color(0xFFFFB800),
-                    fontWeight: FontWeight.w900,
-                    fontSize: 14,
-                    letterSpacing: 0.5,
-                  ),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: (balance > 0 ? const Color(0xFF10B981) : const Color(0xFF94A3B8)).withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.stars_rounded,
+                  color: balance > 0 ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+                  size: 22,
                 ),
               ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          isRu ? "Баллы и баланс Mugt" : "Gazanan Kupon Balansy",
+                          style: GoogleFonts.nunito(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14.5,
+                            color: const Color(0xFF1E293B),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: balance > 0 ? const Color(0xFF10B981).withOpacity(0.12) : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            "${balance.toStringAsFixed(2)} TMT",
+                            style: GoogleFonts.nunito(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12,
+                              color: balance > 0 ? const Color(0xFF047857) : const Color(0xFF64748B),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      balance > 0
+                          ? (isRu
+                              ? "Списать со счета заказа: -${potentialDiscount.toStringAsFixed(2)} TMT"
+                              : "Sargyt tutaryndan düşürmek: -${potentialDiscount.toStringAsFixed(2)} TMT")
+                          : (isRu
+                              ? "Заказывайте и накапливайте баллы для скидок!"
+                              : "Sargyt edip bal toplaň we indiki sargytda arzanladyş alyň!"),
+                      style: GoogleFonts.nunito(
+                        color: balance > 0 && _useWalletBalance ? const Color(0xFF047857) : const Color(0xFF64748B),
+                        fontSize: 12,
+                        fontWeight: balance > 0 && _useWalletBalance ? FontWeight.w700 : FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (balance > 0)
+                Switch.adaptive(
+                  value: _useWalletBalance,
+                  activeColor: const Color(0xFF10B981),
+                  activeTrackColor: const Color(0xFF10B981).withOpacity(0.3),
+                  onChanged: (val) {
+                    setState(() {
+                      _useWalletBalance = val;
+                    });
+                  },
+                ),
+            ],
+          ),
+          if (_useWalletBalance && balance > 0 && potentialDiscount > 0) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFA7F3D0)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_circle_rounded, color: Color(0xFF059669), size: 16),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isRu
+                          ? "Баллы применены! Скидка: ${potentialDiscount.toStringAsFixed(2)} TMT"
+                          : "Kupon baly ulanyldy! Arzanladyş: ${potentialDiscount.toStringAsFixed(2)} TMT",
+                      style: GoogleFonts.nunito(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF065F46),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildWalletCard(app_auth.AuthProvider auth, LanguageProvider langProvider) {
-    final double balance = auth.walletBalance;
-
+  Widget _buildLuckyRewardCheckoutBanner(LuckyReward reward, bool isRu) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF6F3FB),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF2B0F6B).withValues(alpha: 0.08)),
+        border: Border.all(
+          color: const Color(0xFFFFD500),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF2B0F6B).withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
+              color: const Color(0xFFFFD500).withValues(alpha: 0.25),
+              shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF2B0F6B), size: 22),
+            child: Icon(
+              reward.type == 'pepsi'
+                  ? Icons.local_drink_rounded
+                  : (reward.type == 'free_delivery'
+                      ? Icons.delivery_dining_rounded
+                      : Icons.card_giftcard_rounded),
+              color: const Color(0xFF240B56),
+              size: 22,
+            ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  langProvider.translate('use_wallet_balance'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                    color: Color(0xFF130A2A),
-                  ),
+                Row(
+                  children: [
+                    Text(
+                      isRu ? reward.titleRu : reward.titleTm,
+                      style: GoogleFonts.nunito(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                        color: const Color(0xFF130A2A),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isRu ? "ПРИМЕНЕНО" : "GIRIZILDI",
+                        style: GoogleFonts.nunito(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  langProvider.translate('available_balance_label').replaceAll('{bal}', balance.toStringAsFixed(2)),
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+                  isRu
+                      ? "Вы можете использовать подарок в любом ресторане в течение 30 минут"
+                      : "Sowgadyňyzy 30 minut içinde islendik restorandan peýdalanyp bilersiňiz",
+                  style: GoogleFonts.nunito(
+                    fontSize: 11,
+                    color: const Color(0xFF64748B),
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
           ),
-          Switch(
-            value: _useWalletBalance,
-            activeColor: Colors.white,
-            activeTrackColor: const Color(0xFFFFD500),
-            inactiveThumbColor: Colors.white,
-            inactiveTrackColor: Colors.grey.shade300,
-            onChanged: (val) {
-              setState(() {
-                _useWalletBalance = val;
-              });
-            },
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: const Color(0xFFE5E7EB),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 3,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.timer_outlined, color: Color(0xFF0F172A), size: 14),
+                const SizedBox(width: 4),
+                Text(
+                  reward.remainingFormatted,
+                  style: GoogleFonts.nunito(
+                    color: const Color(0xFF0F172A),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -999,6 +1647,23 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   Widget _buildOrderSummaryCard(CartProvider cart, LanguageProvider langProvider) {
+    final luckyProvider = context.watch<LuckyRewardProvider>();
+    final activeReward = luckyProvider.reward;
+    final double luckyDiscount = activeReward?.discountAmount ?? 0.0;
+    final double offerDiscount = _getRestaurantOfferDiscount(cart.totalPrice);
+
+    double walletDiscount = 0.0;
+    if (_useWalletBalance) {
+      final authProvider = context.read<app_auth.AuthProvider>();
+      final double availableWallet = authProvider.walletBalance;
+      final double remainingTotal = cart.totalPrice - _discountAmount - luckyDiscount - offerDiscount;
+      if (availableWallet > 0) {
+        walletDiscount = availableWallet >= remainingTotal ? remainingTotal : availableWallet;
+      }
+    }
+    final double finalPrice = (cart.totalPrice - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
+    final isRu = langProvider.selectedLang == 'RU';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1009,43 +1674,224 @@ class _CheckoutPageState extends State<CheckoutPage> {
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
+                color: Colors.black.withOpacity(0.04),
                 blurRadius: 10,
-                offset: const Offset(0, 3),
+                offset: const Offset(0, 2),
               ),
             ],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.all(16),
           child: Column(
             children: [
               ...cart.items.map((item) {
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
-                        child: Text(
-                          "${item.quantity}x ${item.food.name}",
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: Color(0xFF130A2A),
-                            fontWeight: FontWeight.w600,
-                          ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF531ABF).withOpacity(0.08),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                "${item.quantity}x",
+                                style: GoogleFonts.nunito(
+                                  fontSize: 12.5,
+                                  color: const Color(0xFF531ABF),
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                item.food.name,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 14.5,
+                                  color: const Color(0xFF1E293B),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       Text(
                         "${(item.food.price * item.quantity).toStringAsFixed(2)} TMT",
-                        style: const TextStyle(
+                        style: GoogleFonts.nunito(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF130A2A),
+                          color: const Color(0xFF1E293B),
                         ),
                       ),
                     ],
                   ),
                 );
               }),
+              if (activeReward != null && activeReward.type == 'pepsi') ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFD500),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              isRu ? "ПОДАРОК" : "MUGT",
+                              style: GoogleFonts.nunito(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                                color: const Color(0xFF1E293B),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            "1x 0.5L Pepsi (Bagt Çarhy)",
+                            style: GoogleFonts.nunito(
+                              fontSize: 14,
+                              color: const Color(0xFF10B981),
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        "0.00 TMT",
+                        style: GoogleFonts.nunito(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w900,
+                          color: const Color(0xFF10B981),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              const Divider(color: Color(0xFFF1F5F9), thickness: 1),
+              const SizedBox(height: 8),
+              // Ara jemi
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    isRu ? "Сумма заказа" : "Sargyt bahasy",
+                    style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    "${cart.totalPrice.toStringAsFixed(2)} TMT",
+                    style: GoogleFonts.nunito(fontSize: 14, color: const Color(0xFF1E293B), fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+              if (offerDiscount > 0) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isRu ? 'Скидка по акции ресторана' : 'Ýörite aksiýa arzanladyşy',
+                      style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF10B981), fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      "-${offerDiscount.toStringAsFixed(2)} TMT",
+                      style: GoogleFonts.nunito(fontSize: 14, color: const Color(0xFF10B981), fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ],
+              if (_discountAmount > 0) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      "${isRu ? 'Скидка по купону' : 'Kupon arzanladyşy'} (${_appliedCampaign?.code ?? ''})",
+                      style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF10B981), fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      "-${_discountAmount.toStringAsFixed(2)} TMT",
+                      style: GoogleFonts.nunito(fontSize: 14, color: const Color(0xFF10B981), fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ],
+              if (luckyDiscount > 0) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      "${isRu ? 'Скидка колеса удачи' : 'Bagt Çarhy arzanladyşy'} (${isRu ? activeReward!.titleRu : activeReward!.titleTm})",
+                      style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF10B981), fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      "-${luckyDiscount.toStringAsFixed(2)} TMT",
+                      style: GoogleFonts.nunito(fontSize: 14, color: const Color(0xFF10B981), fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ],
+              if (activeReward != null && activeReward.type == 'free_delivery') ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isRu ? "Доставка (Колесо удачи)" : "Eltip bermek (Bagt Çarhy)",
+                      style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF06B6D4), fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      isRu ? "БЕСПЛАТНО" : "MUGT (0.00 TMT)",
+                      style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF06B6D4), fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ],
+              if (_useWalletBalance && walletDiscount > 0) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isRu ? "Заработанные баллы" : "Gazanan Kupon Balansy",
+                      style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF10B981), fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      "-${walletDiscount.toStringAsFixed(2)} TMT",
+                      style: GoogleFonts.nunito(fontSize: 14, color: const Color(0xFF10B981), fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 10),
+              const Divider(color: Color(0xFFF1F5F9), thickness: 1),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    isRu ? "Итого к оплате" : "Jemi tölenmeli",
+                    style: GoogleFonts.nunito(fontSize: 15.5, color: const Color(0xFF1E293B), fontWeight: FontWeight.w900),
+                  ),
+                  Text(
+                    "${finalPrice.toStringAsFixed(2)} TMT",
+                    style: GoogleFonts.nunito(fontSize: 18, color: const Color(0xFF531ABF), fontWeight: FontWeight.w900),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -1059,33 +1905,41 @@ class _CheckoutPageState extends State<CheckoutPage> {
     Address? address,
     LanguageProvider lang,
   ) {
+    final luckyProvider = context.watch<LuckyRewardProvider>();
+    final activeReward = luckyProvider.reward;
+    final double luckyDiscount = activeReward?.discountAmount ?? 0.0;
+    final double offerDiscount = _getRestaurantOfferDiscount(cart.totalPrice);
+
     double walletDiscount = 0.0;
     if (_useWalletBalance) {
       final authProvider = context.read<app_auth.AuthProvider>();
       final double availableWallet = authProvider.walletBalance;
-      final double remainingTotal = cart.totalPrice - _discountAmount;
+      final double remainingTotal = cart.totalPrice - _discountAmount - luckyDiscount - offerDiscount;
       if (availableWallet > 0) {
         walletDiscount = availableWallet >= remainingTotal ? remainingTotal : availableWallet;
       }
     }
 
     final double minOrderAmount = cart.minOrderAmount;
-    final double finalPrice = cart.totalPrice - _discountAmount - walletDiscount;
+    final double finalPrice = (cart.totalPrice - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
+    final double totalSaved = _discountAmount + walletDiscount + luckyDiscount + offerDiscount;
     final bool isBelowMinOrder = finalPrice < minOrderAmount;
     final paymentProvider = context.read<PaymentProvider>();
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 20,
+            color: Colors.black.withOpacity(0.06),
+            blurRadius: 16,
             offset: const Offset(0, -4),
           ),
         ],
+        border: const Border(
+          top: BorderSide(color: Color(0xFFF1F5F9), width: 1),
+        ),
       ),
       child: SafeArea(
         top: false,
@@ -1093,17 +1947,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -1111,35 +1954,43 @@ class _CheckoutPageState extends State<CheckoutPage> {
               children: [
                 Text(
                   lang.translate('total_price'),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF130A2A),
+                  style: GoogleFonts.nunito(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF130A2A),
                   ),
                 ),
                 Text(
                   "${finalPrice.toStringAsFixed(2)} TMT",
-                  style: const TextStyle(
+                  style: GoogleFonts.nunito(
                     fontSize: 24,
                     fontWeight: FontWeight.w900,
-                    color: Color(0xFF130A2A),
+                    color: const Color(0xFF130A2A),
                     letterSpacing: -0.5,
                   ),
                 ),
               ],
             ),
-            if (_discountAmount > 0) ...[
+            if (totalSaved > 0) ...[
               const SizedBox(height: 4),
-              Text(
-                lang.translate('discount_label').replaceAll('{amount}', _discountAmount.toStringAsFixed(2)),
-                style: const TextStyle(color: Colors.green, fontSize: 13, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.right,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    lang.selectedLang == 'RU' ? "Ваша скидка:" : "Gazanan peýdaňyz:",
+                    style: GoogleFonts.nunito(color: const Color(0xFF059669), fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    "-${totalSaved.toStringAsFixed(2)} TMT",
+                    style: GoogleFonts.nunito(color: const Color(0xFF059669), fontSize: 13.5, fontWeight: FontWeight.w900),
+                  ),
+                ],
               ),
             ],
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
-              height: 52,
+              height: 54,
               child: ElevatedButton(
                 onPressed: (_isLoading || isBelowMinOrder)
                     ? null
@@ -1148,6 +1999,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   backgroundColor: const Color(0xFFFFD500),
                   disabledBackgroundColor: Colors.grey.shade300,
                   foregroundColor: const Color(0xFF130A2A),
+                  padding: EdgeInsets.zero,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -1158,11 +2010,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   children: [
                     Text(
                       isBelowMinOrder ? lang.get('below_min_amount') : lang.translate('complete_order').toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF130A2A),
-                        letterSpacing: 0.5,
+                      style: GoogleFonts.nunito(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF130A2A),
+                        letterSpacing: 0.3,
+                        height: 1.15,
                       ),
                     ),
                     const SizedBox(width: 8),

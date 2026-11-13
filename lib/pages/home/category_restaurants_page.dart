@@ -31,18 +31,54 @@ class CategoryRestaurantsPage extends StatelessWidget {
     final query = RegionFilterHelper.normalize(categoryName);
     final List<Restaurant> filteredRestaurants;
 
+    // Kategori anahtar kelimeleri ve eşanlamlıları
+    List<String> keywords = [query];
+    if (query.contains('burger') || query.contains('fast')) {
+      keywords.addAll(['burger', 'fast', 'sandvic', 'sandwich', 'hotdog', 'tost', 'nugget', 'tavuk']);
+    } else if (query.contains('doner') || query.contains('durum')) {
+      keywords.addAll(['doner', 'durum', 'shawarma', 'sawarma', 'lawas', 'lavas', 'kebap']);
+    } else if (query.contains('pizza')) {
+      keywords.addAll(['pizza', 'pide', 'lahmacun']);
+    } else if (query.contains('tatli') || query.contains('dessert') || query.contains('syji') || query.contains('suji')) {
+      keywords.addAll(['tatli', 'dessert', 'syji', 'suji', 'pasta', 'tort', 'kek', 'dondurma', 'cheesecake', 'waffle']);
+    } else if (query.contains('icejek') || query.contains('icecek') || query.contains('icgi') || query.contains('drink')) {
+      keywords.addAll(['icejek', 'icecek', 'icgi', 'drink', 'kola', 'cola', 'pepsi', 'fanta', 'sprite', 'cay', 'kofe', 'kahve', 'latte', 'suw', 'ayran', 'sok', 'limonad']);
+    } else if (query.contains('salat') || query.contains('salad')) {
+      keywords.addAll(['salat', 'salad']);
+    } else if (query.contains('corba') || query.contains('soup')) {
+      keywords.addAll(['corba', 'soup']);
+    }
+
     if (categoryName.toLowerCase() == "hepsi") {
       filteredRestaurants = List.from(regionFiltered);
     } else {
       filteredRestaurants = regionFiltered.where((res) {
-        final catMatch = RegionFilterHelper.normalize(res.category).contains(query);
-        final foodMatch = res.menu.any((food) => 
-          RegionFilterHelper.normalize(food.name).contains(query) || 
-          RegionFilterHelper.normalize(food.description).contains(query)
-        );
-        return catMatch || foodMatch;
+        final resNameNorm = RegionFilterHelper.normalize(res.name);
+        final resCatNorm = RegionFilterHelper.normalize(res.category);
+        
+        bool resMatch = keywords.any((k) => resCatNorm.contains(k) || resNameNorm.contains(k));
+        if (resMatch) return true;
+
+        bool foodMatch = res.menu.any((food) {
+          final foodNameNorm = RegionFilterHelper.normalize(food.name);
+          final foodDescNorm = RegionFilterHelper.normalize(food.description);
+          final foodCatNorm = RegionFilterHelper.normalize(food.category);
+          return keywords.any((k) => 
+            foodNameNorm.contains(k) || 
+            foodDescNorm.contains(k) || 
+            foodCatNorm.contains(k)
+          );
+        });
+
+        return foodMatch;
       }).toList();
     }
+
+    filteredRestaurants.sort((a, b) {
+      if (a.isOpen && !b.isOpen) return -1;
+      if (!a.isOpen && b.isOpen) return 1;
+      return 0;
+    });
 
     final isRu = langProvider.selectedLang == 'RU';
 

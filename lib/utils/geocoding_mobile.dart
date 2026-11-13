@@ -7,17 +7,28 @@ class GeocodingHelper {
       if (placemarks.isNotEmpty) {
         Placemark place = placemarks[0];
         
-        String city = place.administrativeArea ?? ''; // Örn: İstanbul
-        String district = place.subAdministrativeArea ?? place.locality ?? ''; // Örn: Kadıköy
-        String street = place.street ?? place.thoroughfare ?? ''; // Örn: Bağdat Cad.
-        
-        String fullAddress = "${place.street ?? ''}${place.subLocality != null ? ', ${place.subLocality}' : ''}${place.locality != null ? ', ${place.locality}' : ''}";
-        if (fullAddress.startsWith(", ")) fullAddress = fullAddress.substring(2);
+        String city = place.administrativeArea ?? ''; // Örn: Balkanabat
+        String district = place.subAdministrativeArea ?? place.locality ?? place.subLocality ?? ''; // Örn: 209 kwartal
+        String street = place.thoroughfare ?? place.street ?? ''; 
+        String buildingNo = place.subThoroughfare ?? '';
+
+        List<String> addressParts = [];
+        if (street.isNotEmpty) addressParts.add(street);
+        if (district.isNotEmpty && !addressParts.contains(district)) addressParts.add(district);
+        if (buildingNo.isNotEmpty) addressParts.add("$buildingNo-nji jaý");
+        if (city.isNotEmpty && !addressParts.contains(city)) addressParts.add(city);
+
+        String fullAddress = addressParts.join(', ');
+        if (fullAddress.isEmpty) {
+          fullAddress = "${place.street ?? ''}${place.subLocality != null ? ', ${place.subLocality}' : ''}${place.locality != null ? ', ${place.locality}' : ''}";
+          if (fullAddress.startsWith(", ")) fullAddress = fullAddress.substring(2);
+        }
 
         return {
           'city': city,
           'district': district,
           'street': street,
+          'buildingNo': buildingNo,
           'fullAddress': fullAddress.isEmpty ? "Seçilen Konum" : fullAddress,
         };
       }

@@ -5,16 +5,19 @@ import 'package:provider/provider.dart';
 import '../../../models/flash_discount_model.dart';
 import '../../../models/restaurant_model.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/navigation_provider.dart';
 import '../../flash_discounts/flash_discounts_page.dart';
 
 class FlashDiscountBanner extends StatefulWidget {
   final FlashDiscountCampaign campaign;
   final List<Restaurant> allRestaurants;
+  final VoidCallback? onDismiss;
 
   const FlashDiscountBanner({
     super.key,
     required this.campaign,
     required this.allRestaurants,
+    this.onDismiss,
   });
 
   @override
@@ -24,25 +27,41 @@ class FlashDiscountBanner extends StatefulWidget {
 class _FlashDiscountBannerState extends State<FlashDiscountBanner> {
   late int _remainingSeconds;
   Timer? _timer;
+  bool _isDismissed = false;
 
   @override
   void initState() {
     super.initState();
-    _remainingSeconds = widget.campaign.getRemainingSeconds();
-    _startTimer();
+    final nav = Provider.of<NavigationProvider>(context, listen: false);
+    _remainingSeconds = nav.getFlashRemainingSeconds(widget.campaign.durationMinutes);
+    if (_remainingSeconds <= 0) {
+      _isDismissed = true;
+    } else {
+      _startTimer();
+    }
   }
 
   void _startTimer() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
-      setState(() {
-        if (_remainingSeconds > 0) {
-          _remainingSeconds--;
-        } else {
-          _remainingSeconds = widget.campaign.durationMinutes * 60;
+      final nav = Provider.of<NavigationProvider>(context, listen: false);
+      final remaining = nav.getFlashRemainingSeconds(widget.campaign.durationMinutes);
+      if (remaining <= 0) {
+        _timer?.cancel();
+        nav.expireFlashDiscount();
+        if (mounted) {
+          setState(() {
+            _remainingSeconds = 0;
+            _isDismissed = true;
+          });
         }
-      });
+        widget.onDismiss?.call();
+      } else {
+        setState(() {
+          _remainingSeconds = remaining;
+        });
+      }
     });
   }
 
@@ -54,7 +73,13 @@ class _FlashDiscountBannerState extends State<FlashDiscountBanner> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.campaign.isActive) return const SizedBox.shrink();
+    final navProvider = context.watch<NavigationProvider>();
+    if (!widget.campaign.isActive ||
+        _isDismissed ||
+        navProvider.isFlashDiscountExpired ||
+        _remainingSeconds <= 0) {
+      return const SizedBox.shrink();
+    }
 
     final langProvider = context.watch<LanguageProvider>();
     final lang = langProvider.selectedLang;
@@ -94,8 +119,8 @@ class _FlashDiscountBannerState extends State<FlashDiscountBanner> {
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               colors: [
-                Color(0xFF4C1D95), // Koyu Mor
-                Color(0xFF6D28D9), // Parlak Mor
+                Color(0xFF5D3EBC), // Açık / Canlı Mor
+                Color(0xFF6D28D9),
                 Color(0xFF7C3AED),
               ],
               begin: Alignment.topLeft,
@@ -104,19 +129,19 @@ class _FlashDiscountBannerState extends State<FlashDiscountBanner> {
             borderRadius: BorderRadius.zero,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF6D28D9).withValues(alpha: 0.25),
+                color: const Color(0xFF5D3EBC).withValues(alpha: 0.25),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             children: [
               // Sol: Şimşek ikonu ve Logo
               Container(
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   color: const Color(0xFFFDE047), // Parlak Sarı
                   borderRadius: BorderRadius.circular(10),
@@ -131,12 +156,12 @@ class _FlashDiscountBannerState extends State<FlashDiscountBanner> {
                 child: const Center(
                   child: Icon(
                     Icons.flash_on_rounded,
-                    color: Color(0xFF4C1D95),
-                    size: 30,
+                    color: Color(0xFF5D3EBC),
+                    size: 26,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
 
               // Orta: Başlık ve İndirim Vurgusu
               Expanded(
@@ -146,19 +171,23 @@ class _FlashDiscountBannerState extends State<FlashDiscountBanner> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          titleText,
-                          style: GoogleFonts.poppins(
-                            color: const Color(0xFFFDE047),
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13.5,
-                            letterSpacing: 0.5,
-                            fontStyle: FontStyle.italic,
+                        Flexible(
+                          child: Text(
+                            titleText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.poppins(
+                              color: const Color(0xFFFDE047),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                              letterSpacing: 0.5,
+                              fontStyle: FontStyle.italic,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 5),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(4),
@@ -166,9 +195,9 @@ class _FlashDiscountBannerState extends State<FlashDiscountBanner> {
                           child: Text(
                             upToWord,
                             style: GoogleFonts.poppins(
-                              color: const Color(0xFF4C1D95),
+                              color: const Color(0xFF5D3EBC),
                               fontWeight: FontWeight.w900,
-                              fontSize: 9,
+                              fontSize: 8.5,
                             ),
                           ),
                         ),
@@ -177,9 +206,9 @@ class _FlashDiscountBannerState extends State<FlashDiscountBanner> {
                     const SizedBox(height: 2),
                     Text(
                       subText,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.nunito(
                         color: Colors.white.withValues(alpha: 0.9),
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w500,
                       ),
                       maxLines: 1,
@@ -188,38 +217,71 @@ class _FlashDiscountBannerState extends State<FlashDiscountBanner> {
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
 
-              // Sağ: Mini Canlı Sayaç
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: const Color(0xFFFDE047).withValues(alpha: 0.5),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$minsStr:$secsStr',
-                      style: GoogleFonts.poppins(
-                        color: const Color(0xFFFDE047),
-                        fontWeight: FontWeight.w900,
-                        fontSize: 13,
-                        letterSpacing: 0.5,
+              // Sağ: Mini Canlı Sayaç ve Kapat Butonu (X)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: const Color(0xFFFDE047).withValues(alpha: 0.5),
+                        width: 1,
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      color: Colors.white,
-                      size: 11,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '$minsStr:$secsStr',
+                          style: GoogleFonts.poppins(
+                            color: const Color(0xFFFDE047),
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        const Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          color: Colors.white,
+                          size: 10,
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  // X Kapat Butonu
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      _timer?.cancel();
+                      try {
+                        Provider.of<NavigationProvider>(context, listen: false).expireFlashDiscount();
+                      } catch (_) {}
+                      setState(() {
+                        _isDismissed = true;
+                      });
+                      widget.onDismiss?.call();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.35),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.close_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

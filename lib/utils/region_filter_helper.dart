@@ -30,7 +30,9 @@ class RegionFilterHelper {
     required List<Restaurant> restaurants,
     required BuildContext context,
     bool listen = false,
+    bool includeMarket = false,
   }) {
+    final targetList = includeMarket ? restaurants : restaurants.where((r) => !r.isMarket).toList();
     final addressProvider = listen ? context.watch<AddressProvider>() : context.read<AddressProvider>();
     final regionProvider = listen ? context.watch<RegionProvider>() : context.read<RegionProvider>();
     final authProvider = listen ? context.watch<AuthProvider>() : context.read<AuthProvider>();
@@ -55,11 +57,12 @@ class RegionFilterHelper {
     }
 
     return filterByLocation(
-      restaurants: restaurants,
+      restaurants: targetList,
       currentRegion: currentRegion,
       currentDistrict: currentDistrict,
       userLat: userLat,
       userLng: userLng,
+      includeMarket: includeMarket,
     );
   }
 
@@ -70,10 +73,18 @@ class RegionFilterHelper {
     String? currentDistrict,
     double? userLat,
     double? userLng,
+    bool includeMarket = false,
   }) {
+    final targetList = includeMarket ? restaurants : restaurants.where((r) => !r.isMarket).toList();
     if ((currentRegion == null || currentRegion.isEmpty) && 
         (currentDistrict == null || currentDistrict.isEmpty)) {
-      return restaurants;
+      final list = List<Restaurant>.from(targetList);
+      list.sort((a, b) {
+        if (a.isOpen && !b.isOpen) return -1;
+        if (!a.isOpen && b.isOpen) return 1;
+        return 0;
+      });
+      return list;
     }
 
     final normRegion = currentRegion != null ? normalize(currentRegion) : '';
@@ -86,18 +97,43 @@ class RegionFilterHelper {
       userLng = fallbackCoords.$2;
     }
 
-    return restaurants.where((r) {
+    final filtered = targetList.where((r) {
+      final nameLower = r.name.toLowerCase().trim();
+      if (nameLower.isEmpty || 
+          nameLower == 'bilinmeyen restoran' || 
+          nameLower.contains('bilinmeyen') || 
+          nameLower.contains('unknown') ||
+          nameLower == 'restoran' ||
+          r.id.toLowerCase().contains('unknown') ||
+          (r.docId != null && r.docId!.toLowerCase().contains('unknown'))) {
+        return false;
+      }
+
       final normCity = normalize(r.city);
       final normAddress = normalize(r.address);
       final List<String> normDeliveryDistricts = r.deliveryDistricts.map((d) => normalize(d)).toList();
       final List<String> normZoneNames = r.deliveryZones.map((z) => normalize(z.name)).toList();
+
+      // Harita yükleme veya taslak aşamasından kalan geçersiz bölge isimlerini ayıkla
+      final List<String> validZoneNames = normZoneNames.where((z) {
+        final clean = z.trim();
+        if (clean.isEmpty) return false;
+        if (clean.contains('gozlenyar') || 
+            clean.contains('poisk') || 
+            clean.contains('bilinmeyen') || 
+            clean.contains('belirsiz') ||
+            clean.contains('unknown')) {
+          return false;
+        }
+        return true;
+      }).toList();
 
       // 1. ÖZEL ETRAP / İLÇE FİLTRESİ (Kullanıcı "Serdar", "Balkanabat", "Bereket" vb. bir etrap seçtiyse)
       if (normDistrict.isNotEmpty) {
         // A. Restoran panelinden "Bolgeler" veya "deliveryDistricts" olarak bu bölge/etrap seçilmiş mi?
         bool deliversToDistrict = normDeliveryDistricts.any((d) => 
             d == normDistrict || d.contains(normDistrict) || normDistrict.contains(d)) ||
-            normZoneNames.any((z) => 
+            validZoneNames.any((z) => 
             z == normDistrict || z.contains(normDistrict) || normDistrict.contains(z));
 
         // B. Restoran panelinden haritada çizilen poligon teslimat bölgesinin içinde mi?
@@ -110,7 +146,7 @@ class RegionFilterHelper {
         }
 
         // C. Restoran panelinde belirli teslimat bölgeleri/etrap seçilmişse ve bu bölge onların içinde yoksa REDDET
-        if (normDeliveryDistricts.isNotEmpty || normZoneNames.isNotEmpty) {
+        if (normDeliveryDistricts.isNotEmpty || validZoneNames.isNotEmpty) {
           return false;
         }
 
@@ -147,11 +183,20 @@ class RegionFilterHelper {
                              normRegion.contains(normCity) || 
                              normAddress.contains(normRegion) ||
                              normDeliveryDistricts.any((d) => d.contains(normRegion) || normRegion.contains(d)) ||
-                             normZoneNames.any((d) => d.contains(normRegion) || normRegion.contains(d));
+                             validZoneNames.any((d) => d.contains(normRegion) || normRegion.contains(d));
         if (!matchesRegion) return false;
       }
 
       return true;
     }).toList();
+
+    // Açık olan dükkanlar en üstte, kapalı olanlar en altta sıralanır
+    filtered.sort((a, b) {
+      if (a.isOpen && !b.isOpen) return -1;
+      if (!a.isOpen && b.isOpen) return 1;
+      return 0;
+    });
+
+    return filtered;
   }
 }

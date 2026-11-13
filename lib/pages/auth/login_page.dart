@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginPage extends StatefulWidget {
   final bool isFromCheckout;
@@ -60,6 +61,13 @@ class _LoginPageState extends State<LoginPage> {
           throw langProvider.get('enter_code_error');
         }
         await authProvider.signInWithOTP(_codeController.text.trim());
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final alreadyPrompted = prefs.getBool('notification_permission_prompted_v1') ?? false;
+          if (!alreadyPrompted) {
+            await prefs.setBool('show_notification_prompt_after_auth', true);
+          }
+        } catch (_) {}
         if (mounted) {
           if (widget.isFromCheckout) {
             Navigator.of(context).pop(true);
@@ -173,7 +181,7 @@ class _LoginPageState extends State<LoginPage> {
                     Text(
                       _codeSent ? langProvider.get('verify_code') : langProvider.get('welcome'),
                       style: const TextStyle(
-                        fontFamily: 'Inter',
+                        fontFamily: 'Nunito',
                         fontSize: 28,
                         fontWeight: FontWeight.w900,
                         color: Color(0xFF2E1A47),
@@ -189,7 +197,7 @@ class _LoginPageState extends State<LoginPage> {
                         : langProvider.get('welcome_subtitle'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontFamily: 'Inter',
+                        fontFamily: 'Nunito',
                         fontSize: 14,
                         color: Colors.grey[600],
                         fontWeight: FontWeight.w500,
@@ -212,7 +220,7 @@ class _LoginPageState extends State<LoginPage> {
                               child: Text(
                                 _countryCode,
                                 style: const TextStyle(
-                                  fontFamily: 'Inter',
+                                  fontFamily: 'Nunito',
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                   color: Color(0xFF2E1A47),
@@ -229,7 +237,7 @@ class _LoginPageState extends State<LoginPage> {
                                 controller: _phoneController,
                                 keyboardType: TextInputType.phone,
                                 style: const TextStyle(
-                                  fontFamily: 'Inter',
+                                  fontFamily: 'Nunito',
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
                                   color: Color(0xFF2E1A47),
@@ -238,7 +246,7 @@ class _LoginPageState extends State<LoginPage> {
                                   border: InputBorder.none,
                                   hintText: langProvider.translate('phone_hint') != 'phone_hint' ? langProvider.translate('phone_hint') : "Telefon belgiňiz",
                                   hintStyle: TextStyle(
-                                    fontFamily: 'Inter',
+                                    fontFamily: 'Nunito',
                                     color: Colors.grey[400],
                                     fontWeight: FontWeight.normal,
                                   ),
@@ -261,7 +269,7 @@ class _LoginPageState extends State<LoginPage> {
                           textAlign: TextAlign.center,
                           maxLength: 6,
                           style: const TextStyle(
-                            fontFamily: 'Inter',
+                            fontFamily: 'Nunito',
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
                             color: Color(0xFF2E1A47),
@@ -306,7 +314,7 @@ class _LoginPageState extends State<LoginPage> {
                                     ? langProvider.get('verify_code')
                                     : (langProvider.selectedLang == 'RU' ? "Отправить код" : "Kod iber"),
                                 style: const TextStyle(
-                                  fontFamily: 'Inter',
+                                  fontFamily: 'Nunito',
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -341,7 +349,7 @@ class _LoginPageState extends State<LoginPage> {
                             const SizedBox(width: 6),
                             RichText(
                               text: TextSpan(
-                                style: TextStyle(fontFamily: 'Inter', fontSize: 11.5, color: Colors.grey[700]),
+                                style: TextStyle(fontFamily: 'Nunito', fontSize: 11.5, color: Colors.grey[700]),
                                 children: [
                                   TextSpan(
                                     text: langProvider.selectedLang == 'RU' ? "Тестовый вход: " : "Synag üçin: ",
@@ -367,7 +375,7 @@ class _LoginPageState extends State<LoginPage> {
                         child: Text(
                           langProvider.selectedLang == 'RU' ? "Изменить номер телефона" : "Telefon belgisini üýtget", 
                           style: TextStyle(
-                            fontFamily: 'Inter',
+                            fontFamily: 'Nunito',
                             color: Colors.grey[600],
                             fontWeight: FontWeight.w600,
                           ),
@@ -384,7 +392,7 @@ class _LoginPageState extends State<LoginPage> {
                           const SizedBox(width: 6),
                           RichText(
                             text: TextSpan(
-                              style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: Colors.grey[600]),
+                              style: TextStyle(fontFamily: 'Nunito', fontSize: 12, color: Colors.grey[600]),
                               children: [
                                 TextSpan(text: langProvider.selectedLang == 'RU' ? "Продолжая, вы принимаете " : "Dowam etmek bilen "),
                                 TextSpan(text: langProvider.selectedLang == 'RU' ? "условия" : "şertleri", style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -417,7 +425,7 @@ class _LoginPageState extends State<LoginPage> {
                         },
                         child: RichText(
                           text: TextSpan(
-                            style: const TextStyle(fontFamily: 'Inter', fontSize: 14, color: Color(0xFF6B7280)),
+                            style: const TextStyle(fontFamily: 'Nunito', fontSize: 14, color: Color(0xFF6B7280)),
                             children: [
                               TextSpan(text: langProvider.selectedLang == 'RU' ? "Нет аккаунта? " : "Hasabyňyz ýokmy? "),
                               TextSpan(
@@ -456,7 +464,7 @@ class _LoginPageState extends State<LoginPage> {
         child: Text(
           label,
           style: TextStyle(
-            fontFamily: 'Inter',
+            fontFamily: 'Nunito',
             color: isSelected ? const Color(0xFF2E1A47) : Colors.grey[500],
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
             fontSize: 13,

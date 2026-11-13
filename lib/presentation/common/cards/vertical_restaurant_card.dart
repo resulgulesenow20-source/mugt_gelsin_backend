@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/providers/address_provider.dart';
@@ -9,6 +11,8 @@ import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/pages/restaurant/restaurant_detail_page.dart';
 import 'package:mugut_gelsin/models/campaign_model.dart';
 import 'package:mugut_gelsin/utils/distance_helper.dart';
+import 'package:mugut_gelsin/presentation/common/widgets/restaurant_rating_text.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class VerticalRestaurantCard extends StatelessWidget {
   final Restaurant res;
@@ -35,7 +39,7 @@ class VerticalRestaurantCard extends StatelessWidget {
         ? defaultAddress!.district
         : (defaultAddress?.city.isNotEmpty == true
             ? defaultAddress!.city
-            : (regionProvider.selectedGuestDistrict ?? regionProvider.selectedGuestRegion ?? 'Aşgabat'));
+            : (regionProvider.selectedGuestDistrict ?? regionProvider.selectedGuestRegion ?? 'Balkanabat'));
 
     final (double, double) userCoords;
     if (defaultAddress != null && defaultAddress.latitude != null && defaultAddress.longitude != null) {
@@ -74,22 +78,24 @@ class VerticalRestaurantCard extends StatelessWidget {
     );
 
     double displayMinOrder = activeZone != null ? activeZone.minOrder : res.minOrderAmount;
-    String displayDeliveryTime = activeZone != null && activeZone.deliveryTime.isNotEmpty
-        ? activeZone.deliveryTime
-        : (res.deliveryTime.isNotEmpty ? res.deliveryTime : "25-35 min");
+    String displayDeliveryTime = Restaurant.formatDeliveryTime(
+        activeZone != null && activeZone.deliveryTime.isNotEmpty
+            ? activeZone.deliveryTime
+            : res.deliveryTime,
+        langProvider.selectedLang);
 
-    if (langProvider.selectedLang == 'RU') {
-      displayDeliveryTime = displayDeliveryTime.replaceAll(RegExp(r'\s*(dk|min|минут)\b', caseSensitive: false), ' мин');
-    } else if (langProvider.selectedLang == 'TM' || langProvider.selectedLang == 'EN') {
-      displayDeliveryTime = displayDeliveryTime.replaceAll(RegExp(r'\s*(dk|мин|минут)\b', caseSensitive: false), ' min');
-    } else {
-      displayDeliveryTime = displayDeliveryTime.replaceAll(RegExp(r'\s*(min|мин|минут)\b', caseSensitive: false), ' dk');
+    final double effectiveFee = res.getEffectiveDeliveryFee(
+      defaultAddress?.latitude, 
+      defaultAddress?.longitude, 
+      userRegion: currentRegion, 
+      userDistrict: currentDistrict,
+    );
+    final List<String> tags = [];
+    if (effectiveFee <= 0.0) {
+      tags.add(isRu ? "Бесплатная доставка" : (langProvider.selectedLang == 'TR' ? "Ücretsiz Teslimat" : "Mugt eltip bermek"));
     }
-
-    // Rastgele sahte yorum sayısı ve tag'ler
-    final reviewCount = (100 + res.id.hashCode % 9000).toString() + "+";
-    final List<String> tags = campaigns.take(2).map((c) => c.title).toList();
-    if (tags.isEmpty) {
+    tags.addAll(campaigns.take(2).map((c) => c.title));
+    if (tags.length < 2) {
       tags.add(isRu ? "Специально для вас - скидка 20%!" : "Size ýörite - %20 arzanladyş!");
       tags.add(isRu ? "Звездный ресторан" : "Ýyldyz restoran");
     }
@@ -108,9 +114,13 @@ class VerticalRestaurantCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: const Color(0xFFF1F5F9),
+            width: 1.0,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -129,31 +139,75 @@ class VerticalRestaurantCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                     child: Stack(
                       children: [
-                        res.imageUrl.startsWith('http')
+                        kIsWeb && res.imageUrl.startsWith('http')
                             ? Image.network(
                                 res.imageUrl,
                                 width: 80,
                                 height: 80,
                                 fit: BoxFit.cover,
+                                loadingBuilder: (context, child, progress) {
+                                  if (progress == null) return child;
+                                  return Container(
+                                    width: 80,
+                                    height: 80,
+                                    color: Colors.white,
+                                    child: const Center(
+                                      child: SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                                      ),
+                                    ),
+                                  );
+                                },
                                 errorBuilder: (context, error, stackTrace) => Container(
                                   width: 80,
                                   height: 80,
-                                  color: AppColors.primary.withOpacity(0.2),
-                                  child: const Icon(Icons.restaurant, color: AppColors.primary),
+                                  color: Colors.white,
+                                  child: const Icon(Icons.restaurant, color: Color(0xFFE2E8F0)),
                                 ),
                               )
-                            : Image.asset(
-                                res.imageUrl,
-                                width: 80,
-                                height: 80,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) => Container(
-                                  width: 80,
-                                  height: 80,
-                                  color: AppColors.primary.withOpacity(0.2),
-                                  child: const Icon(Icons.restaurant, color: AppColors.primary),
-                                ),
-                              ),
+                            : res.imageUrl.startsWith('http')
+                                ? CachedNetworkImage(
+                                    imageUrl: res.imageUrl,
+                                    width: 80,
+                                    height: 80,
+                                    fit: BoxFit.cover,
+                                    memCacheWidth: 160,
+                                    memCacheHeight: 160,
+                                    placeholder: (context, url) => Container(
+                                      width: 80,
+                                      height: 80,
+                                      color: Colors.white,
+                                      child: const Center(
+                                        child: SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                                        ),
+                                      ),
+                                    ),
+                                    errorWidget: (context, url, error) => Container(
+                                      width: 80,
+                                      height: 80,
+                                      color: Colors.white,
+                                      child: const Icon(Icons.restaurant, color: Color(0xFFE2E8F0)),
+                                    ),
+                                  )
+                                : Image.asset(
+                                    res.imageUrl,
+                                    width: 80,
+                                    height: 80,
+                                    fit: BoxFit.cover,
+                                    cacheWidth: kIsWeb ? null : 160,
+                                    cacheHeight: kIsWeb ? null : 160,
+                                    errorBuilder: (context, error, stackTrace) => Container(
+                                      width: 80,
+                                      height: 80,
+                                      color: Colors.white,
+                                      child: const Icon(Icons.restaurant, color: Color(0xFFE2E8F0)),
+                                    ),
+                                  ),
                         if (!res.isOpen)
                           Container(
                             width: 80,
@@ -197,23 +251,12 @@ class VerticalRestaurantCard extends StatelessWidget {
                             const SizedBox(width: 8),
                             Row(
                               children: [
-                                const Icon(Icons.star, color: Color(0xFF673AB7), size: 14), // Getir tarzı mor yıldız
-                                const SizedBox(width: 4),
-                                Text(
-                                  res.rating,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13,
-                                    color: Color(0xFF673AB7),
-                                  ),
-                                ),
-                                Text(
-                                  " ($reviewCount)",
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w500,
-                                    fontSize: 12,
-                                    color: Colors.grey.shade500,
-                                  ),
+                                const Icon(Icons.star_rounded, color: Colors.orange, size: 16),
+                                const SizedBox(width: 2),
+                                RestaurantRatingText(
+                                  restaurantId: res.id,
+                                  docId: res.docId,
+                                  rating: res.rating,
                                 ),
                               ],
                             ),
@@ -249,34 +292,95 @@ class VerticalRestaurantCard extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 6),
-                        // Satır 3: Min Tutar
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF4CAF50), // Getir yeşili
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text(
-                                "R",
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 10,
+                        // Satır 3: Min Tutar & Eltip bermek (Teslimat Ücreti)
+                        Builder(
+                          builder: (context) {
+                            final double effectiveFee = res.getEffectiveDeliveryFee(
+                              defaultAddress?.latitude, 
+                              defaultAddress?.longitude, 
+                              userRegion: currentRegion, 
+                              userDistrict: currentDistrict,
+                            );
+
+                            final String feeLabel = effectiveFee <= 0.0
+                                ? (isRu ? "Бесплатная доставка" : (langProvider.selectedLang == 'TR' ? "Ücretsiz Teslimat" : "Mugt eltip bermek"))
+                                : (isRu ? "Доставка: ${effectiveFee.toStringAsFixed(0)} TMT" : (langProvider.selectedLang == 'TR' ? "Teslimat: ${effectiveFee.toStringAsFixed(0)} TMT" : "Eltip bermek: ${effectiveFee.toStringAsFixed(0)} TMT"));
+
+                            return Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 2.5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE6FAF4),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: const Color(0xFFB9F1E2), width: 0.8),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.takeout_dining_rounded, size: 12, color: Color(0xFF0D9488)),
+                                      const SizedBox(width: 3.5),
+                                      Text(
+                                        "${isRu ? 'Мин' : 'Min'} ${displayMinOrder.toStringAsFixed(0)} TMT",
+                                        style: GoogleFonts.nunito(
+                                          color: const Color(0xFF0D9488),
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              "${isRu ? 'Мин' : 'Min'} ${displayMinOrder.toStringAsFixed(0)} TMT",
-                              style: const TextStyle(
-                                color: Colors.black87,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 2.5),
+                                  decoration: BoxDecoration(
+                                    gradient: effectiveFee <= 0.0
+                                        ? const LinearGradient(
+                                            colors: [Color(0xFFFFD400), Color(0xFFFFB300)],
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                          )
+                                        : null,
+                                    color: effectiveFee <= 0.0 ? null : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: effectiveFee <= 0.0 ? Colors.white : const Color(0xFFCBD5E1),
+                                      width: 1.0,
+                                    ),
+                                    boxShadow: effectiveFee <= 0.0
+                                        ? [
+                                            BoxShadow(
+                                              color: const Color(0xFF2C0F66).withValues(alpha: 0.18),
+                                              blurRadius: 3,
+                                              offset: const Offset(0, 1),
+                                            ),
+                                          ]
+                                        : null,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        effectiveFee <= 0.0 ? Icons.delivery_dining_rounded : Icons.two_wheeler_rounded,
+                                        size: 12,
+                                        color: effectiveFee <= 0.0 ? const Color(0xFF1E0A4E) : const Color(0xFF64748B),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        feeLabel,
+                                        style: GoogleFonts.nunito(
+                                          color: effectiveFee <= 0.0 ? const Color(0xFF1E0A4E) : const Color(0xFF334155),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          }
                         ),
                       ],
                     ),
@@ -290,26 +394,36 @@ class VerticalRestaurantCard extends StatelessWidget {
                 physics: const BouncingScrollPhysics(),
                 child: Row(
                   children: tags.map((tag) {
-                    final isYellow = tag.contains("İndirim") || tag.contains("скидка") || tag.contains("arzanladyş") || tag.contains("Arzanladyş");
+                    final isMugt = tag.contains("Mugt") || tag.contains("Бесплатная") || tag.contains("Ücretsiz");
+                    final isYellow = isMugt || tag.contains("İndirim") || tag.contains("скидка") || tag.contains("arzanladyş") || tag.contains("Arzanladyş");
                     return Container(
                       margin: const EdgeInsets.only(right: 8),
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: isYellow ? const Color(0xFFFFE000) : Colors.grey.shade100, // Getir sarısı veya açık gri
+                        color: isMugt
+                            ? const Color(0xFFE8F5E9)
+                            : (isYellow ? const Color(0xFFFFE000) : Colors.grey.shade100),
                         borderRadius: BorderRadius.circular(6),
+                        border: isMugt ? Border.all(color: const Color(0xFF81C784), width: 0.8) : null,
                       ),
                       child: Row(
                         children: [
                           Icon(
-                            isYellow ? Icons.local_offer : Icons.star,
-                            size: 12,
-                            color: isYellow ? const Color(0xFF673AB7) : Colors.amber.shade700,
+                            isMugt
+                                ? Icons.two_wheeler_rounded
+                                : (isYellow ? Icons.local_offer : Icons.star),
+                            size: 13,
+                            color: isMugt
+                                ? const Color(0xFF2E7D32)
+                                : (isYellow ? const Color(0xFF673AB7) : Colors.amber.shade700),
                           ),
                           const SizedBox(width: 4),
                           Text(
                             tag,
                             style: TextStyle(
-                              color: isYellow ? const Color(0xFF673AB7) : Colors.black87,
+                              color: isMugt
+                                  ? const Color(0xFF1B5E20)
+                                  : (isYellow ? const Color(0xFF673AB7) : Colors.black87),
                               fontWeight: FontWeight.w700,
                               fontSize: 11,
                             ),

@@ -4,6 +4,7 @@ import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:mugut_gelsin/pages/auth/login_page.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class RegisterPage extends StatefulWidget {
   final bool isFromCheckout;
@@ -16,6 +17,7 @@ class RegisterPage extends StatefulWidget {
 class _RegisterPageState extends State<RegisterPage> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _referralCodeController = TextEditingController();
   final _codeController = TextEditingController();
   bool _isLoading = false;
   bool _codeSent = false;
@@ -63,7 +65,15 @@ class _RegisterPageState extends State<RegisterPage> {
         await authProvider.signInWithOTP(
           _codeController.text.trim(),
           name: _nameController.text.trim(),
+          referralCode: _referralCodeController.text.trim(),
         );
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final alreadyPrompted = prefs.getBool('notification_permission_prompted_v1') ?? false;
+          if (!alreadyPrompted) {
+            await prefs.setBool('show_notification_prompt_after_auth', true);
+          }
+        } catch (_) {}
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(langProvider.translate('register_success'))),
@@ -155,13 +165,23 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                 ),
               ),
+              const SizedBox(height: 16),
+              _buildTextField(
+                controller: _referralCodeController,
+                hintText: langProvider.selectedLang == 'RU'
+                    ? "Код приглашения (необязательно)"
+                    : (langProvider.selectedLang == 'TR'
+                        ? "Davet Kodu (İsteğe bağlı)"
+                        : "Çakylyk kody (islige bagly)"),
+                icon: Icons.card_giftcard_rounded,
+              ),
             ] else ...[
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.05),
+                  color: AppColors.primary.withValues(alpha: 0.05),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
                 ),
                 child: Column(
                   children: [
@@ -201,11 +221,11 @@ class _RegisterPageState extends State<RegisterPage> {
                         fillColor: Colors.white,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: Colors.grey.withOpacity(0.2)),
+                          borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: Colors.grey.withOpacity(0.2)),
+                          borderSide: BorderSide(color: Colors.grey.withValues(alpha: 0.2)),
                         ),
                       ),
                     ),
@@ -268,7 +288,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     const SizedBox(width: 6),
                     RichText(
                       text: TextSpan(
-                        style: TextStyle(fontFamily: 'Inter', fontSize: 11.5, color: Colors.grey[700]),
+                        style: TextStyle(fontFamily: 'Nunito', fontSize: 11.5, color: Colors.grey[700]),
                         children: [
                           TextSpan(
                             text: langProvider.selectedLang == 'RU' ? "Тестовый вход: " : "Synag üçin: ",

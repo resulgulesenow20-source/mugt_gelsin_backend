@@ -1,19 +1,21 @@
-import 'dart:math';
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:mugut_gelsin/providers/auth_provider.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/providers/navigation_provider.dart';
-import 'package:mugut_gelsin/providers/cart_provider.dart';
-import 'package:mugut_gelsin/services/api_service.dart';
-import 'package:mugut_gelsin/models/restaurant_model.dart';
-import 'package:mugut_gelsin/utils/region_filter_helper.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../home/notifications_page.dart';
 import 'package:mugut_gelsin/providers/notification_provider.dart';
+import 'package:mugut_gelsin/providers/address_provider.dart';
+import 'package:mugut_gelsin/providers/region_provider.dart';
+import 'package:mugut_gelsin/providers/lucky_reward_provider.dart';
+import 'package:mugut_gelsin/pages/home/notifications_page.dart';
+import 'package:mugut_gelsin/pages/market/market_directory_page.dart';
 import 'widgets/lucky_wheel_dialog.dart';
 import 'widgets/invite_friends_dialog.dart';
+import 'package:mugut_gelsin/pages/home/daily_offers_page.dart';
+import 'package:mugut_gelsin/pages/water/gelsin_su_page.dart';
+import 'package:mugut_gelsin/pages/taxi/gelsin_taxi_page.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -23,55 +25,275 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  List<Restaurant> _restaurants = [];
+  static const int _bannerLoopBase = 6000;
+  late final PageController _bannerController;
+  final ValueNotifier<int> _currentBannerIndex = ValueNotifier<int>(0);
+  Timer? _bannerTimer;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _bannerController = PageController(initialPage: _bannerLoopBase);
+    _startBannerTimer();
   }
 
-  Future<void> _loadData() async {
-    try {
-      final resList = await ApiService().fetchRestaurants();
-      if (mounted) {
-        setState(() {
-          _restaurants = resList;
-        });
+  void _startBannerTimer() {
+    _bannerTimer?.cancel();
+    _bannerTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
+      if (!mounted) return;
+      try {
+        final nav = Provider.of<NavigationProvider>(context, listen: false);
+        if (nav.selectedIndex != 0) return; // Sleep when not on Dashboard tab
+      } catch (_) {}
+      if (_bannerController.hasClients) {
+        final currentPage = _bannerController.page?.round() ?? _bannerLoopBase;
+        _bannerController.animateToPage(
+          currentPage + 1,
+          duration: const Duration(milliseconds: 550),
+          curve: Curves.easeInOutCubic,
+        );
       }
-    } catch (_) {}
+    });
   }
 
   @override
-  Widget build(BuildContext context) {
-    final lang = context.watch<LanguageProvider>();
-    final authProvider = context.watch<AuthProvider>();
-    final userName = authProvider.user?.displayName ?? 'Myhman';
+  void dispose() {
+    _bannerTimer?.cancel();
+    _bannerController.dispose();
+    _currentBannerIndex.dispose();
+    super.dispose();
+  }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F4FD), // Soft luxury lavender-white background
-      body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+  Future<void> _openGelsinMarket(BuildContext context) async {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (context) => const MarketDirectoryPage(),
+      ),
+    );
+  }
+
+
+  void _showDailyDealsSheet(BuildContext context) {
+    final lang = context.read<LanguageProvider>();
+    final isRu = lang.selectedLang == 'RU';
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isDismissible: true,
+      enableDrag: true,
+      builder: (ctx) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: const EdgeInsets.fromLTRB(24, 14, 24, 32),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Container(
+                width: 72,
+                height: 72,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFF0EB),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Image.asset(
+                    'assets/images/tag_3d_icon.png',
+                    height: 52,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                isRu ? "Предложения дня" : "Günüň aýratyn teklipleri",
+                style: GoogleFonts.nunito(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
+                  color: const Color(0xFF1C0D43),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFD500).withValues(alpha: 0.25),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  isRu ? "🔥 Скидки до -50% на топовые блюда" : "🔥 Saýlama tagamlara -%50 çenli arzanlaşyk",
+                  style: GoogleFonts.nunito(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFFB45309),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                isRu
+                    ? "Заказывайте любимые блюда со специальными скидками и бесплатной доставкой прямо сейчас!"
+                    : "Söýgüli tagamlaryňyzy ýörite arzanlaşyklar we mugt eltip bermek hyzmaty bilen häzir sargyt ediň!",
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 13.5,
+                  height: 1.45,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF6E52BE),
+                ),
+              ),
+              const SizedBox(height: 22),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const DailyOffersPage(),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2B0F6B),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    elevation: 0,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.restaurant_menu_rounded, color: Color(0xFFFFD500), size: 20),
+                      const SizedBox(width: 8),
+                      Text(
+                        isRu ? "Перейти к меню" : "Teklipleri gör",
+                        style: GoogleFonts.nunito(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildServiceCard({
+    required BuildContext context,
+    required String title,
+    required String subtitle,
+    required String imagePath,
+    required String buttonText,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFEDE9FE), width: 1.0),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF2B0F6B).withValues(alpha: 0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Header with "Mugt Gelsin" centered & Notification Bell
-              _buildHeader(context),
-              const SizedBox(height: 18),
-
-              // 1. Hero 3D Holographic VIP Wallet Card
-              _buildHeroVIPWalletCard(context, lang),
-              const SizedBox(height: 16),
-
-              // 2. Side-by-Side 2-Column Action Widgets (Bagt Çarhy & Dostuňy Çagyr)
-              _buildMiddleActionGrid(context, lang),
-              const SizedBox(height: 24),
-
-              // 3. %20 Cashback Restaurants / Menus Section
-              _buildCashbackSection(context, lang),
-              const SizedBox(height: 100), // Bottom nav bar clearance
+              // 1. Title
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.nunito(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF1C0D43),
+                ),
+              ),
+              const SizedBox(height: 3),
+              // 2. Subtitle
+              SizedBox(
+                height: 26,
+                child: Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.nunito(
+                    fontSize: 9.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF6B7280),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              // 3. Illustration
+              Center(
+                child: SizedBox(
+                  height: 72,
+                  child: Image.asset(
+                    imagePath,
+                    fit: BoxFit.contain,
+                    cacheHeight: 150,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              // 4. Action button (Purple capsule with text and arrow)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4A2393),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        buttonText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.nunito(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 12),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -79,550 +301,289 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  // --- TOP HEADER (With Centered Mugt Gelsin) ---
-  Widget _buildHeader(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        // Centered App Name
-        Center(
-          child: RichText(
-            text: TextSpan(
-              style: GoogleFonts.nunito(
-                fontWeight: FontWeight.w900,
-                fontSize: 22,
-                letterSpacing: -0.5,
+  Widget _buildQuickActionChip({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7.5),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFEDE9FE), width: 1.0),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF2B0F6B).withValues(alpha: 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
               ),
-              children: const [
-                TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFF2B0F6B))),
-              ],
-            ),
+            ],
           ),
-        ),
-        // Notification Bell on the Right
-        Align(
-          alignment: Alignment.centerRight,
-          child: Consumer<NotificationProvider>(
-            builder: (context, notifProvider, _) {
-              final hasUnread = notifProvider.hasUnread;
-              return InkWell(
-                onTap: () async {
-                  notifProvider.markAllAsRead();
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const NotificationsPage()),
-                  );
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      const Icon(Icons.notifications_none_rounded, color: Color(0xFF2B0F6B), size: 22),
-                      if (hasUnread)
-                        Positioned(
-                          right: -2,
-                          top: -2,
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFD500),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 1.5),
-                            ),
-                          ),
-                        ),
-                    ],
+          child: Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF4A2393),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: Colors.white, size: 14),
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.nunito(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1C0D43),
                   ),
                 ),
-              );
-            },
+              ),
+              const Icon(Icons.chevron_right_rounded, color: Color(0xFF9CA3AF), size: 15),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 
-  // --- 1. HERO 3D HOLOGRAPHIC VIP WALLET CARD ---
-  Widget _buildHeroVIPWalletCard(BuildContext context, LanguageProvider lang) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF4A148C).withValues(alpha: 0.35),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
+  Widget _buildHeroPromoBanner({
+    required BuildContext context,
+    required List<Color> gradientColors,
+    required String headlineWhite,
+    required String headlineYellow,
+    required String subtitle,
+    required String buttonText,
+    required Widget imageWidget,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: gradientColors,
           ),
-          BoxShadow(
-            color: const Color(0xFF80DEEA).withValues(alpha: 0.15),
-            blurRadius: 16,
-            offset: const Offset(0, 0),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(26),
+        ),
         child: Stack(
-          alignment: Alignment.bottomLeft,
+          clipBehavior: Clip.none,
           children: [
-            // 3D Ultra-realistic Card Render
-            Image.asset(
-              'assets/images/vip_wallet_card_3d.png',
-              width: double.infinity,
-              fit: BoxFit.cover,
+            // Ambient soft glow
+            Positioned(
+              right: -30,
+              top: -30,
+              child: Container(
+                width: 200,
+                height: 200,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.08),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -40,
+              bottom: -40,
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.04),
+                ),
+              ),
             ),
 
-            // Clickable Hotspot on "Sargytda ulan" Button
+            // Right-side prominent 3D graphic
+            Positioned(
+              right: 8,
+              top: 10,
+              bottom: 15,
+              width: 185,
+              child: Center(
+                child: imageWidget,
+              ),
+            ),
+
+            // Left-side typography & Yellow CTA Button (matching Image 1)
             Positioned(
               left: 20,
-              bottom: 16,
-              child: InkWell(
-                onTap: () {
-                  context.read<NavigationProvider>().setIndex(2);
-                },
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  width: 175,
-                  height: 46,
-                  color: Colors.transparent,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // --- 2. SIDE-BY-SIDE 2-COLUMN ACTION WIDGETS ---
-  Widget _buildMiddleActionGrid(BuildContext context, LanguageProvider lang) {
-    return Row(
-      children: [
-        // 🎡 Left Widget: Bagt Çarhy
-        Expanded(
-          child: InkWell(
-            onTap: () => LuckyWheelDialog.show(context),
-            borderRadius: BorderRadius.circular(22),
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: Image.asset(
-                  'assets/images/bagt_carhy_card_3d.png',
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 14),
-
-        // 🎁 Right Widget: Dostuňy Çagyr
-        Expanded(
-          child: InkWell(
-            onTap: () => InviteFriendsDialog.show(context),
-            borderRadius: BorderRadius.circular(22),
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF2B0F6B).withValues(alpha: 0.18),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: Image.asset(
-                  'assets/images/dostuny_cagyr_card_3d.png',
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // --- 3. %20 BONUS RESTAURANTS / MENUS ---
-  Widget _buildCashbackSection(BuildContext context, LanguageProvider lang) {
-    List<_DealItem> deals = [];
-    final regionFilteredRestaurants = RegionFilterHelper.filterRestaurants(
-      restaurants: _restaurants,
-      context: context,
-      listen: false,
-    );
-
-    // Dynamically extract deals from real restaurants if available
-    if (regionFilteredRestaurants.isNotEmpty) {
-      for (final res in regionFilteredRestaurants) {
-        for (final food in res.menu) {
-          if (deals.length >= 6) break;
-          double oldP = food.oldPrice ?? (food.price * 1.3);
-          String bText;
-          if (food.price <= 5.0) {
-            bText = "Amatly Baha";
-          } else if (food.oldPrice != null && food.oldPrice! > food.price) {
-            final discount = ((food.oldPrice! - food.price) / food.oldPrice! * 100).round();
-            bText = "%$discount Arzanlaşyk";
-          } else {
-            bText = "Täze Menýu";
-          }
-          deals.add(
-            _DealItem(
-              id: food.id,
-              name: food.name,
-              restaurantName: res.name,
-              restaurantId: res.id,
-              oldPrice: oldP,
-              price: food.price,
-              rating: res.rating.isNotEmpty ? res.rating : '4.8',
-              deliveryTime: res.deliveryTime.isNotEmpty ? res.deliveryTime : '30dk',
-              bannerText: bText,
-              imageUrl: food.imageUrl.isNotEmpty
-                  ? food.imageUrl
-                  : 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&q=80',
-            ),
-          );
-        }
-      }
-    }
-
-    if (deals.isEmpty) {
-      deals = [
-        _DealItem(
-          id: 'deal_somsa_1',
-          name: 'tamdyr somsa 2',
-          restaurantName: 'Lezzet Sofrasy',
-          restaurantId: 'res_somsa_1',
-          oldPrice: 6.0,
-          price: 4.0,
-          rating: '4.8',
-          deliveryTime: '30dk',
-          bannerText: 'Amatly Baha',
-          imageUrl: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=600&q=80',
-        ),
-        _DealItem(
-          id: 'deal_pizza_1',
-          name: 'pizza',
-          restaurantName: 'Pizza Uno',
-          restaurantId: 'res_pizza_1',
-          oldPrice: 18.0,
-          price: 12.0,
-          rating: '4.8',
-          deliveryTime: '30dk',
-          bannerText: 'Täze Menýu',
-          imageUrl: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=600&q=80',
-        ),
-        _DealItem(
-          id: 'deal_menu2_1',
-          name: 'menü 2',
-          restaurantName: 'Burger Palace',
-          restaurantId: 'res_burger_1',
-          oldPrice: 20.0,
-          price: 13.0,
-          rating: '4.8',
-          deliveryTime: '30dk',
-          bannerText: 'Täze Menýu',
-          imageUrl: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=600&q=80',
-        ),
-        _DealItem(
-          id: 'deal_burger_1',
-          name: 'Mugt Double Burger Menü',
-          restaurantName: 'Burger Palace',
-          restaurantId: 'res_burger_1',
-          oldPrice: 85.0,
-          price: 58.0,
-          rating: '4.8',
-          deliveryTime: '25dk',
-          bannerText: '%20 Arzanlaşyk',
-          imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&q=80',
-        ),
-      ];
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Icon(Icons.bolt_rounded, color: Color(0xFFFFD500), size: 24),
-            const SizedBox(width: 6),
-            Text(
-              lang.get('cashback_restaurants_title'),
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: Color(0xFF2B0F6B),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // Horizontal Deals List matching compact food card design
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          child: Row(
-            children: deals.map((deal) => _buildHorizontalDealCard(context, deal, lang)).toList(),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHorizontalDealCard(BuildContext context, _DealItem deal, LanguageProvider lang) {
-    return Container(
-      width: 155,
-      margin: const EdgeInsets.only(right: 14, bottom: 6, top: 2),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF1F5F9), width: 1.0),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF2B0F6B).withValues(alpha: 0.07),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            // Quick preview or add
-          },
-          borderRadius: BorderRadius.circular(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // 1. Food Image Stack with Bottom Purple Badge (NO HEART ICON)
-              SizedBox(
-                height: 120,
-                child: Stack(
-                  children: [
-                    // Full Top Image with rounded top corners
-                    ClipRRect(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                      child: CachedNetworkImage(
-                        imageUrl: deal.imageUrl,
-                        width: 155,
-                        height: 120,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => Container(
-                          width: 155,
-                          height: 120,
-                          color: const Color(0xFFF8FAFC),
-                          child: const Center(
-                            child: SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
-                            ),
-                          ),
-                        ),
-                        errorWidget: (context, url, error) => Container(
-                          width: 155,
-                          height: 120,
-                          color: const Color(0xFFF8FAFC),
-                          child: const Icon(Icons.fastfood_rounded, color: Color(0xFF5D3EBC), size: 28),
-                        ),
+              top: 15,
+              bottom: 20,
+              right: 180,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  RichText(
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    text: TextSpan(
+                      style: GoogleFonts.nunito(
+                        fontSize: 22.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        height: 1.15,
+                        letterSpacing: -0.4,
                       ),
-                    ),
-
-                    // Purple Rounded Campaign Badge on Bottom of Image (Flush at bottom edge)
-                    Positioned(
-                      bottom: 0,
-                      left: 8,
-                      right: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF7C3AED), // Vibrant purple badge from Visual 2
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.25),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1),
-                            ),
-                          ],
-                        ),
-                        child: Text(
-                          "${deal.bannerText}\n(Super Teklip)",
-                          textAlign: TextAlign.center,
+                      children: [
+                        TextSpan(text: headlineWhite),
+                        TextSpan(
+                          text: headlineYellow,
                           style: const TextStyle(
-                            fontFamily: 'Inter',
-                            color: Colors.white,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            height: 1.15,
+                            color: Color(0xFFFFD500), // Gelsin sarı
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.nunito(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white.withValues(alpha: 0.9),
+                      height: 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: 13),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8.5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFD500),
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.18),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          buttonText,
+                          style: GoogleFonts.nunito(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFF1F0842),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 14,
+                          color: Color(0xFF1F0842),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-              // 2. Card Details & Bottom-Aligned Action Area
+  Widget _buildSpecialOfferCard({
+    required BuildContext context,
+    required String title,
+    required String subtitle,
+    required String imagePath,
+    required List<Color> gradientColors,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 142,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: gradientColors,
+            ),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: gradientColors.last.withValues(alpha: 0.35),
+                blurRadius: 9,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                padding: const EdgeInsets.fromLTRB(9, 10, 9, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Food Title
+                    Expanded(
+                      child: Center(
+                        child: Image.asset(
+                          imagePath,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     Text(
-                      deal.name,
+                      title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontWeight: FontWeight.w900,
-                        fontSize: 13.5,
-                        color: Color(0xFF0F172A),
-                        letterSpacing: -0.2,
+                      style: GoogleFonts.nunito(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 2),
-
-                    // Subtitle / Restaurant Name
-                    Text(
-                      deal.restaurantName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        color: Color(0xFF94A3B8),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Price & + Ekle / + Goş Button Row
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // Price (Ince / Açık Siyah)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (deal.oldPrice > deal.price)
-                              Text(
-                                "${deal.oldPrice.toInt()} TMT",
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  decoration: TextDecoration.lineThrough,
-                                  color: Colors.grey.shade400,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
-                            Text(
-                              "${deal.price.toStringAsFixed(deal.price % 1 == 0 ? 0 : 2)} TMT",
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                color: Color(0xFF64748B), // Açık siyah / gri-siyah (soft slate black)
-                                fontWeight: FontWeight.w500, // İnce (slender font)
-                                fontSize: 13.0,
-                                letterSpacing: -0.2,
-                              ),
+                        Expanded(
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.nunito(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFFFFD500),
                             ),
-                          ],
+                          ),
                         ),
-
-                        // Dark Navy/Purple + Ekle / + Goş Button
-                        InkWell(
-                          onTap: () {
-                            final cartProvider = context.read<CartProvider>();
-                            final food = Food(
-                              id: deal.id,
-                              name: deal.name,
-                              description: "${deal.restaurantName} - %20 Cashback Menüsi",
-                              price: deal.price,
-                              oldPrice: deal.oldPrice,
-                              imageUrl: deal.imageUrl,
-                              isCampaign: true,
-                            );
-                            cartProvider.addToCart(
-                              food,
-                              restaurantId: deal.restaurantId,
-                              restaurantName: deal.restaurantName,
-                            );
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Row(
-                                  children: [
-                                    const Icon(Icons.check_circle_outline, color: Color(0xFFFFD500)),
-                                    const SizedBox(width: 8),
-                                    Expanded(child: Text("${deal.name} sebede goşuldy!")),
-                                  ],
-                                ),
-                                backgroundColor: const Color(0xFF2B0F6B),
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          },
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF1E0A45),
-                              borderRadius: BorderRadius.circular(14),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.15),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Text(
-                              lang.get('quick_add'),
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontWeight: FontWeight.w900,
-                                fontSize: 11.5,
-                                color: Colors.white,
-                              ),
-                            ),
+                        Container(
+                          width: 17,
+                          height: 17,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 10,
+                            color: Color(0xFF2B0F6B),
                           ),
                         ),
                       ],
@@ -636,513 +597,587 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
     );
   }
-}
 
-class _DealItem {
-  final String id;
-  final String name;
-  final String restaurantName;
-  final String restaurantId;
-  final double oldPrice;
-  final double price;
-  final String rating;
-  final String deliveryTime;
-  final String bannerText;
-  final String imageUrl;
+  List<Widget> _buildHeroBanners(BuildContext context, bool isRu) {
+    const purpleGradient = [
+      Color(0xFF522AB1),
+      Color(0xFF381282),
+      Color(0xFF260A5C),
+    ];
 
-  _DealItem({
-    required this.id,
-    required this.name,
-    required this.restaurantName,
-    required this.restaurantId,
-    required this.oldPrice,
-    required this.price,
-    required this.rating,
-    required this.deliveryTime,
-    required this.bannerText,
-    required this.imageUrl,
-  });
-}
+    return [
+      // 1. Gelsin Ana Hero Banner (Görsel 1 ile %100 birebir)
+      if (!isRu)
+        GestureDetector(
+          onTap: () {
+            context.read<NavigationProvider>().switchToHomeNormal();
+          },
+          child: Container(
+            width: double.infinity,
+            height: 225,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: purpleGradient,
+              ),
+            ),
+            child: Image.asset(
+              'assets/images/slide1_banner_clean.png',
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.high,
+            ),
+          ),
+        )
+      else
+        _buildHeroPromoBanner(
+          context: context,
+          gradientColors: purpleGradient,
+          headlineWhite: "С Gelsin всё\nгораздо\n",
+          headlineYellow: "ближе!",
+          subtitle: "Лучшие сервисы для вас\nв одном приложении.",
+          buttonText: "Смотреть",
+          imageWidget: Image.asset(
+            'assets/images/slide1_banner_clean.png',
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
+          ),
+          onTap: () {
+            context.read<NavigationProvider>().switchToHomeNormal();
+          },
+        ),
 
-class FourPointStarPainter extends CustomPainter {
-  final Color color;
-  FourPointStarPainter({required this.color});
+      // 2. Gelsin Nahar
+      _buildHeroPromoBanner(
+        context: context,
+        gradientColors: purpleGradient,
+        headlineWhite: isRu ? "Вкусная еда\nк вашему\n" : "Lezzetli naharlar\nöýüňize\n",
+        headlineYellow: isRu ? "столу!" : "gelsin!",
+        subtitle: isRu ? "Блюда любимых ресторанов." : "Söýgüli restoranlaryň tagamlary.",
+        buttonText: isRu ? "Заказать еду" : "Nahar sargyt et",
+        imageWidget: Image.asset(
+          'assets/images/banner_burger_hd_faded.png',
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+        onTap: () {
+          context.read<NavigationProvider>().switchToHomeNormal();
+        },
+      ),
+
+      // 3. Gelsin Market
+      _buildHeroPromoBanner(
+        context: context,
+        gradientColors: purpleGradient,
+        headlineWhite: isRu ? "Gelsin Market\nу вашего\n" : "Gelsin Market\nbilen azyklar\n",
+        headlineYellow: isRu ? "пороga!" : "gapyňyzda!",
+        subtitle: isRu ? "Тысячи продуктов за минуты." : "Miweler, azyk we ähli harytlar.",
+        buttonText: isRu ? "В маркет" : "Markete git",
+        imageWidget: Image.asset(
+          'assets/images/hd_clean_ill_market.png',
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+        onTap: () {
+          _openGelsinMarket(context);
+        },
+      ),
+
+      // 4. Gelsin Su
+      _buildHeroPromoBanner(
+        context: context,
+        gradientColors: purpleGradient,
+        headlineWhite: isRu ? "Чистая вода 20 Л\nс быстрой\n" : "20 LT arassa\ntebigy agyz\n",
+        headlineYellow: isRu ? "доставкой!" : "suwy!",
+        subtitle: isRu ? "Бесплатная доставка до двери." : "Gapyňyza mugt eltip bermek.",
+        buttonText: isRu ? "Заказать воду" : "Su sargyt et",
+        imageWidget: Image.asset(
+          'assets/images/hd_clean_ill_su.png',
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const GelsinSuPage()),
+          );
+        },
+      ),
+
+      // 5. Gelsin Taxi
+      _buildHeroPromoBanner(
+        context: context,
+        gradientColors: purpleGradient,
+        headlineWhite: isRu ? "Gelsin Taxi\nпо лучшим\n" : "Gelsin Taxi\nbilen amatly\n",
+        headlineYellow: isRu ? "ценам!" : "syýahat!",
+        subtitle: isRu ? "Комфортно и по лучшим ценам." : "Iň amatly nyrhlar we rahatlyk.",
+        buttonText: isRu ? "Заказать такси" : "Taksi çagyr",
+        imageWidget: Image.asset(
+          'assets/images/hd_clean_ill_taxi.png',
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const GelsinTaxiPage()),
+          );
+        },
+      ),
+
+      // 6. Gyzgyn Pizza
+      _buildHeroPromoBanner(
+        context: context,
+        gradientColors: purpleGradient,
+        headlineWhite: isRu ? "Итальянская пицца\nс доставкой\n" : "Bol peýnirli\nitalýan pizza\n",
+        headlineYellow: isRu ? "на дом!" : "gapyňyza!",
+        subtitle: isRu ? "Свежая, хрустящая и сочная." : "Inçejik hamyry, ýanynda salkyn içgi.",
+        buttonText: isRu ? "Заказать пиццу" : "Pizza sargyt et",
+        imageWidget: Image.asset(
+          'assets/images/banner_pizza_hd_faded.png',
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+        onTap: () {
+          context.read<NavigationProvider>().switchToHomeNormal();
+        },
+      ),
+
+      // 7. Sously Döner
+      _buildHeroPromoBanner(
+        context: context,
+        gradientColors: purpleGradient,
+        headlineWhite: isRu ? "Сочный донер\nс хрустящим\n" : "Hatay usuly\ngyzgyn döner\n",
+        headlineYellow: isRu ? "картофелем!" : "lezzeti!",
+        subtitle: isRu ? "Специальный соус и свежее мясо." : "Ýörite sously, gyzgyn we lezzetli.",
+        buttonText: isRu ? "Заказать донер" : "Döner sargyt et",
+        imageWidget: Image.asset(
+          'assets/images/banner_doner_hd_faded.png',
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+        onTap: () {
+          context.read<NavigationProvider>().switchToHomeNormal();
+        },
+      ),
+    ];
+  }
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
+  Widget build(BuildContext context) {
+    final lang = context.watch<LanguageProvider>();
+    final luckyProvider = context.watch<LuckyRewardProvider>();
+    final activeLuckyReward = luckyProvider.reward;
+    final isRu = lang.selectedLang == 'RU';
 
-    final path = Path();
-    final w = size.width;
-    final h = size.height;
-    final cx = w / 2;
-    final cy = h / 2;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF9F8FC),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Color(0xFF522AB1),
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+          padding: const EdgeInsets.only(bottom: 130),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. UNIFIED HERO SECTION (Görsel 1 ile %100 birebir: Mor degrade, Üst Bar + Banner, Dalgalı Alt Çizgi)
+              ClipPath(
+                clipper: WavyBottomClipper(),
+                child: Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xFF522AB1),
+                        Color(0xFF381282),
+                        Color(0xFF260A5C),
+                      ],
+                    ),
+                  ),
+                  child: SafeArea(
+                    bottom: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Üst Bar: Konum (Sol), Gelsin Logo (Orta), Bildirim Zili (Sağ)
+                        Container(
+                          height: 56,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              // Location selector pill (Left)
+                              Consumer2<AddressProvider, RegionProvider>(
+                                builder: (context, addrProv, regProv, _) {
+                                  final defaultAddr = addrProv.defaultAddress;
+                                  final displayLoc = defaultAddr?.district.isNotEmpty == true
+                                      ? defaultAddr!.district
+                                      : (defaultAddr?.city.isNotEmpty == true
+                                          ? defaultAddr!.city
+                                          : (regProv.selectedGuestDistrict ?? regProv.selectedGuestRegion ?? 'Balkanabat'));
 
-    path.moveTo(cx, 0);
-    path.quadraticBezierTo(cx, cy * 0.8, w, cy);
-    path.quadraticBezierTo(cx * 1.2, cy, cx, h);
-    path.quadraticBezierTo(cx, cy * 1.2, 0, cy);
-    path.quadraticBezierTo(cx * 0.8, cy, cx, 0);
+                                  return Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.place_rounded, color: Color(0xFFFFD500), size: 18),
+                                      const SizedBox(width: 4),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(maxWidth: 100),
+                                        child: Text(
+                                          displayLoc,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.nunito(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 16),
+                                    ],
+                                  );
+                                },
+                              ),
+
+                              // Centered "gelsin" logo with yellow "gelsin" and white "seniň üçin" subtitle
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    "gelsin",
+                                    style: GoogleFonts.nunito(
+                                      color: const Color(0xFFFFD500), // gelsin sarı
+                                      fontSize: 27,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: -0.5,
+                                      height: 1.0,
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2, right: 1),
+                                    child: Text(
+                                      "seniň üçin",
+                                      style: GoogleFonts.plusJakartaSans(
+                                        color: Colors.white, // seniň üçin beyaz
+                                        fontSize: 12.5, // 2 tık büyük
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.3,
+                                        height: 1.0,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              // Notification Bell (Right)
+                              Consumer<NotificationProvider>(
+                                builder: (context, notifProvider, _) {
+                                  final unreadCount = notifProvider.unreadCount;
+                                  return GestureDetector(
+                                    onTap: () async {
+                                      notifProvider.markAllAsRead();
+                                      await Navigator.push(
+                                        context,
+                                        MaterialPageRoute(builder: (_) => const NotificationsPage()),
+                                      );
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4.0),
+                                      child: Stack(
+                                        clipBehavior: Clip.none,
+                                        alignment: Alignment.center,
+                                        children: [
+                                          const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 26),
+                                          if (unreadCount > 0)
+                                            Positioned(
+                                              top: 0,
+                                              right: 0,
+                                              child: Container(
+                                                width: 8,
+                                                height: 8,
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFFFD500),
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(color: const Color(0xFF522AB1), width: 1.5),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // Reklam Banner Slider (Görsel 1 ile birebir duruş ve oran)
+                        SizedBox(
+                          height: 225,
+                          width: double.infinity,
+                          child: Builder(
+                            builder: (context) {
+                              final heroBanners = _buildHeroBanners(context, isRu);
+                              return PageView.builder(
+                                controller: _bannerController,
+                                onPageChanged: (index) {
+                                  _currentBannerIndex.value = index % heroBanners.length;
+                                },
+                                itemBuilder: (context, index) {
+                                  return heroBanners[index % heroBanners.length];
+                                },
+                              );
+                            },
+                          ),
+                        ),
+
+                        const SizedBox(height: 24), // Dalga kavisi payı
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              // Nokta Göstergeleri (7 adet, aktifi sarı - Görsel 1 ile birebir)
+              ValueListenableBuilder<int>(
+                valueListenable: _currentBannerIndex,
+                builder: (context, activeIdx, _) {
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(7, (i) {
+                      final isActive = activeIdx == i;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 3.5),
+                        width: isActive ? 9 : 7,
+                        height: isActive ? 9 : 7,
+                        decoration: BoxDecoration(
+                          color: isActive ? const Color(0xFFFFD500) : const Color(0xFFD6CBE8),
+                          shape: BoxShape.circle,
+                        ),
+                      );
+                    }),
+                  );
+                },
+              ),
+
+              const SizedBox(height: 16),
+
+                  // B. "HYZMATLAR" SECTION (3 Modern Cards)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      isRu ? "Услуги" : "Hyzmatlar",
+                      style: GoogleFonts.nunito(
+                        fontSize: 18.5,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF1C0D43),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        // Card 1: Gelsin Taxi
+                        _buildServiceCard(
+                          context: context,
+                          title: "Gelsin Taxi",
+                          subtitle: isRu ? "В любую точку выгодно и надежно." : "Islendik ýere amatly we ygtybarly.",
+                          imagePath: 'assets/images/hd_clean_ill_taxi.png',
+                          buttonText: isRu ? "Заказать такси" : "Taksi çagyr",
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const GelsinTaxiPage()),
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 10),
+
+                        // Card 2: Gelsin Market
+                        _buildServiceCard(
+                          context: context,
+                          title: "Gelsin Market",
+                          subtitle: isRu ? "Ежедневные товары у вашего порога." : "Gündelik harytlaryňyz töwüagyňyzda.",
+                          imagePath: 'assets/images/hd_clean_ill_market.png',
+                          buttonText: isRu ? "В маркет" : "Markete git",
+                          onTap: () {
+                            _openGelsinMarket(context);
+                          },
+                        ),
+                        const SizedBox(width: 10),
+
+                        // Card 3: Gelsin Su
+                        _buildServiceCard(
+                          context: context,
+                          title: "Gelsin Su",
+                          subtitle: isRu ? "Чистая вода к вашему дому." : "Arassa suw öýüňize gelsin.",
+                          imagePath: 'assets/images/hd_clean_ill_su.png',
+                          buttonText: isRu ? "Заказать воду" : "Su sargyt et",
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const GelsinSuPage()),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // C. "ÇALT AMALLAR" SECTION (3 Horizontal Pills in a Row: Yemek, Market, Taksi)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      isRu ? "Быстрые действия" : "Çalt amallar",
+                      style: GoogleFonts.nunito(
+                        fontSize: 18.5,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF1C0D43),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        _buildQuickActionChip(
+                          icon: Icons.restaurant_rounded,
+                          label: "Tagam",
+                          onTap: () {
+                            context.read<NavigationProvider>().switchToHomeNormal();
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        _buildQuickActionChip(
+                          icon: Icons.shopping_basket_rounded,
+                          label: isRu ? "Маркет" : "Market",
+                          onTap: () {
+                            _openGelsinMarket(context);
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        _buildQuickActionChip(
+                          icon: Icons.directions_car_rounded,
+                          label: isRu ? "Такси" : "Taksi",
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const GelsinTaxiPage()),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // D. "AÝRATYN TEKLIPLER" SECTION (3 3D Cards in a Row)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      isRu ? "Специальные предложения" : "Aýratyn teklipler",
+                      style: GoogleFonts.nunito(
+                        fontSize: 18.5,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF1C0D43),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        // 1. Bagt Çarhy
+                        _buildSpecialOfferCard(
+                          context: context,
+                          title: isRu ? "Колесо удачи" : "Bagt Çarhy",
+                          subtitle: activeLuckyReward != null
+                              ? "⏱ ${activeLuckyReward.remainingFormatted}"
+                              : (!luckyProvider.canSpin
+                                  ? "⏳ ${luckyProvider.remainingSpinFormatted}"
+                                  : (isRu ? "Крути, выигрывай!" : "Aýla, sowgat al!")),
+                          imagePath: 'assets/images/hd_wheel_3d_icon.png',
+                          gradientColors: activeLuckyReward != null
+                              ? const [Color(0xFF5B1A8C), Color(0xFF38157B)]
+                              : const [Color(0xFF38157B), Color(0xFF1E0649)],
+                          onTap: () => LuckyWheelDialog.show(context),
+                        ),
+                        const SizedBox(width: 8),
+
+                        // 2. Dostuňy çagyr
+                        _buildSpecialOfferCard(
+                          context: context,
+                          title: isRu ? "Пригласи друга" : "Dostuňy çagyr",
+                          subtitle: isRu ? "+20 TMT получи" : "+20 TMT gazan",
+                          imagePath: 'assets/images/hd_gift_3d_icon.png',
+                          gradientColors: const [Color(0xFF4C1D95), Color(0xFF260A5C)],
+                          onTap: () => InviteFriendsDialog.show(context),
+                        ),
+                        const SizedBox(width: 8),
+
+                        // 3. Günüň teklibi
+                        _buildSpecialOfferCard(
+                          context: context,
+                          title: isRu ? "Предложение дня" : "Günüň teklibi",
+                          subtitle: isRu ? "Редкие скидки" : "Aýratyn skidka",
+                          imagePath: 'assets/images/hd_tag_3d_icon.png',
+                          gradientColors: const [Color(0xFF5B1A8C), Color(0xFF2E0652)],
+                          onTap: () => _showDailyDealsSheet(context),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+class WavyBottomClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    Path path = Path();
+    path.lineTo(0, size.height);
+    // Sol tarafta taban boyunca düz gider, sağ tarafta yukarı doğru yumuşak kavisle kıvrılır (Görsel 1 ile birebir)
+    path.lineTo(size.width * 0.45, size.height);
+    path.quadraticBezierTo(
+      size.width * 0.72, size.height,
+      size.width, size.height - 38,
+    );
+    path.lineTo(size.width, 0);
     path.close();
-
-    canvas.drawPath(path, paint);
+    return path;
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class MiniLuckyWheelGraphic extends StatelessWidget {
-  const MiniLuckyWheelGraphic({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 100,
-      height: 100,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Ambient back glow
-          Container(
-            width: 86,
-            height: 86,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF80D8FF).withValues(alpha: 0.35),
-                  blurRadius: 18,
-                  spreadRadius: 4,
-                ),
-              ],
-            ),
-          ),
-          // Wheel Stand Legs (3D look)
-          Positioned(
-            bottom: 4,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Transform.rotate(
-                  angle: -0.3,
-                  child: Container(
-                    width: 6,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFD500),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 28),
-                Transform.rotate(
-                  angle: 0.3,
-                  child: Container(
-                    width: 6,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFD500),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Main Wheel Disk
-          Container(
-            width: 82,
-            height: 82,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFFFD500), width: 3),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.4),
-                  blurRadius: 8,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ClipOval(
-              child: CustomPaint(
-                size: const Size(82, 82),
-                painter: _MiniWheelPainter(),
-              ),
-            ),
-          ),
-          // Top Pointer Arrow
-          Positioned(
-            top: 2,
-            child: Container(
-              width: 10,
-              height: 12,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.rectangle,
-                borderRadius: BorderRadius.all(Radius.circular(2)),
-              ),
-              child: const Icon(Icons.arrow_drop_down, color: Color(0xFF1B0745), size: 14),
-            ),
-          ),
-          // Center Star Hub (3D Gold)
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFEA79), Color(0xFFFFB300)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              border: Border.all(color: Colors.white, width: 2),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.3),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: const Center(
-              child: Icon(Icons.star_rounded, color: Color(0xFF1B0745), size: 15),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniWheelPainter extends CustomPainter {
-  final List<Color> colors = const [
-    Color(0xFFFF3366), // Pink/Red
-    Color(0xFFFF9900), // Orange
-    Color(0xFFFFD600), // Yellow
-    Color(0xFF00E676), // Emerald
-    Color(0xFF00B0FF), // Sky Blue
-    Color(0xFF7C4DFF), // Deep Purple
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2;
-    final sweepAngle = (2 * pi) / colors.length;
-
-    for (int i = 0; i < colors.length; i++) {
-      final startAngle = i * sweepAngle;
-      final paint = Paint()
-        ..color = colors[i]
-        ..style = PaintingStyle.fill;
-
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        startAngle,
-        sweepAngle,
-        true,
-        paint,
-      );
-
-      final linePaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.5)
-        ..strokeWidth = 1.2
-        ..style = PaintingStyle.stroke;
-
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        startAngle,
-        sweepAngle,
-        true,
-        linePaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class FourPointStarWidget extends StatelessWidget {
-  final double size;
-  final Color flareColor;
-
-  const FourPointStarWidget({
-    super.key,
-    this.size = 28.0,
-    this.flareColor = const Color(0xFFFFD500),
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Soft glowing yellow radial flare
-          Container(
-            width: size * 0.9,
-            height: size * 0.9,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: flareColor.withValues(alpha: 0.6),
-                  blurRadius: size * 0.5,
-                  spreadRadius: 2,
-                ),
-              ],
-            ),
-          ),
-          // 4-Pointed Star
-          CustomPaint(
-            size: Size(size, size),
-            painter: FourPointStarPainter(color: Colors.white),
-          ),
-          // Inner Diamond Core
-          CustomPaint(
-            size: Size(size * 0.65, size * 0.65),
-            painter: FourPointStarPainter(color: const Color(0xFFFFF176)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class Cute3DGiftBoxGraphic extends StatelessWidget {
-  const Cute3DGiftBoxGraphic({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 68,
-      height: 64,
-      child: Stack(
-        alignment: Alignment.center,
-        clipBehavior: Clip.none,
-        children: [
-          // Floating Sparkles/Confetti
-          Positioned(
-            top: 2,
-            left: 2,
-            child: Container(
-              width: 5,
-              height: 5,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: Color(0xFFFFD500),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 4,
-            right: 0,
-            child: Container(
-              width: 4,
-              height: 4,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: Color(0xFFFF80AB),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 6,
-            right: 4,
-            child: Container(
-              width: 6,
-              height: 6,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: Color(0xFF80DEEA),
-              ),
-            ),
-          ),
-
-          // 3D Gift Box Main Body (Pastel Cyan / Lilac)
-          Positioned(
-            bottom: 2,
-            child: Container(
-              width: 46,
-              height: 38,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFB2EBF2), Color(0xFF80DEEA), Color(0xFF4DD0E1)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(10),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Center(
-                // Vertical Gold Ribbon
-                child: Container(
-                  width: 8,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFFFFEA79), Color(0xFFFFD500), Color(0xFFFFA000)],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // 3D Gift Box Lid (Pastel Pink / Peach)
-          Positioned(
-            top: 14,
-            child: Container(
-              width: 52,
-              height: 16,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFFCDD2), Color(0xFFFF8A80), Color(0xFFFF5252)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(6),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Center(
-                // Vertical Gold Ribbon on Lid
-                child: Container(
-                  width: 8,
-                  height: 16,
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFFFFEA79), Color(0xFFFFD500), Color(0xFFFFA000)],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // 3D Golden Ribbon Bow Loops on top
-          Positioned(
-            top: 2,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Transform.rotate(
-                  angle: -0.3,
-                  child: Container(
-                    width: 14,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFFF9C4), Color(0xFFFFD500), Color(0xFFFFA000)],
-                      ),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 0.8),
-                    ),
-                  ),
-                ),
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Color(0xFFFFD500),
-                  ),
-                ),
-                Transform.rotate(
-                  angle: 0.3,
-                  child: Container(
-                    width: 14,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFFF9C4), Color(0xFFFFD500), Color(0xFFFFA000)],
-                      ),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 0.8),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class DiamondLatticePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.09)
-      ..strokeWidth = 0.8
-      ..style = PaintingStyle.stroke;
-
-    const spacing = 18.0;
-    for (double x = -size.height; x < size.width + size.height; x += spacing) {
-      canvas.drawLine(Offset(x, 0), Offset(x + size.height, size.height), paint);
-      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class IridescentBorderPainter extends CustomPainter {
-  final double radius;
-  final double strokeWidth;
-
-  IridescentBorderPainter({this.radius = 26.0, this.strokeWidth = 1.8});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(0, 0, size.width, size.height);
-    final rrect = RRect.fromRectAndRadius(rect.deflate(strokeWidth / 2), Radius.circular(radius));
-
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..shader = const LinearGradient(
-        colors: [
-          Color(0xFFFFFFFF),
-          Color(0xFFFFF9C4),
-          Color(0xFF80DEEA),
-          Color(0xFFE1BEE7),
-          Color(0xFFFFD54F),
-          Color(0xFFFFFFFF),
-        ],
-        stops: [0.0, 0.2, 0.45, 0.7, 0.88, 1.0],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ).createShader(rect);
-
-    canvas.drawRRect(rrect, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldReclip(CustomClipper<Path> oldClipper) => false;
 }

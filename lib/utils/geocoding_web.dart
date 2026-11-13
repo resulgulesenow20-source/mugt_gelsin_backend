@@ -16,18 +16,45 @@ class GeocodingHelper {
         final data = json.decode(response.body);
         final address = data['address'];
         if (address != null) {
-          String city = address['city'] ?? address['town'] ?? address['village'] ?? '';
-          String district = address['suburb'] ?? address['district'] ?? '';
-          String street = address['road'] ?? '';
-          
-          String fullAddress = "$street${address['suburb'] != null ? ', ${address['suburb']}' : ''}${city.isNotEmpty ? ', $city' : ''}";
-          if (fullAddress.startsWith(", ")) fullAddress = fullAddress.substring(2);
+          String city = address['city'] ?? address['town'] ?? address['village'] ?? address['county'] ?? '';
+          String district = address['suburb'] ?? address['quarter'] ?? address['residential'] ?? address['neighbourhood'] ?? address['district'] ?? '';
+          String street = address['road'] ?? address['street'] ?? address['pedestrian'] ?? '';
+          String buildingNo = address['house_number'] ?? address['housenumber'] ?? address['building'] ?? '';
+
+          // If house_number wasn't in address object, check if display_name starts with digits (e.g. "51, 209 kw...")
+          if (buildingNo.isEmpty && data['display_name'] != null) {
+            final match = RegExp(r'^(\d+[a-zA-Z]?)\s*,').firstMatch(data['display_name'].toString());
+            if (match != null) {
+              buildingNo = match.group(1) ?? '';
+            }
+          }
+
+          // Build clean, professional address
+          List<String> addressParts = [];
+          if (street.isNotEmpty) {
+            addressParts.add(street);
+          }
+          if (district.isNotEmpty && !addressParts.contains(district)) {
+            addressParts.add(district);
+          }
+          if (buildingNo.isNotEmpty) {
+            addressParts.add("$buildingNo-nji jaý");
+          }
+          if (city.isNotEmpty && !addressParts.contains(city)) {
+            addressParts.add(city);
+          }
+
+          String fullAddress = addressParts.join(', ');
+          if (fullAddress.isEmpty) {
+            fullAddress = data['display_name'] ?? "Seçilen Konum";
+          }
 
           return {
             'city': city,
             'district': district,
             'street': street,
-            'fullAddress': fullAddress.isEmpty ? (data['display_name'] ?? "Seçilen Konum") : fullAddress,
+            'buildingNo': buildingNo,
+            'fullAddress': fullAddress,
           };
         }
       }

@@ -13,7 +13,7 @@
           "projectId": "coffee-spark-ai-barista-ad87a",
           "configurations": {
             "android": "1:337676615490:android:843e812655584cc82e12db",
-            "ios": "1:337676615490:ios:688aba74ad6d584f4de64f",
+            "ios": "1:337676615490:ios:6016e625df68f0a52e12db",
             "macos": "1:337676615490:ios:688aba74ad6d584f4de64f",
             "web": "1:337676615490:web:4b9d3d4422f6884b4de64f",
             "windows": "1:337676615490:web:6df56e92065e1cc14de64f"
@@ -52,6 +52,32 @@
     {
       "site": "mugt-gelsin",
       "public": "build/web",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        }
+      ],
+      "rewrites": [
+        {
+          "source": "**",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    {
+      "site": "gelsin-patron",
+      "public": "/Users/user/.gemini/antigravity/scratch/gelsin_patron_web",
       "ignore": [
         "firebase.json",
         "**/.*",

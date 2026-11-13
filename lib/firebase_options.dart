@@ -51,19 +51,19 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyCN9rccJKr3uDIQkCDImcqBD82fAWVE1hQ',
-    appId: '1:337676615490:android:addc76f7fd146d112e12db',
+    appId: '1:337676615490:android:f29016b8efb384c12e12db',
     messagingSenderId: '337676615490',
     projectId: 'mugt-gelsin',
     storageBucket: 'mugt-gelsin.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCN9rccJKr3uDIQkCDImcqBD82fAWVE1hQ',
-    appId: '1:337676615490:ios:688aba74ad6d584f4de64f',
+    apiKey: 'AIzaSyCDs2JGG3mlG3axu20l6nx_3zmxLOpbEHw',
+    appId: '1:337676615490:ios:6016e625df68f0a52e12db',
     messagingSenderId: '337676615490',
     projectId: 'mugt-gelsin',
     storageBucket: 'mugt-gelsin.firebasestorage.app',
-    iosBundleId: 'com.company.mugut_gelsin',
+    iosBundleId: 'com.gelsin.app',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(

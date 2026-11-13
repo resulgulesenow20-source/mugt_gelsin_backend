@@ -1,4 +1,7 @@
+import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:mugut_gelsin/providers/cart_provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
@@ -19,11 +22,12 @@ class FoodCard extends StatelessWidget {
   final bool restaurantIsOpen;
   final String? deliveryTime;
   final VoidCallback? onTap;
+  final bool showRestaurantName;
 
   final GlobalKey _imageKey = GlobalKey();
 
   FoodCard({
-    super.key, 
+    super.key,
     required this.food,
     this.restaurantId,
     this.restaurantName,
@@ -32,56 +36,78 @@ class FoodCard extends StatelessWidget {
     this.restaurantIsOpen = true,
     this.deliveryTime,
     this.onTap,
+    this.showRestaurantName = false,
   });
 
   Widget _buildSmartImage(String url) {
-    final imageWidget = (url.startsWith('https') || url.startsWith('http'))
-        ? Image.network(
-            url,
-            width: 78,
-            height: 78,
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-            errorBuilder: (context, error, stackTrace) => _errorWidget(),
-            loadingBuilder: (context, child, loadingProgress) {
-              if (loadingProgress == null) return child;
-              return Container(
+    final cleanUrl = url.trim();
+    final isHttp = cleanUrl.startsWith('https://') || cleanUrl.startsWith('http://');
+    final isAsset = cleanUrl.startsWith('assets/');
+
+    final imageWidget = isHttp
+        ? (kIsWeb
+            ? Image.network(
+                cleanUrl,
                 width: 78,
                 height: 78,
-                color: const Color(0xFFF8FAFC),
-                child: const Center(
-                  child: SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2B0F6B)),
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return Container(
+                    width: 78,
+                    height: 78,
+                    color: Colors.white,
+                    child: const Center(
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
+                      ),
+                    ),
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) => _errorWidget(),
+              )
+            : CachedNetworkImage(
+                imageUrl: cleanUrl,
+                width: 78,
+                height: 78,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                memCacheWidth: 160,
+                memCacheHeight: 160,
+                errorWidget: (context, u, error) => _errorWidget(),
+                placeholder: (context, u) => Container(
+                  width: 78,
+                  height: 78,
+                  color: Colors.white,
+                  child: const Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
+                    ),
                   ),
                 ),
-              );
-            },
-          )
+              ))
         : Image.asset(
-            url,
+            isAsset ? cleanUrl : 'assets/images/mugt_restoran_logo.png',
             width: 78,
             height: 78,
             fit: BoxFit.cover,
             alignment: Alignment.center,
+            cacheWidth: kIsWeb ? null : 160,
+            cacheHeight: kIsWeb ? null : 160,
             errorBuilder: (context, error, stackTrace) => _errorWidget(),
           );
 
     if (restaurantIsOpen) {
       return imageWidget;
     } else {
-      return ColorFiltered(
-        colorFilter: const ColorFilter.matrix(<double>[
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0.2126, 0.7152, 0.0722, 0, 0,
-          0,      0,      0,      1, 0,
-        ]),
-        child: Opacity(
-          opacity: 0.6,
-          child: imageWidget,
-        ),
+      return Opacity(
+        opacity: 0.55,
+        child: imageWidget,
       );
     }
   }
@@ -90,8 +116,8 @@ class FoodCard extends StatelessWidget {
     return Container(
       width: 78,
       height: 78,
-      color: const Color(0xFFF8FAFC),
-      child: const Icon(Icons.fastfood_rounded, color: Color(0xFF5D3EBC), size: 24),
+      color: Colors.white,
+      child: const Icon(Icons.fastfood_rounded, color: Color(0xFFE2E8F0), size: 24),
     );
   }
 
@@ -105,21 +131,23 @@ class FoodCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFF1F5F9), width: 1.0),
+          border: Border.all(
+            color: const Color(0xFFF1F5F9),
+            width: 1.0,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onTap ?? () {
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap ?? () {
                 Navigator.of(context, rootNavigator: true).push(
                   MaterialPageRoute(
                     builder: (context) => FoodDetailPage(
@@ -152,7 +180,39 @@ class FoodCard extends StatelessWidget {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
-                          child: _buildSmartImage(food.imageUrl),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              _buildSmartImage(food.imageUrl),
+                              if (food.oldPrice != null && food.oldPrice! > food.price)
+                                Positioned(
+                                  top: 4,
+                                  left: 4,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFE11D48),
+                                      borderRadius: BorderRadius.circular(4),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFFE11D48).withValues(alpha: 0.3),
+                                          blurRadius: 3,
+                                          offset: const Offset(0, 1),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      "-%${(((food.oldPrice! - food.price) / food.oldPrice!) * 100).round()}",
+                                      style: GoogleFonts.nunito(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 9,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -174,12 +234,12 @@ class FoodCard extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.local_fire_department, size: 10, color: Color(0xFF2B0F6B)),
+                                  const Icon(Icons.local_fire_department, size: 10, color: Color(0xFF5D3EBC)),
                                   const SizedBox(width: 2),
                                   Text(
                                     langProvider.selectedLang == 'RU' ? "Популярное" : "Meşhur",
-                                    style: GoogleFonts.inter(
-                                      color: const Color(0xFF2B0F6B),
+                                    style: GoogleFonts.nunito(
+                                      color: const Color(0xFF5D3EBC),
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -187,13 +247,13 @@ class FoodCard extends StatelessWidget {
                                 ],
                               ),
                             ),
-                          if (restaurantName != null) ...[
+                          if (showRestaurantName && restaurantName != null) ...[
                             Text(
                               restaurantName!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                color: Colors.grey.shade500,
+                              style: GoogleFonts.nunito(
+                                color: const Color(0xFF475569),
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -202,10 +262,10 @@ class FoodCard extends StatelessWidget {
                           ],
                           Text(
                             food.name,
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.nunito(
                               fontWeight: FontWeight.w700,
                               fontSize: 13.5,
-                              color: const Color(0xFF130A2A),
+                              color: const Color(0xFF0F172A),
                               letterSpacing: -0.2,
                             ),
                             maxLines: 1,
@@ -217,45 +277,45 @@ class FoodCard extends StatelessWidget {
                               food.description,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                color: Colors.grey.shade500,
+                              style: GoogleFonts.nunito(
+                                color: const Color(0xFF334155),
                                 height: 1.15,
-                                fontWeight: FontWeight.w400,
-                                fontSize: 10.5,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 11.0,
                               ),
                             ),
                           ],
                           const SizedBox(height: 3),
                           Row(
                             children: [
-                              const Icon(Icons.access_time_rounded, size: 11, color: Colors.grey),
+                              const Icon(Icons.access_time_rounded, size: 11, color: Color(0xFF475569)),
                               const SizedBox(width: 3),
                               Text(
-                                (deliveryTime != null && deliveryTime!.isNotEmpty)
-                                    ? deliveryTime!
-                                    : (langProvider.selectedLang == 'RU' ? "30-40 мин" : "30-40 dk"),
-                                style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                                Restaurant.formatDeliveryTime(deliveryTime, langProvider.selectedLang),
+                                style: GoogleFonts.nunito(fontSize: 10, color: const Color(0xFF1E293B), fontWeight: FontWeight.w600),
                               ),
                               const Spacer(),
-                              if (food.isCampaign && food.oldPrice != null && food.oldPrice! > food.price)
+                              if (food.oldPrice != null && food.oldPrice! > food.price)
                                 Padding(
                                   padding: const EdgeInsets.only(right: 5),
                                   child: Text(
-                                    "${food.oldPrice}",
-                                    style: GoogleFonts.inter(
+                                    "${food.oldPrice! % 1 == 0 ? food.oldPrice!.toInt() : food.oldPrice}",
+                                    style: GoogleFonts.nunito(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w500,
-                                      color: Colors.grey,
+                                      color: const Color(0xFF64748B),
                                       decoration: TextDecoration.lineThrough,
                                     ),
                                   ),
                                 ),
                               Text(
-                                "${food.price} TMT",
-                                style: GoogleFonts.inter(
-                                  fontSize: 13.5,
+                                "${food.price % 1 == 0 ? food.price.toInt() : food.price} TMT",
+                                style: GoogleFonts.nunito(
+                                  fontSize: (food.oldPrice != null && food.oldPrice! > food.price) ? 15.0 : 13.5,
                                   fontWeight: FontWeight.w900,
-                                  color: const Color(0xFF2B0F6B),
+                                  color: (food.oldPrice != null && food.oldPrice! > food.price)
+                                      ? const Color(0xFFE11D48)
+                                      : const Color(0xFF5D3EBC),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -287,6 +347,15 @@ class FoodCard extends StatelessWidget {
                                     if (navProvider.runAddToCartAnimation != null) {
                                       navProvider.runAddToCartAnimation!(_imageKey);
                                     }
+                                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(langProvider.selectedLang == 'RU' ? "Добавлено в корзину!" : "Sebede goşuldy!"),
+                                        duration: const Duration(seconds: 1),
+                                        behavior: SnackBarBehavior.floating,
+                                        backgroundColor: const Color(0xFF5D3EBC),
+                                      ),
+                                    );
                                   } else {
                                     CartDialogs.showDifferentRestaurantDialog(
                                       context: context,
@@ -300,6 +369,15 @@ class FoodCard extends StatelessWidget {
                                         if (navProvider.runAddToCartAnimation != null) {
                                           navProvider.runAddToCartAnimation!(_imageKey);
                                         }
+                                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text(langProvider.selectedLang == 'RU' ? "Добавлено в корзину!" : "Sebede goşuldy!"),
+                                            duration: const Duration(seconds: 1),
+                                            behavior: SnackBarBehavior.floating,
+                                            backgroundColor: const Color(0xFF5D3EBC),
+                                          ),
+                                        );
                                       },
                                     );
                                   }
@@ -307,11 +385,11 @@ class FoodCard extends StatelessWidget {
                                 child: Container(
                                   padding: const EdgeInsets.all(4.5),
                                   decoration: BoxDecoration(
-                                    color: restaurantIsOpen ? const Color(0xFF2B0F6B) : Colors.grey.shade400,
+                                    color: restaurantIsOpen ? const Color(0xFF5D3EBC) : Colors.grey.shade400,
                                     borderRadius: BorderRadius.circular(7),
                                     boxShadow: restaurantIsOpen ? [
                                       BoxShadow(
-                                        color: const Color(0xFF2B0F6B).withValues(alpha: 0.25),
+                                        color: const Color(0xFF5D3EBC).withValues(alpha: 0.28),
                                         blurRadius: 5,
                                         offset: const Offset(0, 2),
                                       ),
@@ -335,7 +413,6 @@ class FoodCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

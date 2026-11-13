@@ -50,7 +50,7 @@ class FlashDiscountCampaign {
   String getLocalizedTitle(String lang) {
     if (lang == 'RU') return titleRu.isNotEmpty ? titleRu : (title.isNotEmpty ? title : 'ФЛЭШ СКИДКИ');
     if (lang == 'TR') return titleTr.isNotEmpty ? titleTr : (title.isNotEmpty ? title : 'YEMEKTE FLAŞ');
-    return titleTm.isNotEmpty ? titleTm : (title.isNotEmpty ? title : 'TAGAMDA FLAŞ');
+    return titleTm.isNotEmpty ? titleTm : (title.isNotEmpty ? title : 'TAGAMDA TIZ');
   }
 
   String getLocalizedSubtitle(String lang) {
@@ -82,8 +82,8 @@ class FlashDiscountCampaign {
 
     return FlashDiscountCampaign(
       isActive: data['is_active'] ?? true,
-      title: data['title'] ?? 'TAGAMDA FLAŞ',
-      titleTm: data['title_tm'] ?? data['title'] ?? 'TAGAMDA FLAŞ',
+      title: data['title'] ?? 'TAGAMDA TIZ',
+      titleTm: data['title_tm'] ?? data['title'] ?? 'TAGAMDA TIZ',
       titleRu: data['title_ru'] ?? 'ФЛЭШ СКИДКИ',
       titleTr: data['title_tr'] ?? 'YEMEKTE FLAŞ',
       subtitle: data['subtitle'] ?? 'minut içinde bu restoranlardan sargyt et, arzanladyşlary kap!',
@@ -108,8 +108,8 @@ class FlashDiscountCampaign {
   factory FlashDiscountCampaign.empty() {
     return FlashDiscountCampaign(
       isActive: false,
-      title: 'TAGAMDA FLAŞ',
-      titleTm: 'TAGAMDA FLAŞ',
+      title: 'TAGAMDA TIZ',
+      titleTm: 'TAGAMDA TIZ',
       titleRu: 'ФЛЭШ СКИДКИ',
       titleTr: 'YEMEKTE FLAŞ',
       subtitle: 'minut içinde bu restoranlardan sargyt et, arzanladyşlary kap!',

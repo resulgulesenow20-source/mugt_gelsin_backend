@@ -7,31 +7,41 @@ class HorizontalRestaurantList extends StatelessWidget {
   final List<Restaurant> restaurants;
   final bool isCompact;
   final List<Campaign> campaigns;
+  final String? customBadgeText;
 
   const HorizontalRestaurantList({
     super.key, 
     required this.restaurants,
     this.isCompact = true, // Defaults to compact
     this.campaigns = const [],
+    this.customBadgeText,
   });
 
   @override
   Widget build(BuildContext context) {
+    final sortedRestaurants = List<Restaurant>.from(restaurants)
+      ..sort((a, b) {
+        if (a.isOpen && !b.isOpen) return -1;
+        if (!a.isOpen && b.isOpen) return 1;
+        return 0;
+      });
+
     return SizedBox(
-      height: isCompact ? 220 : 225, // Height reduced
+      height: isCompact ? 168 : 178, // Bir tık küçültüldü
       child: ListView.builder(
-        scrollDirection: Axis.horizontal, // Yana kaymayı sağlar
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), // Shadow breathing room
-        itemCount: restaurants.length,
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+        itemCount: sortedRestaurants.length,
         itemBuilder: (context, index) {
           return Container(
-            width: 270, // Width reduced
-            margin: const EdgeInsets.only(right: 16),
+            width: 164, // 172 -> 164 (Bir tık küçültüldü)
+            margin: const EdgeInsets.only(right: 10),
             child: RestaurantCard(
-              res: restaurants[index],
-              isCompact: isCompact, // Keep compact layout for texts if needed, but size is bigger
-              imageHeight: 135, // Image height adjusts
+              res: sortedRestaurants[index],
+              isCompact: isCompact,
+              imageHeight: 82, // 88 -> 82
               campaigns: campaigns,
+              customBadgeText: customBadgeText,
             ),
           );
         },

@@ -94,6 +94,56 @@ class OrderTrackingProvider with ChangeNotifier {
       await _firestore.collection('Emirler').doc(order.id).update({
         'isRated': true,
       });
+
+      // Dükkanın puan ve yorum sayısını güncelle
+      try {
+        final querySnapshot = await _firestore
+            .collection('Yorumlar')
+            .where(
+              Filter.or(
+                Filter('shopId', isEqualTo: order.shopId),
+                Filter('shop_id', isEqualTo: order.shopId),
+                Filter('restaurantId', isEqualTo: order.shopId),
+              ),
+            )
+            .get();
+
+        double totalRating = 0;
+        int count = 0;
+        for (var doc in querySnapshot.docs) {
+          final r = (doc.data()['rating'] as num?)?.toDouble() ?? 0.0;
+          if (r > 0) {
+            totalRating += r;
+            count++;
+          }
+        }
+
+        if (count > 0) {
+          final avg = double.parse((totalRating / count).toStringAsFixed(1));
+          final shopDoc = _firestore.collection('Dukkanlar').doc(order.shopId);
+          final snap = await shopDoc.get();
+          if (snap.exists) {
+            await shopDoc.update({
+              'rating': avg,
+              'reviewCount': count,
+            });
+          } else {
+            final query = await _firestore
+                .collection('Dukkanlar')
+                .where('mugut_id', isEqualTo: order.shopId)
+                .get();
+            for (var d in query.docs) {
+              await d.reference.update({
+                'rating': avg,
+                'reviewCount': count,
+              });
+            }
+          }
+        }
+      } catch (shopErr) {
+        debugPrint("Dükkan puan güncelleme hatası: $shopErr");
+      }
+
       return true;
     } catch (e) {
       debugPrint("Yorum kaydetme hatası: $e");

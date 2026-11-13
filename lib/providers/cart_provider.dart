@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mugut_gelsin/services/analytics_service.dart';
 
 // ✅ SEPET ÖĞESİ MODELİ
 class CartItem {
@@ -81,6 +82,18 @@ class CartProvider with ChangeNotifier {
         'items': _items.values.map((item) => item.toJson()).toList(),
       };
       await prefs.setString('cart_data', jsonEncode(cartData));
+
+      if (_items.isNotEmpty) {
+        AnalyticsService.syncCartState(
+          itemCount: _items.values.fold(0, (sum, i) => sum + i.quantity),
+          totalPrice: totalPrice,
+          restaurantName: _restaurantName,
+          restaurantId: _restaurantId,
+          itemsSummary: _items.values.map((i) => "${i.quantity}x ${i.food.name}").toList(),
+        );
+      } else {
+        AnalyticsService.clearCartState();
+      }
     } catch (e) {
       debugPrint("Sepet kaydetme hatası: $e");
     }
@@ -155,6 +168,7 @@ class CartProvider with ChangeNotifier {
     _restaurantName = null;
     _minOrderAmount = 50.0;
     _deliveryFee = 0.0;
+    AnalyticsService.clearCartState();
     _saveToPrefs();
     notifyListeners();
   }

@@ -37,7 +37,7 @@ class CheapestFoodsPage extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           langProvider.get('cheapest'), // "En Ucuz Lezzetler" veya "Iň Arzan Tagamlar"
-          style: GoogleFonts.inter(
+          style: GoogleFonts.nunito(
             fontWeight: FontWeight.w900,
             color: Colors.black,
             fontSize: 18,
@@ -56,7 +56,7 @@ class CheapestFoodsPage extends StatelessWidget {
           ? Center(
               child: Text(
                 langProvider.get('fav_empty_msg'), // Uygun bir boş mesaj
-                style: GoogleFonts.inter(
+                style: GoogleFonts.nunito(
                   color: AppColors.textSecondary,
                   fontWeight: FontWeight.w600,
                 ),
@@ -74,6 +74,7 @@ class CheapestFoodsPage extends StatelessWidget {
                   restaurantName: item.restaurantName,
                   minOrderAmount: item.minOrderAmount,
                   restaurantIsOpen: item.restaurantIsOpen,
+                  deliveryTime: item.deliveryTime,
                 );
               },
             ),

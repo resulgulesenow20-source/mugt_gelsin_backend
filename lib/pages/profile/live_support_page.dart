@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/services/chat_service.dart';
+import 'package:mugut_gelsin/services/analytics_service.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 
 class LiveSupportPage extends StatefulWidget {
@@ -34,6 +35,7 @@ class _LiveSupportPageState extends State<LiveSupportPage>
   @override
   void initState() {
     super.initState();
+    AnalyticsService.trackScreen("Canlı Destek", detail: "Müşteri hizmetleri ile canlı sohbette");
 
     if (currentUser != null) {
       _chatService.markAsRead(currentUser!.uid);
@@ -339,7 +341,7 @@ class _LiveSupportPageState extends State<LiveSupportPage>
               style: const TextStyle(
                 color: textColor,
                 fontSize: 15,
-                fontFamily: 'Inter',
+                fontFamily: 'Nunito',
                 fontWeight: FontWeight.w500,
               ),
             ),

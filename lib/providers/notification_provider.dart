@@ -84,7 +84,7 @@ class NotificationProvider extends ChangeNotifier {
     }
 
     if (alertData != null) {
-      final title = alertData['title']?.toString() ?? '🔔 Mugt Gelsin';
+      final title = alertData['title']?.toString() ?? '🔔 Gelsin';
       final body = alertData['body']?.toString() ?? 'Täze bildiriş geldi!';
       debugPrint("🔔 New Notification Received! Playing chime and showing alert: $title");
       AlertService.playChime();

@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mugut_gelsin/presentation/common/cards/food_card.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
@@ -14,7 +17,9 @@ import 'package:mugut_gelsin/providers/address_provider.dart';
 import 'package:mugut_gelsin/utils/distance_helper.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart';
 import 'package:mugut_gelsin/providers/region_provider.dart';
+import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:mugut_gelsin/pages/restaurant/all_reviews_page.dart';
+import 'package:mugut_gelsin/services/analytics_service.dart';
 
 class MenuCategoryDef {
   final String key;
@@ -113,6 +118,71 @@ const List<MenuCategoryDef> kMenuCategories = [
     titleRu: 'Напитки',
     titleTr: 'İçecekler',
   ),
+  // Market Categories (Only displayed when items exist in these categories)
+  MenuCategoryDef(
+    key: 'market_fruit',
+    emoji: '🍎',
+    icon: Icons.eco_rounded,
+    titleTm: 'Miwe & Gök önüm',
+    titleRu: 'Фрукты и овощи',
+    titleTr: 'Meyve & Sebze',
+  ),
+  MenuCategoryDef(
+    key: 'market_dairy',
+    emoji: '🥛',
+    icon: Icons.egg_alt_rounded,
+    titleTm: 'Süýt & Ertirlik',
+    titleRu: 'Молочка и завтрак',
+    titleTr: 'Süt & Kahvaltılık',
+  ),
+  MenuCategoryDef(
+    key: 'market_bakery',
+    emoji: '🍞',
+    icon: Icons.bakery_dining_rounded,
+    titleTm: 'Çörek & Unaş',
+    titleRu: 'Хлеб и выпечка',
+    titleTr: 'Ekmek & Fırın',
+  ),
+  MenuCategoryDef(
+    key: 'market_snacks',
+    emoji: '🥨',
+    icon: Icons.cookie_rounded,
+    titleTm: 'Süýjülikler & Çipsi',
+    titleRu: 'Сладости и снеки',
+    titleTr: 'Atıştırmalık & Çips',
+  ),
+  MenuCategoryDef(
+    key: 'market_pantry',
+    emoji: '🥫',
+    icon: Icons.soup_kitchen_rounded,
+    titleTm: 'Ýaglar & Konserwa',
+    titleRu: 'Масла и консервы',
+    titleTr: 'Temel Gıda & Yağ',
+  ),
+  MenuCategoryDef(
+    key: 'market_cleaning',
+    emoji: '🧼',
+    icon: Icons.cleaning_services_rounded,
+    titleTm: 'Arassalaýyş & Gidiyena',
+    titleRu: 'Уборка и гигиена',
+    titleTr: 'Temizlik & Hijyen',
+  ),
+  MenuCategoryDef(
+    key: 'market_baby',
+    emoji: '👶',
+    icon: Icons.child_care_rounded,
+    titleTm: 'Çaga önümleri',
+    titleRu: 'Товары для детей',
+    titleTr: 'Bebek Bakım',
+  ),
+  MenuCategoryDef(
+    key: 'market_pet',
+    emoji: '🐱',
+    icon: Icons.pets_rounded,
+    titleTm: 'Öý haýwanlary',
+    titleRu: 'Зоотовары',
+    titleTr: 'Evcil Hayvan',
+  ),
 ];
 
 String detectFoodCategory(Food food) {
@@ -121,7 +191,33 @@ String detectFoodCategory(Food food) {
   final desc = food.description.toLowerCase();
   final text = "$explicitCat $name $desc";
 
-  // 1. Drinks / Içgiler (Checked first so drinks are never classified as meals)
+  // Market Specific Checks First
+  if (explicitCat.contains('miwe') || explicitCat.contains('gök') || explicitCat.contains('frukt') || explicitCat.contains('owo')) {
+    return 'market_fruit';
+  }
+  if (explicitCat.contains('süýt') || explicitCat.contains('ertirlik') || explicitCat.contains('molok')) {
+    return 'market_dairy';
+  }
+  if (explicitCat.contains('çörek') || explicitCat.contains('unaş') || explicitCat.contains('hleb') || explicitCat.contains('fırın')) {
+    return 'market_bakery';
+  }
+  if (explicitCat.contains('çipsi') || explicitCat.contains('çerez') || (explicitCat.contains('süýjü') && explicitCat.contains('çipsi'))) {
+    return 'market_snacks';
+  }
+  if (explicitCat.contains('ýag') || explicitCat.contains('konserwa') || explicitCat.contains('masl')) {
+    return 'market_pantry';
+  }
+  if (explicitCat.contains('arassa') || explicitCat.contains('gidiyena') || explicitCat.contains('ubor')) {
+    return 'market_cleaning';
+  }
+  if (explicitCat.contains('çaga') || explicitCat.contains('bebek') || explicitCat.contains('det')) {
+    return 'market_baby';
+  }
+  if (explicitCat.contains('haýwan') || explicitCat.contains('pet') || explicitCat.contains('zoo')) {
+    return 'market_pet';
+  }
+
+  // 1. Drinks / Içgiler (Checked next so drinks are never classified as meals)
   if (explicitCat.contains('içgi') ||
       explicitCat.contains('içecek') ||
       explicitCat.contains('drink') ||
@@ -323,6 +419,10 @@ class RestaurantDetailPage extends StatefulWidget {
 class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
   late Restaurant _currentRestaurant;
   StreamSubscription? _restaurantSub;
+  StreamSubscription? _reviewsSub;
+  int _liveReviewCount = 0;
+  double _liveAverageRating = 0.0;
+  bool _hasLiveReviews = false;
   String _selectedCategoryKey = 'all';
 
   String _getHoursLabel(String langCode) {
@@ -341,12 +441,72 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
     super.initState();
     _currentRestaurant = widget.restaurant;
     _listenToRestaurant();
+    _listenToReviews();
+    AnalyticsService.trackRestaurantVisit(_currentRestaurant);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<NavigationProvider>().setIsInsideRestaurant(true);
+      }
+    });
   }
 
   @override
   void dispose() {
     _restaurantSub?.cancel();
+    _reviewsSub?.cancel();
+    try {
+      context.read<NavigationProvider>().setIsInsideRestaurant(false);
+    } catch (_) {}
+    AnalyticsService.trackScreen("Ana Sayfa", detail: "Menüden ayrıldı, ana sayfaya döndü");
     super.dispose();
+  }
+
+  void _listenToReviews() {
+    _reviewsSub?.cancel();
+    final List<String> validIds = [
+      _currentRestaurant.id,
+      if (_currentRestaurant.docId != null && _currentRestaurant.docId!.isNotEmpty) _currentRestaurant.docId!,
+    ].where((id) => id.trim().isNotEmpty).toSet().toList();
+
+    if (validIds.isEmpty) return;
+
+    _reviewsSub = FirebaseFirestore.instance
+        .collection('Yorumlar')
+        .where(
+          Filter.or(
+            Filter('shopId', whereIn: validIds),
+            Filter('shop_id', whereIn: validIds),
+            Filter('restaurantId', whereIn: validIds),
+          ),
+        )
+        .snapshots()
+        .listen((snapshot) {
+          if (!mounted) return;
+          if (snapshot.docs.isNotEmpty) {
+            double total = 0.0;
+            int count = 0;
+            for (var d in snapshot.docs) {
+              final r = (d.data()['rating'] as num?)?.toDouble();
+              if (r != null && r > 0) {
+                total += r;
+                count++;
+              }
+            }
+            setState(() {
+              _hasLiveReviews = true;
+              _liveReviewCount = snapshot.docs.length;
+              _liveAverageRating = count > 0 ? (total / count) : 0.0;
+            });
+          } else {
+            setState(() {
+              _hasLiveReviews = true;
+              _liveReviewCount = 0;
+              _liveAverageRating = 0.0;
+            });
+          }
+        }, onError: (e) {
+          debugPrint("Error listening to restaurant reviews: $e");
+        });
   }
 
   void _listenToRestaurant() {
@@ -414,17 +574,56 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
   Widget _buildSmartImage(String url, {double? width, double? height}) {
     final cleanUrl = url.trim();
     if (cleanUrl.startsWith('http')) {
-      return Image.network(
-        cleanUrl,
+      if (kIsWeb) {
+        return Image.network(
+          cleanUrl,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return Container(
+              color: Colors.white,
+              child: const Center(
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
+                ),
+              ),
+            );
+          },
+          errorBuilder: (context, error, stackTrace) => Container(
+            color: Colors.white,
+            child: const Center(
+              child: Icon(Icons.restaurant_rounded, color: Color(0xFFCBD5E1), size: 48),
+            ),
+          ),
+        );
+      }
+      final cacheW = (width != null && width.isFinite) ? (width * 2).toInt().clamp(200, 1000) : 800;
+      return CachedNetworkImage(
+        imageUrl: cleanUrl,
         width: width,
         height: height,
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) =>
-            _errorWidget("Görsel Yüklenemedi"),
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2B0F6B)));
-        },
+        memCacheWidth: cacheW,
+        placeholder: (context, url) => Container(
+          color: Colors.white,
+          child: const Center(
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
+            ),
+          ),
+        ),
+        errorWidget: (context, url, error) => Container(
+          color: Colors.white,
+          child: const Center(
+            child: Icon(Icons.restaurant_rounded, color: Color(0xFFCBD5E1), size: 48),
+          ),
+        ),
       );
     } else {
       return Image.asset(
@@ -432,25 +631,24 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
         width: width,
         height: height,
         fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => _errorWidget("DOSYA YOK"),
+        cacheWidth: kIsWeb ? null : 800,
+        errorBuilder: (context, error, stackTrace) => Container(
+          color: Colors.white,
+          child: const Center(
+            child: Icon(Icons.restaurant_rounded, color: Color(0xFFCBD5E1), size: 48),
+          ),
+        ),
       );
     }
   }
 
   Widget _errorWidget(String message) {
     return Container(
-      color: Colors.grey[200],
+      color: Colors.white,
       width: double.infinity,
       height: 100,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.error_outline, color: Colors.red, size: 30),
-          Text(
-            message,
-            style: const TextStyle(color: Colors.red, fontSize: 10),
-          ),
-        ],
+      child: const Center(
+        child: Icon(Icons.restaurant_rounded, color: Color(0xFFCBD5E1), size: 40),
       ),
     );
   }
@@ -512,8 +710,7 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                       IconButton(
                         icon: const Icon(Icons.shopping_cart_outlined, color: Color(0xFF1E0A45), size: 21),
                         onPressed: () {
-                          Navigator.push(
-                            context,
+                          Navigator.of(context, rootNavigator: true).push(
                             MaterialPageRoute(builder: (context) => const CartPage()),
                           );
                         },
@@ -558,8 +755,7 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
           SliverToBoxAdapter(
             child: Container(
               decoration: const BoxDecoration(
-                color: Color(0xFFFBFBFD),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                color: Colors.white,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,13 +807,13 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                       }
                       
                       final activeZone = _currentRestaurant.getActiveZone(userLat, userLng, userRegion: currentRegion, userDistrict: currentDistrict);
+                      final double effectiveFee = _currentRestaurant.getEffectiveDeliveryFee(userLat, userLng, userRegion: currentRegion, userDistrict: currentDistrict);
                       double displayMinOrder = activeZone != null ? activeZone.minOrder : _currentRestaurant.minOrderAmount;
-                      String displayDeliveryTime = activeZone != null && activeZone.deliveryTime.isNotEmpty
-                          ? activeZone.deliveryTime 
-                          : (_currentRestaurant.deliveryTime.isNotEmpty ? _currentRestaurant.deliveryTime : "30–45 dk");
-                      if (!displayDeliveryTime.contains("dk") && !displayDeliveryTime.contains("min")) {
-                        displayDeliveryTime = "$displayDeliveryTime dk";
-                      }
+                      String displayDeliveryTime = Restaurant.formatDeliveryTime(
+                          activeZone != null && activeZone.deliveryTime.isNotEmpty
+                              ? activeZone.deliveryTime 
+                              : _currentRestaurant.deliveryTime,
+                          langProvider.selectedLang);
 
                       // Etrap / Mahalle / Şäher belirleme
                       String mahalle = '';
@@ -684,318 +880,351 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                       final categoryStr = _currentRestaurant.category.isNotEmpty 
                           ? _currentRestaurant.category 
                           : (langProvider.selectedLang == 'RU' ? "Еда" : "Tagamlar");
-                      final ratingStr = _currentRestaurant.rating.isNotEmpty ? _currentRestaurant.rating : "4.8";
+                      final double effectiveRating = _hasLiveReviews
+                          ? _liveAverageRating
+                          : (double.tryParse(_currentRestaurant.rating) ?? 0.0);
+                      final int effectiveReviewCount = _hasLiveReviews
+                          ? _liveReviewCount
+                          : _currentRestaurant.reviewCount;
+                      final ratingStr = effectiveRating > 0
+                          ? effectiveRating.toStringAsFixed(1)
+                          : (_currentRestaurant.rating.isNotEmpty && _currentRestaurant.rating != "0" && _currentRestaurant.rating != "0.0" ? _currentRestaurant.rating : "0");
 
                       return Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: const Color(0xFFF3F4F6), width: 1.2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.03),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Top Row: Purple/Yellow Rating Box on Left + Title, Mahalle & Meta on Right
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  // Left Rating Box (Mugt Gelsin Mor & Altın Sarı)
-                                  InkWell(
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => AllReviewsPage(
-                                            restaurantId: _currentRestaurant.id,
-                                            docId: _currentRestaurant.docId,
-                                            restaurantName: _currentRestaurant.name,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    borderRadius: BorderRadius.circular(16),
-                                    child: Container(
-                                      width: 52,
-                                      height: 52,
-                                      decoration: BoxDecoration(
-                                        gradient: const LinearGradient(
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
-                                          colors: [Color(0xFF5D3EBC), Color(0xFF4527A0)],
-                                        ),
-                                        borderRadius: BorderRadius.circular(16),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(0xFF5D3EBC).withValues(alpha: 0.25),
-                                            blurRadius: 6,
-                                            offset: const Offset(0, 2),
-                                          ),
-                                        ],
-                                      ),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              const Icon(Icons.star_rounded, color: Color(0xFFFFB800), size: 16),
-                                              const SizedBox(width: 2),
-                                              Text(
-                                                ratingStr,
-                                                style: const TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontSize: 13.5,
-                                                  fontWeight: FontWeight.w900,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 1),
-                                          Text(
-                                            "(50+)",
-                                            style: TextStyle(
-                                              fontFamily: 'Inter',
-                                              fontSize: 9.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: const Color(0xFFFFB800).withValues(alpha: 0.9),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-
-                                  // Right: Title + Mahalle + Meta Row
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 1. Restaurant Name & Verified Badge
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: RichText(
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    text: TextSpan(
                                       children: [
-                                        // 1. Line: Restaurant Name & (Mahalle)
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: RichText(
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                text: TextSpan(
-                                                  children: [
-                                                    TextSpan(
-                                                      text: _currentRestaurant.name,
-                                                      style: const TextStyle(
-                                                        fontFamily: 'Inter',
-                                                        fontSize: 16.5,
-                                                        fontWeight: FontWeight.w900,
-                                                        color: Color(0xFF1E0A45),
-                                                        letterSpacing: -0.3,
-                                                      ),
-                                                    ),
-                                                    if (mahalle.isNotEmpty && !_currentRestaurant.name.toLowerCase().contains(mahalle.toLowerCase()))
-                                                      TextSpan(
-                                                        text: " ($mahalle)",
-                                                        style: const TextStyle(
-                                                          fontFamily: 'Inter',
-                                                          fontSize: 13,
-                                                          fontWeight: FontWeight.w700,
-                                                          color: Color(0xFF5D3EBC),
-                                                        ),
-                                                      ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            const Icon(Icons.verified_rounded, color: Color(0xFF3B82F6), size: 16),
-                                          ],
+                                        TextSpan(
+                                          text: _currentRestaurant.name,
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF1E0A45),
+                                            letterSpacing: -0.4,
+                                          ),
                                         ),
-                                        const SizedBox(height: 4),
-
-                                        // 2. Line: km • Opening-Closing Hours • Category • Info
-                                        Row(
-                                          children: [
-                                            Text(
-                                              distanceStr,
-                                              style: const TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF1E0A45),
-                                              ),
+                                        if (mahalle.isNotEmpty && !_currentRestaurant.name.toLowerCase().contains(mahalle.toLowerCase()))
+                                          TextSpan(
+                                            text: " ($mahalle)",
+                                            style: const TextStyle(
+                                              fontFamily: 'Inter',
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFF5D3EBC),
                                             ),
-                                            const Padding(
-                                              padding: EdgeInsets.symmetric(horizontal: 5),
-                                              child: Text("•", style: TextStyle(color: Color(0xFFD1D5DB), fontSize: 12, fontWeight: FontWeight.w900)),
-                                            ),
-                                            Text(
-                                              hoursStr,
-                                              style: const TextStyle(
-                                                fontFamily: 'Inter',
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: Color(0xFF4B5563),
-                                              ),
-                                            ),
-                                            const Padding(
-                                              padding: EdgeInsets.symmetric(horizontal: 5),
-                                              child: Text("•", style: TextStyle(color: Color(0xFFD1D5DB), fontSize: 12, fontWeight: FontWeight.w900)),
-                                            ),
-                                            Expanded(
-                                              child: Text(
-                                                categoryStr,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: Color(0xFF6B7280),
-                                                ),
-                                              ),
-                                            ),
-                                            const Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF5D3EBC)),
-                                          ],
-                                        ),
+                                          ),
                                       ],
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(Icons.verified_rounded, color: Color(0xFF3B82F6), size: 22),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
 
-                              const SizedBox(height: 12),
-                              const Divider(height: 1, color: Color(0xFFF3F4F6)),
-                              const SizedBox(height: 10),
-
-                              // Bottom Row: Compact Delivery Time, Min Order, Free Delivery Pill
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.access_time_rounded, size: 14, color: Color(0xFF5D3EBC)),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        displayDeliveryTime,
-                                        style: const TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF1E0A45),
+                            // 2. Rating & Open/Close Status Row
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                // Rating Badge (Clickable to reviews) - Clean & Borderless
+                                InkWell(
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => AllReviewsPage(
+                                          restaurantId: _currentRestaurant.id,
+                                          docId: _currentRestaurant.docId,
+                                          restaurantName: _currentRestaurant.name,
                                         ),
                                       ),
-                                      const Padding(
-                                        padding: EdgeInsets.symmetric(horizontal: 6),
-                                        child: Text("•", style: TextStyle(color: Color(0xFFD1D5DB), fontSize: 12, fontWeight: FontWeight.w900)),
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 18),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          ratingStr,
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w900,
+                                            color: Color(0xFF1F2937),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          "($effectiveReviewCount ${langProvider.selectedLang == 'RU' ? 'отзывов' : (langProvider.selectedLang == 'TR' ? 'değ.' : 'syn')})",
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 2),
+                                        const Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF94A3B8)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+
+                                // Open/Closed Status - Clean & Borderless
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          color: _currentRestaurant.isOpen
+                                              ? const Color(0xFF16A34A)
+                                              : const Color(0xFFDC2626),
+                                          shape: BoxShape.circle,
+                                        ),
                                       ),
+                                      const SizedBox(width: 6),
                                       Text(
-                                        "${langProvider.selectedLang == 'RU' ? 'Мин.' : 'Min.'} ${displayMinOrder.toStringAsFixed(0)} TMT",
-                                        style: const TextStyle(
+                                        _currentRestaurant.isOpen
+                                            ? "${langProvider.selectedLang == 'RU' ? 'Открыто' : (langProvider.selectedLang == 'TR' ? 'Açık' : 'Açyk')} $hoursStr"
+                                            : (langProvider.selectedLang == 'RU' ? 'Закрыто' : (langProvider.selectedLang == 'TR' ? 'Kapalı' : 'Ýapyk')),
+                                        style: TextStyle(
                                           fontFamily: 'Inter',
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF4B5563),
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: _currentRestaurant.isOpen
+                                              ? const Color(0xFF15803D)
+                                              : const Color(0xFFDC2626),
                                         ),
                                       ),
                                     ],
                                   ),
+                                ),
+                              ],
+                            ),
 
-                                  // Golden Amber Free Delivery Badge
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                            const SizedBox(height: 10),
+
+                            // 4. Three Explanatory Cards
+                            Row(
+                              children: [
+                                // Card 1: Delivery Time
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFFFB800).withValues(alpha: 0.18),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: const Color(0xFFFFB800).withValues(alpha: 0.5),
-                                        width: 0.8,
-                                      ),
+                                      color: const Color(0xFFF7F5FC),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(color: const Color(0xFFEDE8F8), width: 1.0),
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
+                                    child: Column(
                                       children: [
-                                        const Icon(Icons.delivery_dining_rounded, size: 14, color: Color(0xFFD97706)),
-                                        const SizedBox(width: 4),
+                                        const Icon(Icons.access_time_rounded, color: Color(0xFF5D3EBC), size: 24),
+                                        const SizedBox(height: 6),
                                         Text(
-                                          langProvider.selectedLang == 'RU' ? "Беспл. доставка" : "Mugt eltip bermek",
+                                          displayDeliveryTime,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF1E0A45),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          langProvider.selectedLang == 'RU'
+                                              ? 'Среднее время'
+                                              : (langProvider.selectedLang == 'TR' ? 'Ortalama süre' : 'Ortaça wagt'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                             fontFamily: 'Inter',
                                             fontSize: 10.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF92400E),
+                                            fontWeight: FontWeight.w500,
+                                            color: Color(0xFF64748B),
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                ],
-                              ),
-
-                              const SizedBox(height: 8),
-
-                              // Payment & Review Link Row
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF9FAFB),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: const Color(0xFFF3F4F6)),
                                 ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
+                                const SizedBox(width: 8),
+
+                                // Card 2: Delivery Fee
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF7F5FC),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(color: const Color(0xFFEDE8F8), width: 1.0),
+                                    ),
+                                    child: Column(
                                       children: [
-                                        const Icon(Icons.payments_rounded, size: 14, color: Color(0xFF10B981)),
-                                        const SizedBox(width: 6),
+                                        const Icon(Icons.delivery_dining_rounded, color: Color(0xFF5D3EBC), size: 24),
+                                        const SizedBox(height: 6),
                                         Text(
-                                          langProvider.selectedLang == 'RU' ? "Оплата наличными или картой" : "Gapyda nagyt ýa-da karta töleg",
+                                          effectiveFee <= 0.0 ? "0 TMT" : "${effectiveFee.toStringAsFixed(0)} TMT",
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
                                             fontFamily: 'Inter',
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF374151),
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF1E0A45),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          effectiveFee <= 0.0
+                                              ? (langProvider.selectedLang == 'RU'
+                                                  ? 'Беспл. доставка'
+                                                  : (langProvider.selectedLang == 'TR' ? 'Ücretsiz teslimat' : 'Mugt eltip bermek'))
+                                              : (langProvider.selectedLang == 'RU'
+                                                  ? 'Доставка'
+                                                  : (langProvider.selectedLang == 'TR' ? 'Teslimat' : 'Eltip bermek')),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: Color(0xFF64748B),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    InkWell(
-                                      onTap: () {
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) => AllReviewsPage(
-                                              restaurantId: _currentRestaurant.id,
-                                              docId: _currentRestaurant.docId,
-                                              restaurantName: _currentRestaurant.name,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                      child: Text(
-                                        langProvider.selectedLang == 'RU' ? "Комментарии ›" : "Komentariýa ›",
-                                        style: const TextStyle(
-                                          fontFamily: 'Inter',
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                          color: Color(0xFF5D3EBC),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
+                                const SizedBox(width: 8),
+
+                                // Card 3: Min Order
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF7F5FC),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(color: const Color(0xFFEDE8F8), width: 1.0),
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        const Icon(Icons.inventory_2_outlined, color: Color(0xFF5D3EBC), size: 24),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          displayMinOrder <= 0.0
+                                              ? (langProvider.selectedLang == 'RU'
+                                                  ? 'Нет'
+                                                  : (langProvider.selectedLang == 'TR' ? 'Yok' : 'Ýok'))
+                                              : "${displayMinOrder.toStringAsFixed(0)} TMT",
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF1E0A45),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          displayMinOrder <= 0.0
+                                              ? (langProvider.selectedLang == 'RU'
+                                                  ? 'Без ограничений'
+                                                  : (langProvider.selectedLang == 'TR' ? 'Sınırlama yok' : 'Çäklendirme ýok'))
+                                              : (langProvider.selectedLang == 'RU'
+                                                  ? 'Мин. заказ'
+                                                  : (langProvider.selectedLang == 'TR' ? 'Min. sipariş' : 'Min. sargyt')),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: Color(0xFF64748B),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+
+                            // 5. Payment & Guarantee Bar
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF7F5FC),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: const Color(0xFFEDE8F8), width: 1.0),
                               ),
-                            ],
-                          ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.credit_card_rounded, size: 18, color: Color(0xFF5D3EBC)),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      langProvider.selectedLang == 'RU'
+                                          ? "Оплата наличными или картой"
+                                          : (langProvider.selectedLang == 'TR' ? "Nakit veya Kartla ödeme" : "Nagt ýa-da Kartly töleg"),
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF1E0A45),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  Container(
+                                    height: 16,
+                                    width: 1,
+                                    color: const Color(0xFFCBD5E1),
+                                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                                  ),
+                                  const Icon(Icons.verified_outlined, size: 17, color: Color(0xFF5D3EBC)),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    langProvider.selectedLang == 'RU'
+                                        ? "Гарантия 100%"
+                                        : (langProvider.selectedLang == 'TR' ? "Gelsin Garantisi %100" : "Gelsin Kepilligi 100%"),
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF1E0A45),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       );
                     },
@@ -1008,8 +1237,12 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                     child: ReviewSection(
                       restaurantId: _currentRestaurant.id,
                       docId: _currentRestaurant.docId,
+                      restaurantName: _currentRestaurant.name,
                     ),
                   ),
+
+                  // Restoran Aksiýasy & Ýörite Teklip (Komentariýanyň aşagynda)
+                  _buildUnderReviewsCampaigns(langProvider),
 
                   // Menu List with Dynamic Categories
                   Builder(
@@ -1031,12 +1264,11 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                       
                       final activeZone = _currentRestaurant.getActiveZone(userLat, userLng, userRegion: currentRegion, userDistrict: currentDistrict);
                       double displayMinOrder = activeZone != null ? activeZone.minOrder : _currentRestaurant.minOrderAmount;
-                      String displayDeliveryTime = activeZone != null && activeZone.deliveryTime.isNotEmpty
-                          ? activeZone.deliveryTime 
-                          : (_currentRestaurant.deliveryTime.isNotEmpty ? _currentRestaurant.deliveryTime : "30–45 dk");
-                      if (!displayDeliveryTime.contains("dk") && !displayDeliveryTime.contains("min") && !displayDeliveryTime.contains("мин")) {
-                        displayDeliveryTime = "$displayDeliveryTime dk";
-                      }
+                      String displayDeliveryTime = Restaurant.formatDeliveryTime(
+                          activeZone != null && activeZone.deliveryTime.isNotEmpty
+                              ? activeZone.deliveryTime 
+                              : _currentRestaurant.deliveryTime,
+                          langProvider.selectedLang);
 
                       // Group foods by category
                       final Map<String, List<Food>> groupedFoods = {};
@@ -1083,6 +1315,236 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
           ),
         ],
       ),
+      bottomNavigationBar: _buildBottomCheckoutBar(context, langProvider),
+    );
+  }
+
+  Widget _buildBottomCheckoutBar(BuildContext context, LanguageProvider langProvider) {
+    return Consumer<CartProvider>(
+      builder: (context, cart, child) {
+        final totalCount = cart.items.fold<int>(0, (acc, item) => acc + item.quantity);
+        final hasItems = cart.items.isNotEmpty;
+        final buttonLabel = langProvider.selectedLang == 'RU'
+            ? "Оформить заказ"
+            : (langProvider.selectedLang == 'TR' ? "Siparişi Tamamla" : "Sargydy tamamla");
+        final totalLabel = langProvider.selectedLang == 'RU'
+            ? "Итого"
+            : (langProvider.selectedLang == 'TR' ? "Toplam" : "Jemi");
+
+        final double offerDiscount = _currentRestaurant.calculateOfferDiscount(cart.totalPrice);
+        final double finalBottomPrice = (cart.totalPrice - offerDiscount).clamp(0.0, double.infinity);
+
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 16,
+                offset: const Offset(0, -4),
+              ),
+            ],
+            border: const Border(
+              top: BorderSide(color: Color(0xFFF1F5F9), width: 1),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  // Cart Info
+                  InkWell(
+                    onTap: () {
+                      Navigator.of(context, rootNavigator: true).push(
+                        MaterialPageRoute(builder: (context) => const CartPage()),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Row(
+                        children: [
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: hasItems
+                                      ? const Color(0xFF5D3EBC).withValues(alpha: 0.1)
+                                      : const Color(0xFFF3F4F6),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  Icons.shopping_bag_outlined,
+                                  color: hasItems ? const Color(0xFF5D3EBC) : const Color(0xFF9CA3AF),
+                                  size: 22,
+                                ),
+                              ),
+                              if (totalCount > 0)
+                                Positioned(
+                                  top: -4,
+                                  right: -4,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFFD500),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: Colors.white, width: 1.5),
+                                    ),
+                                    constraints: const BoxConstraints(minWidth: 18),
+                                    child: Text(
+                                      totalCount.toString(),
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF130A2A),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(width: 10),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                totalLabel,
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF6B7280),
+                                ),
+                              ),
+                              if (offerDiscount > 0) ...[
+                                Row(
+                                  children: [
+                                    Text(
+                                      "${cart.totalPrice.toStringAsFixed(2)} TMT",
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF9CA3AF),
+                                        decoration: TextDecoration.lineThrough,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        "-${offerDiscount.toStringAsFixed(0)} TMT",
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: Color(0xFF059669),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              Text(
+                                hasItems
+                                    ? "${finalBottomPrice.toStringAsFixed(2)} TMT"
+                                    : "0.00 TMT",
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
+                                  color: hasItems ? const Color(0xFF5D3EBC) : const Color(0xFF9CA3AF),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  // Sargydy tamamla Button
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          if (!hasItems) {
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  langProvider.selectedLang == 'RU'
+                                      ? 'Пожалуйста, сначала добавьте блюдо в корзину!'
+                                      : (langProvider.selectedLang == 'TR'
+                                          ? 'Lütfen önce sepete bir ürün ekleyin!'
+                                          : 'Ilki bilen sebediňize tagam goşuň!'),
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                            return;
+                          }
+                          Navigator.of(context, rootNavigator: true).push(
+                            MaterialPageRoute(builder: (context) => const CartPage()),
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: hasItems ? const Color(0xFFFFD500) : const Color(0xFFF3F4F6),
+                          foregroundColor: hasItems ? const Color(0xFF130A2A) : const Color(0xFF9CA3AF),
+                          elevation: hasItems ? 2 : 0,
+                          shadowColor: hasItems ? const Color(0xFFFFD500).withValues(alpha: 0.4) : Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                buttonLabel,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.2,
+                                  color: hasItems ? const Color(0xFF130A2A) : const Color(0xFF9CA3AF),
+                                  height: 1.15,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 18,
+                              color: hasItems ? const Color(0xFF130A2A) : const Color(0xFF9CA3AF),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1111,14 +1573,31 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
             _buildCategoryTab(
               isSelected: _selectedCategoryKey == 'all',
               label: allTitle,
-              onTap: () => setState(() => _selectedCategoryKey = 'all'),
+              onTap: () {
+                setState(() => _selectedCategoryKey = 'all');
+                AnalyticsService.trackScreen(
+                  "${_currentRestaurant.name} (Tüm Menü)",
+                  detail: "${_currentRestaurant.name} > Tüm menüyü inceliyor",
+                  restaurantName: _currentRestaurant.name,
+                  restaurantId: _currentRestaurant.id,
+                );
+              },
             ),
             ...availableCategories.map((cat) {
               final isSelected = _selectedCategoryKey == cat.key;
               return _buildCategoryTab(
                 isSelected: isSelected,
                 label: cat.getTitle(langProvider.selectedLang),
-                onTap: () => setState(() => _selectedCategoryKey = cat.key),
+                onTap: () {
+                  setState(() => _selectedCategoryKey = cat.key);
+                  final catTitle = cat.getTitle(langProvider.selectedLang);
+                  AnalyticsService.trackScreen(
+                    "${_currentRestaurant.name} ($catTitle)",
+                    detail: "${_currentRestaurant.name} > $catTitle kategorisini inceliyor",
+                    restaurantName: _currentRestaurant.name,
+                    restaurantId: _currentRestaurant.id,
+                  );
+                },
               );
             }),
           ],
@@ -1151,8 +1630,8 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFF8E8E93),
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
+                    color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFF1E293B),
                   ),
                 ),
               ),
@@ -1316,6 +1795,123 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
           ],
         );
       }).toList(),
+    );
+  }
+
+  Widget _buildUnderReviewsCampaigns(LanguageProvider langProvider) {
+    final bool hasSpecialOffer = _currentRestaurant.specialOfferActive &&
+        (_currentRestaurant.specialOfferText?.isNotEmpty ?? false);
+
+    if (!hasSpecialOffer) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      child: _buildCampaignBannerCard(
+        title: langProvider.selectedLang == 'RU'
+            ? 'Специальное предложение'
+            : (langProvider.selectedLang == 'TR' ? 'Özel Teklif' : 'Ýörite Teklip'),
+        badge: '${_currentRestaurant.parsedSpecialOfferMinAmount.toStringAsFixed(0)} TMT+',
+        description: _currentRestaurant.specialOfferText!,
+        icon: Icons.card_giftcard_rounded,
+      ),
+    );
+  }
+
+  Widget _buildCampaignBannerCard({
+    required String title,
+    required String badge,
+    required String description,
+    required IconData icon,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFE5E7EB),
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFAF5FF),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFE9D5FF), width: 1),
+            ),
+            child: Icon(
+              icon,
+              color: const Color(0xFF7C3AED),
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: Color(0xFF130A2A),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Text(
+                        badge,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontWeight: FontWeight.w700,
+                          fontSize: 10,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  description,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontWeight: FontWeight.w500,
+                    fontSize: 12,
+                    color: Color(0xFF4B5563),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

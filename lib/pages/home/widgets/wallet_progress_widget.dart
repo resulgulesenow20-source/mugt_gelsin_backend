@@ -49,7 +49,7 @@ class WalletProgressWidget extends StatelessWidget {
                         const SizedBox(width: 4),
                         Text(
                           "GAZANAN TMT",
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.nunito(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w900,
                             color: const Color(0xFF2B0F6B),
@@ -60,7 +60,7 @@ class WalletProgressWidget extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       "Bonus balansyňyz",
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.nunito(
                         fontSize: 10,
                         color: const Color(0xFF6B7280),
                         fontWeight: FontWeight.w600,
@@ -85,7 +85,7 @@ class WalletProgressWidget extends StatelessWidget {
                     const SizedBox(width: 3),
                     Text(
                       "${balance.toInt()} TMT",
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.nunito(
                         color: const Color(0xFF15803D),
                         fontWeight: FontWeight.w900,
                         fontSize: 11.5,
@@ -162,7 +162,7 @@ class WalletProgressWidget extends StatelessWidget {
                   ),
                   child: Text(
                     step.toString(),
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.nunito(
                       color: isReached ? Colors.white : const Color(0xFF6B7280),
                       fontWeight: FontWeight.w800,
                       fontSize: 9.5,

@@ -80,11 +80,11 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
           unselectedLabelColor: Colors.grey,
           indicatorColor: AppColors.primary,
           indicatorWeight: 3,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
           tabs: [
-            Tab(icon: const Icon(Icons.storefront), text: isRu ? "Подтверждения" : "Dükan tassyklamalary"),
+            Tab(icon: const Icon(Icons.storefront), text: isRu ? "Заявки" : "Tassyk"),
             Tab(icon: const Icon(Icons.campaign_outlined), text: isRu ? "Реклама" : "Mahabat"),
-            Tab(icon: const Icon(Icons.rate_review_outlined), text: isRu ? "Ответы на отзывы" : "Syn jogaplary"),
+            Tab(icon: const Icon(Icons.rate_review_outlined), text: isRu ? "Отзывы" : "Synlar"),
           ],
         ),
       ),
@@ -1191,4 +1191,5 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
       }
     }
   }
+
 }

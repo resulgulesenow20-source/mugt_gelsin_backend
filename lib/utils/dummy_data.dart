@@ -12,7 +12,7 @@ final List<Category> dummyCategories = [
 final List<Restaurant> dummyRestaurants = [
   Restaurant(
     id: "python_admin_1",
-    name: "Mugut Gelsin Ana Dükkan",
+    name: "Gelsin Ana Dükkan",
     imageUrl: "https://images.unsplash.com/photo-1551632811-561732d1e306?w=500",
     rating: "5.0",
     deliveryTime: "0-5 dk",

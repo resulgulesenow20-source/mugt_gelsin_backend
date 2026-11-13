@@ -1,31 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/providers/notification_provider.dart';
-
-class _AppBarLogo extends StatelessWidget {
-  const _AppBarLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return RichText(
-      text: TextSpan(
-        style: GoogleFonts.nunito(
-          fontWeight: FontWeight.w900,
-          fontSize: 24,
-          height: 1.0,
-          letterSpacing: -0.5,
-        ),
-        children: const [
-          TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
-        ],
-      ),
-    );
-  }
-}
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -50,43 +30,78 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final langProvider = Provider.of<LanguageProvider>(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF2B0F6B),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF2B0F6B),
-        elevation: 0,
-        centerTitle: true,
-        toolbarHeight: 75,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: Center(
-            child: InkWell(
-              onTap: () => Navigator.of(context).pop(),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+      backgroundColor: const Color(0xFF531ABF),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
+        child: Column(
+          children: [
+            // Üst Buzlu Hissi Veren Orijinal Gelsin Mor Başlık Alanı
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFF531ABF),
+                    Color(0xFF3B1488),
+                    Color(0xFF240954),
+                  ],
+                  stops: [0.0, 0.55, 1.0],
                 ),
-                child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                  child: SizedBox(
+                    height: 38,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned(
+                          left: 0,
+                          child: InkWell(
+                            onTap: () => Navigator.of(context).pop(),
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
+                            ),
+                          ),
+                        ),
+                        // Ortalanmış Sarı gelsin Logosu
+                        Center(
+                          child: Text(
+                            "gelsin",
+                            style: GoogleFonts.nunito(
+                              color: const Color(0xFFFFD500),
+                              fontSize: 30,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-        title: const _AppBarLogo(),
-        actions: const [
-          SizedBox(width: 48), // Balance leading back button
-        ],
-      ),
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          color: Color(0xFFF9F7FC),
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
-          ),
-        ),
+            // Gövde Alanı - Düz Temiz Bağlantı
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFF9F7FC),
+                ),
         child: StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
               .collection('notifications')
@@ -113,7 +128,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     const SizedBox(height: 12),
                     Text(
                       isRu ? "Произошла ошибка" : "Ýalňyşlyk ýüze çykdy",
-                      style: GoogleFonts.inter(color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                      style: GoogleFonts.nunito(color: Colors.grey.shade600, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
@@ -136,7 +151,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     const SizedBox(height: 16),
                     Text(
                       isRu ? "Нет уведомлений" : "Bildiriş ýok",
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.nunito(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         color: const Color(0xFF130A2A),
@@ -145,7 +160,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     const SizedBox(height: 6),
                     Text(
                       isRu ? "Здесь будут отображаться новые уведомления" : "Size degişli täze bildirişler bu ýerde bolar",
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.nunito(
                         fontSize: 13,
                         color: Colors.grey.shade500,
                         fontWeight: FontWeight.w400,
@@ -168,7 +183,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     children: [
                       Text(
                         langProvider.translate('notifications'),
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.nunito(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
                           color: const Color(0xFF130A2A),
@@ -183,7 +198,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                         ),
                         child: Text(
                           "${docs.length}",
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.nunito(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                             color: const Color(0xFF130A2A),
@@ -251,7 +266,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                 Expanded(
                                   child: Text(
                                     title,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.nunito(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 14.5,
                                       color: const Color(0xFF130A2A),
@@ -273,7 +288,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               const SizedBox(height: 4),
                               Text(
                                 body,
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.nunito(
                                   fontSize: 13,
                                   color: const Color(0xFF4B435C),
                                   height: 1.35,
@@ -289,7 +304,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                   const SizedBox(width: 4),
                                   Text(
                                     timeString,
-                                    style: GoogleFonts.inter(
+                                    style: GoogleFonts.nunito(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w500,
                                       color: Colors.grey.shade400,
@@ -312,6 +327,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
     },
   ),
 ),
+),
+],
+),
+),
 );
-}
+  }
 }

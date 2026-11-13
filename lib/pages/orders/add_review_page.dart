@@ -86,7 +86,13 @@ class _AddReviewPageState extends State<AddReviewPage> {
       try {
         final querySnapshot = await FirebaseFirestore.instance
             .collection('Yorumlar')
-            .where('shop_id', isEqualTo: widget.restaurantId)
+            .where(
+              Filter.or(
+                Filter('shopId', isEqualTo: widget.restaurantId),
+                Filter('shop_id', isEqualTo: widget.restaurantId),
+                Filter('restaurantId', isEqualTo: widget.restaurantId),
+              ),
+            )
             .get();
 
         double totalRating = 0;
@@ -119,7 +125,10 @@ class _AddReviewPageState extends State<AddReviewPage> {
         final shopDoc = FirebaseFirestore.instance.collection('Dukkanlar').doc(widget.restaurantId);
         final shopSnapshot = await shopDoc.get();
         if (shopSnapshot.exists) {
-          await shopDoc.update({'rating': averageRatingRounded});
+          await shopDoc.update({
+            'rating': averageRatingRounded,
+            'reviewCount': count,
+          });
         } else {
           // Fallback 1: Query by mugut_id
           final shopQuery = await FirebaseFirestore.instance
@@ -127,7 +136,10 @@ class _AddReviewPageState extends State<AddReviewPage> {
               .where('mugut_id', isEqualTo: widget.restaurantId)
               .get();
           if (shopQuery.docs.isNotEmpty) {
-            await shopQuery.docs.first.reference.update({'rating': averageRatingRounded});
+            await shopQuery.docs.first.reference.update({
+              'rating': averageRatingRounded,
+              'reviewCount': count,
+            });
           } else {
             // Fallback 2: Query by id
             final shopQuery2 = await FirebaseFirestore.instance
@@ -135,7 +147,10 @@ class _AddReviewPageState extends State<AddReviewPage> {
                 .where('id', isEqualTo: widget.restaurantId)
                 .get();
             if (shopQuery2.docs.isNotEmpty) {
-              await shopQuery2.docs.first.reference.update({'rating': averageRatingRounded});
+              await shopQuery2.docs.first.reference.update({
+                'rating': averageRatingRounded,
+                'reviewCount': count,
+              });
             }
           }
         }

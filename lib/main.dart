@@ -21,6 +21,8 @@ import 'package:mugut_gelsin/pages/splash_page.dart';
 import 'package:mugut_gelsin/providers/order_tracking_provider.dart';
 import 'package:mugut_gelsin/services/notification_service.dart';
 import 'package:mugut_gelsin/providers/notification_provider.dart';
+import 'package:mugut_gelsin/providers/lucky_reward_provider.dart';
+import 'package:mugut_gelsin/services/analytics_service.dart';
 import 'firebase_options.dart';
 
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -43,12 +45,28 @@ void main() async {
     ),
   );
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    debugPrint("Firebase initialized successfully.");
+  } catch (e) {
+    debugPrint("Firebase initialize error: $e");
+  }
 
-  // Initialize notification service
-  await NotificationService.initialize();
+  // Canlı Ekran & Varlık Radarı Başlat
+  try {
+    AnalyticsService.initializePresence();
+  } catch (e) {
+    debugPrint("AnalyticsService error: $e");
+  }
+
+  // Initialize notification service in background to prevent splash screen delay
+  try {
+    NotificationService.initialize();
+  } catch (e) {
+    debugPrint("NotificationService error: $e");
+  }
 
   // Enable offline persistence and unlimited cache for fast load times on slow internet
   try {
@@ -74,6 +92,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => RegionProvider()),
         ChangeNotifierProvider(create: (_) => OrderTrackingProvider()),
         ChangeNotifierProvider(create: (_) => NotificationProvider(), lazy: false),
+        ChangeNotifierProvider(create: (_) => LuckyRewardProvider()),
       ],
       child: const MugutGelsinApp(),
     ),
@@ -98,7 +117,7 @@ class MugutGelsinApp extends StatelessWidget {
     return MaterialApp(
       scaffoldMessengerKey: scaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
-      title: 'Mugt Gelsin',
+      title: 'Gelsin',
       theme: AppTheme.lightTheme,
       scrollBehavior: const AppScrollBehavior(),
       builder: (context, child) {
@@ -117,7 +136,7 @@ class MugutGelsinApp extends StatelessWidget {
           return Directionality(
             textDirection: TextDirection.ltr,
             child: Scaffold(
-              backgroundColor: const Color(0xFF2B0F6B),
+              backgroundColor: const Color(0xFF3D1B87),
               body: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24.0),
@@ -140,7 +159,7 @@ class MugutGelsinApp extends StatelessWidget {
                       const Text(
                         "Telefonuňyzy dik tutuň",
                         style: TextStyle(
-                          fontFamily: 'Inter',
+                          fontFamily: 'Nunito',
                           color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
@@ -151,7 +170,7 @@ class MugutGelsinApp extends StatelessWidget {
                         "Lütfen cihazınızı dikey tutunuz\nПожалуйста, поверните устройство вертикально",
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontFamily: 'Inter',
+                          fontFamily: 'Nunito',
                           color: Colors.white.withOpacity(0.75),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
@@ -166,12 +185,16 @@ class MugutGelsinApp extends StatelessWidget {
           );
         }
 
+        // Tablet ve büyük ekranlarda aşırı yayılmayı önleyen, telefonda ise tam ekran olan akıllı responsive sarıcı
         return MediaQuery(
           data: clampedMediaQuery,
-          child: Align(
-            alignment: Alignment.topCenter,
+          child: Container(
+            color: const Color(0xFFF9F8FC), // Üst ve alt mor bantları önleyen temiz nötr zemin
+            alignment: Alignment.center,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
+              constraints: const BoxConstraints(
+                maxWidth: 600, // Tabletlerde temiz, büyük telefonlarda tam ekran
+              ),
               child: child ?? const SizedBox.shrink(),
             ),
           ),

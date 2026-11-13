@@ -35,7 +35,7 @@ class ProfileHeader extends StatelessWidget {
               ),
               child: const CircleAvatar(
                 radius: 50,
-                backgroundColor: Color(0xFF2B0F6B),
+                backgroundColor: Color(0xFF3D1B87),
                 child: Icon(Icons.person, size: 60, color: Colors.white),
               ),
             ),
@@ -68,7 +68,7 @@ class ProfileHeader extends StatelessWidget {
           name,
           style: const TextStyle(
             fontSize: 22,
-            fontFamily: 'Inter',
+            fontFamily: 'Nunito',
             fontWeight: FontWeight.w900,
             color: Color(0xFF130A2A),
             letterSpacing: -0.5,
@@ -78,7 +78,7 @@ class ProfileHeader extends StatelessWidget {
         Text(
           langProvider.translate('manage_account'),
           style: const TextStyle(
-            fontFamily: 'Inter',
+            fontFamily: 'Nunito',
             color: Colors.grey,
             fontSize: 14,
             fontWeight: FontWeight.w500,

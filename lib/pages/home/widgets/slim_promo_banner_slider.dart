@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import '../../../models/slim_banner_model.dart';
 import '../../profile/profile_page.dart';
 
@@ -34,6 +38,10 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
     if (widget.banners.length > 1) {
       _timer = Timer.periodic(const Duration(seconds: 4), (timer) {
         if (!mounted || !_pageController.hasClients) return;
+        try {
+          final nav = Provider.of<NavigationProvider>(context, listen: false);
+          if (nav.selectedIndex != 2) return;
+        } catch (_) {}
         final next = (_currentPage + 1) % widget.banners.length;
         _pageController.animateToPage(
           next,
@@ -71,7 +79,7 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
               Expanded(
                 child: Text(
                   "Kupon kody göçürildi: ${item.couponCode}",
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
+                  style: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13),
                 ),
               ),
             ],
@@ -98,24 +106,28 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
       return const SizedBox.shrink();
     }
 
-    return SizedBox(
-      height: 60,
-      width: double.infinity,
-      child: PageView.builder(
-        controller: _pageController,
-        onPageChanged: (index) {
-          setState(() {
-            _currentPage = index;
-          });
-        },
-        itemCount: widget.banners.length,
-        itemBuilder: (context, index) {
-          final item = widget.banners[index];
-          return InkWell(
-            onTap: () => _handleTap(item),
-            child: _buildBannerCard(item),
-          );
-        },
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          height: 60,
+          width: double.infinity,
+          child: PageView.builder(
+            controller: _pageController,
+            onPageChanged: (index) {
+              _currentPage = index;
+            },
+            itemCount: widget.banners.length,
+            itemBuilder: (context, index) {
+              final item = widget.banners[index];
+              return InkWell(
+                onTap: () => _handleTap(item),
+                child: _buildBannerCard(item),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -123,12 +135,46 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
   Widget _buildBannerCard(SlimBannerItem item) {
     // 1. Eğer admin doğrudan resim URL'si yüklediyse direkt afiş görselini göster
     if (item.imageUrl != null && item.imageUrl!.isNotEmpty) {
-      return Image.network(
-        item.imageUrl!,
+      if (kIsWeb) {
+        return Image.network(
+          item.imageUrl!,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: 60,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return Container(
+              color: const Color(0xFFF3F2F8),
+              child: const Center(
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D24C6)),
+                ),
+              ),
+            );
+          },
+          errorBuilder: (context, url, error) => _buildGetirStyleLayout(item),
+        );
+      }
+      return CachedNetworkImage(
+        imageUrl: item.imageUrl!,
         fit: BoxFit.cover,
         width: double.infinity,
         height: 60,
-        errorBuilder: (context, error, stackTrace) => _buildGetirStyleLayout(item),
+        memCacheWidth: 600,
+        memCacheHeight: 120,
+        placeholder: (context, url) => Container(
+          color: const Color(0xFFF3F2F8),
+          child: const Center(
+            child: SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D24C6)),
+            ),
+          ),
+        ),
+        errorWidget: (context, url, error) => _buildGetirStyleLayout(item),
       );
     }
 
@@ -162,7 +208,7 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
               children: [
                 Text(
                   item.subtitle,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.nunito(
                     fontSize: 8.5,
                     fontWeight: FontWeight.w600,
                     color: Colors.white.withValues(alpha: 0.85),
@@ -176,7 +222,7 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
                   children: [
                     Text(
                       item.discountTitle,
-                      style: GoogleFonts.inter(
+                      style: GoogleFonts.nunito(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w900,
                         color: const Color(0xFFFFD500),
@@ -190,13 +236,13 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1E0A45).withValues(alpha: 0.65),
+                    color: const Color(0xFF5D3EBC).withValues(alpha: 0.65),
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: Colors.white.withValues(alpha: 0.2), width: 0.5),
                   ),
                   child: Text(
                     item.badgeText,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.nunito(
                       fontSize: 7.5,
                       fontWeight: FontWeight.w600,
                       color: Colors.white.withValues(alpha: 0.9),
@@ -234,7 +280,7 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
                       ),
                       child: Text(
                         "25 TMT",
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.nunito(
                           fontSize: 7.0,
                           fontWeight: FontWeight.w900,
                           color: const Color(0xFF2B0F6B),
@@ -253,7 +299,7 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
                       ),
                       child: Text(
                         "MUGT",
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.nunito(
                           fontSize: 7.0,
                           fontWeight: FontWeight.w900,
                           color: const Color(0xFF2B0F6B),
@@ -292,7 +338,7 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
               children: [
                 Text(
                   item.tagTitle,
-                  style: GoogleFonts.inter(
+                  style: GoogleFonts.nunito(
                     fontSize: 9.0,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
@@ -318,7 +364,7 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
                     children: [
                       Text(
                         "Kod: ",
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.nunito(
                           fontSize: 8.0,
                           fontWeight: FontWeight.w500,
                           color: Colors.white.withValues(alpha: 0.85),
@@ -326,7 +372,7 @@ class _SlimPromoBannerSliderState extends State<SlimPromoBannerSlider> {
                       ),
                       Text(
                         item.couponCode,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.nunito(
                           fontSize: 8.5,
                           fontWeight: FontWeight.w900,
                           color: const Color(0xFFFFD500),

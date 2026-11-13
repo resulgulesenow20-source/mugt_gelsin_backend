@@ -28,7 +28,7 @@ class CartDialogs {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Text(
           lang.get('different_res_title'),
-          style: GoogleFonts.inter(
+          style: GoogleFonts.nunito(
             fontWeight: FontWeight.w900,
             color: AppColors.textPrimary,
           ),
@@ -37,7 +37,7 @@ class CartDialogs {
           lang.get('different_res_msg')
               .replaceAll('{res}', cartProvider.restaurantName ?? "")
               .replaceAll('{newRes}', restaurantName ?? ""),
-          style: GoogleFonts.inter(
+          style: GoogleFonts.nunito(
             color: AppColors.textSecondary,
             height: 1.5,
           ),
@@ -48,7 +48,7 @@ class CartDialogs {
             onPressed: () => Navigator.pop(context),
             child: Text(
               lang.get('give_up'),
-              style: GoogleFonts.inter(
+              style: GoogleFonts.nunito(
                 fontWeight: FontWeight.w700,
                 color: Colors.grey,
               ),
@@ -77,7 +77,7 @@ class CartDialogs {
             ),
             child: Text(
               lang.get('clear_cart_and_add'),
-              style: GoogleFonts.inter(fontWeight: FontWeight.w800),
+              style: GoogleFonts.nunito(fontWeight: FontWeight.w800),
             ),
           ),
         ],

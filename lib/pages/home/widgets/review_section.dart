@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mugut_gelsin/models/review_model.dart';
@@ -8,7 +10,13 @@ import 'package:mugut_gelsin/pages/restaurant/all_reviews_page.dart';
 class ReviewSection extends StatefulWidget {
   final String restaurantId;
   final String? docId;
-  const ReviewSection({super.key, required this.restaurantId, this.docId});
+  final String? restaurantName;
+  const ReviewSection({
+    super.key,
+    required this.restaurantId,
+    this.docId,
+    this.restaurantName,
+  });
 
   @override
   State<ReviewSection> createState() => _ReviewSectionState();
@@ -125,7 +133,7 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
     });
 
     return SizedBox(
-      height: 124,
+      height: 104,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -213,7 +221,7 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
                   ? (isRu ? "Комментарии ($reviewCount)" : "Komentariýa ($reviewCount)")
                   : (isRu ? "Комментарии" : "Komentariýa"),
               style: const TextStyle(
-                fontFamily: 'Inter',
+                fontFamily: 'Nunito',
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
                 color: Color(0xFF1E0A45),
@@ -229,7 +237,7 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
                       builder: (context) => AllReviewsPage(
                         restaurantId: widget.restaurantId,
                         docId: widget.docId,
-                        restaurantName: "",
+                        restaurantName: widget.restaurantName ?? "",
                       ),
                     ),
                   );
@@ -240,7 +248,7 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
                     Text(
                       isRu ? "Все комментарии" : "Ählisini gör",
                       style: const TextStyle(
-                        fontFamily: 'Inter',
+                        fontFamily: 'Nunito',
                         color: Color(0xFF5D3EBC),
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
@@ -261,18 +269,6 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
 
   Widget _buildReviewCard(BuildContext context, Review review) {
     final initialLetter = review.userName.isNotEmpty ? review.userName[0].toUpperCase() : 'M';
-    final isPositive = review.rating >= 4.0;
-    final isNeutral = review.rating >= 3.0 && review.rating < 4.0;
-
-    final Color badgeBg = isPositive
-        ? const Color(0xFFECFDF5)
-        : (isNeutral ? const Color(0xFFFEF3C7) : const Color(0xFFFEF2F2));
-    final Color badgeText = isPositive
-        ? const Color(0xFF059669)
-        : (isNeutral ? const Color(0xFFD97706) : const Color(0xFFDC2626));
-    final Color badgeBorder = isPositive
-        ? const Color(0xFFA7F3D0)
-        : (isNeutral ? const Color(0xFFFDE68A) : const Color(0xFFFECACA));
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
@@ -292,12 +288,12 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // Top Row: User Avatar, Name & Date
+          // Top Row: User Avatar, Name, Stars next to Name & Date
           Row(
             children: [
               Container(
-                width: 24,
-                height: 24,
+                width: 22,
+                height: 22,
                 decoration: const BoxDecoration(
                   color: Color(0xFFEDE9FE),
                   shape: BoxShape.circle,
@@ -306,51 +302,30 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
                   child: Text(
                     initialLetter,
                     style: const TextStyle(
-                      fontFamily: 'Inter',
+                      fontFamily: 'Nunito',
                       color: Color(0xFF5D24C6),
-                      fontSize: 11,
+                      fontSize: 10.5,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 6),
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        review.userName,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12,
-                          color: Color(0xFF1E0A45),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      "${review.timestamp.day}.${review.timestamp.month}.${review.timestamp.year}",
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        color: Color(0xFF9CA3AF),
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
+              Flexible(
+                child: Text(
+                  review.userName,
+                  style: const TextStyle(
+                    fontFamily: 'Nunito',
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    color: Color(0xFF1E0A45),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ],
-          ),
-
-          // Star Ratings + Numeric Badge + Sub-ratings (Taste, Speed, Service)
-          Row(
-            children: [
+              const SizedBox(width: 6),
+              // ⭐ Yıldızlar ismin hemen yanında
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: List.generate(
@@ -365,104 +340,34 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
                   },
                 ),
               ),
-              const SizedBox(width: 5),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                decoration: BoxDecoration(
-                  color: badgeBg,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: badgeBorder, width: 0.6),
-                ),
-                child: Text(
-                  review.rating.toStringAsFixed(1),
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    color: badgeText,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
-                  ),
+              const Spacer(),
+              Text(
+                "${review.timestamp.day.toString().padLeft(2, '0')}.${review.timestamp.month.toString().padLeft(2, '0')}.${review.timestamp.year}",
+                style: const TextStyle(
+                  fontFamily: 'Nunito',
+                  color: Color(0xFF475569),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              if (review.tasteRating > 0 || review.speedRating > 0 || review.serviceRating > 0) ...[
-                const SizedBox(width: 4),
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    child: Row(
-                      children: [
-                        if (review.tasteRating > 0)
-                          _buildMiniCategoryBadge("🍽️", review.tasteRating),
-                        if (review.speedRating > 0) ...[
-                          const SizedBox(width: 3),
-                          _buildMiniCategoryBadge("⚡", review.speedRating),
-                        ],
-                        if (review.serviceRating > 0) ...[
-                          const SizedBox(width: 3),
-                          _buildMiniCategoryBadge("🤝", review.serviceRating),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
 
-          // Comment text (if provided)
+          // Aşağısında müşterinin yazdığı yorum (kalın yazılarla!)
           if (review.comment.trim().isNotEmpty)
-            Text(
-              review.comment.trim(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                color: Color(0xFF374151),
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-
-          // Selected feedback tags ("eklediğim şeyler")
-          if (review.tags.isNotEmpty)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              child: Row(
-                children: review.tags.map((tag) {
-                  return Container(
-                    margin: const EdgeInsets.only(right: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: isPositive ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: isPositive ? const Color(0xFFA7F3D0) : const Color(0xFFFECACA),
-                        width: 0.6,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isPositive ? Icons.check_rounded : Icons.info_outline_rounded,
-                          size: 8.5,
-                          color: isPositive ? const Color(0xFF059669) : const Color(0xFFDC2626),
-                        ),
-                        const SizedBox(width: 2.5),
-                        Text(
-                          tag,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w700,
-                            color: isPositive ? const Color(0xFF065F46) : const Color(0xFF991B1B),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2.0),
+              child: Text(
+                review.comment.trim(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: 'Nunito',
+                  color: Color(0xFF1F2937),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700, // Biraz kalın yazılarla
+                  height: 1.3,
+                ),
               ),
             ),
 
@@ -491,23 +396,33 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
                         if (imageUrl.isNotEmpty) ...[
                           ClipRRect(
                             borderRadius: BorderRadius.circular(3),
-                            child: Image.network(
-                              imageUrl,
-                              width: 13,
-                              height: 13,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => const SizedBox(),
-                            ),
+                            child: kIsWeb
+                                ? Image.network(
+                                    imageUrl,
+                                    width: 13,
+                                    height: 13,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, url, error) => const SizedBox(),
+                                  )
+                                : CachedNetworkImage(
+                                    imageUrl: imageUrl,
+                                    width: 13,
+                                    height: 13,
+                                    fit: BoxFit.cover,
+                                    memCacheWidth: 40,
+                                    memCacheHeight: 40,
+                                    errorWidget: (context, url, error) => const SizedBox(),
+                                  ),
                           ),
                           const SizedBox(width: 3),
                         ],
                         Text(
-                          "$qty x $name",
+                          "$qty × $name",
                           style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 9,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF4B5563),
+                            fontFamily: 'Nunito',
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF1E293B),
                           ),
                         ),
                       ],
@@ -517,25 +432,6 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildMiniCategoryBadge(String icon, double rating) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3F4F6),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        "$icon ${rating.toStringAsFixed(0)}★",
-        style: const TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 9,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFF4B5563),
-        ),
       ),
     );
   }

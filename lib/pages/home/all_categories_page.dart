@@ -1,3 +1,6 @@
+import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/foundation.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/models/top_category_model.dart';
@@ -21,12 +24,6 @@ class AllCategoriesPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final langProvider = context.watch<LanguageProvider>();
-    final double screenWidth = MediaQuery.of(context).size.width;
-    
-    // Calculate width to match 4 items per row with padding
-    final double padding = 16.0;
-    final double crossAxisSpacing = 8.0;
-    final double itemWidth = (screenWidth - (padding * 2) - (crossAxisSpacing * 3)) / 4;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -49,9 +46,9 @@ class AllCategoriesPage extends StatelessWidget {
               padding: const EdgeInsets.all(16.0),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 4,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 16,
-                childAspectRatio: 0.65, // Adjust for image + text
+                crossAxisSpacing: 6,
+                mainAxisSpacing: 8,
+                childAspectRatio: 0.88, // Daha kare we ykjam
               ),
               itemCount: categories.length,
               itemBuilder: (context, index) {
@@ -75,60 +72,130 @@ class AllCategoriesPage extends StatelessWidget {
                       Navigator.pop(context, cat.targetCategory);
                     }
                   },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: itemWidth,
-                        height: itemWidth,
-                        padding: const EdgeInsets.all(1),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.04),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                          border: Border.all(color: Colors.grey.shade100, width: 1.5),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFFF1F5F9),
+                        width: 1.0,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            color: Colors.white,
-                            alignment: Alignment.center,
-                            child: Image.network(
-                              cat.imageUrl,
-                              height: itemWidth * 0.85,
-                              width: itemWidth * 0.85,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => const Center(
-                                child: Icon(Icons.fastfood_rounded, size: 32, color: AppColors.primary),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(11.5),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // 1. Food Image
+                          Expanded(
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+                                child: _buildCategoryImage(cat),
                               ),
                             ),
                           ),
-                        ),
+
+                          // 2. Category Title: Sol tarafta alttan (Left-aligned at bottom)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 0, 6, 7),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                langProvider.getCategoryName(cat.title),
+                                textAlign: TextAlign.left,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 12.0,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF0F172A),
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        langProvider.getCategoryName(cat.title),
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 );
               },
             ),
     );
+  }
+
+  Widget _buildCategoryImage(TopCategory cat) {
+    String? localFallback;
+    final lower = cat.targetCategory.toLowerCase();
+    if (lower.contains('burger')) {
+      localFallback = 'assets/images/categories/cat_burger_white.jpg';
+    } else if (lower.contains('doner') || lower.contains('döner')) {
+      localFallback = 'assets/images/categories/cat_doner_white.jpg';
+    } else if (lower.contains('pizza')) {
+      localFallback = 'assets/images/categories/cat_pizza_white.jpg';
+    } else if (lower.contains('tatli') || lower.contains('süýji') || lower.contains('suyji')) {
+      localFallback = 'assets/images/categories/cat_dessert_white.jpg';
+    } else if (lower.contains('salat')) {
+      localFallback = 'assets/images/categories/cat_salad_white.jpg';
+    } else if (lower.contains('icgi') || lower.contains('içgi') || lower.contains('icecek') || lower.contains('içecek')) {
+      localFallback = 'assets/images/categories/cat_drink_white.jpg';
+    }
+
+    if (localFallback != null) {
+      return Image.asset(
+        localFallback,
+        fit: BoxFit.contain,
+        errorBuilder: (context, error, stackTrace) => _buildNetworkImage(cat.imageUrl),
+      );
+    }
+    return _buildNetworkImage(cat.imageUrl);
+  }
+
+  Widget _buildNetworkImage(String url) {
+    if (url.trim().isEmpty) {
+      return const Center(child: Icon(Icons.fastfood_rounded, size: 28, color: Color(0xFF94A3B8)));
+    }
+    return kIsWeb
+        ? Image.network(
+            url,
+            fit: BoxFit.contain,
+            loadingBuilder: (context, child, progress) {
+              if (progress == null) return child;
+              return const Center(
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 1.5, color: Color(0xFF5D3EBC)),
+                ),
+              );
+            },
+            errorBuilder: (context, error, stackTrace) => const Center(
+              child: Icon(Icons.fastfood_rounded, size: 28, color: Color(0xFF94A3B8)),
+            ),
+          )
+        : CachedNetworkImage(
+            imageUrl: url,
+            fit: BoxFit.contain,
+            memCacheWidth: 240,
+            placeholder: (context, url) => const Center(
+              child: SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 1.5, color: Color(0xFF5D3EBC)),
+              ),
+            ),
+            errorWidget: (context, url, error) => const Center(
+              child: Icon(Icons.fastfood_rounded, size: 28, color: Color(0xFF94A3B8)),
+            ),
+          );
   }
 }

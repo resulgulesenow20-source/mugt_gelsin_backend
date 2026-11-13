@@ -1,38 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/pages/profile/my_addresses_page.dart';
-import 'package:mugut_gelsin/pages/profile/admin_panel_page.dart';
 import 'package:mugut_gelsin/pages/profile/help_support_page.dart';
 import 'package:mugut_gelsin/pages/profile/terms_page.dart';
-import 'package:mugut_gelsin/pages/profile/widgets/profile_header.dart';
-import 'package:mugut_gelsin/pages/main_screen.dart';
+import 'package:mugut_gelsin/pages/profile/edit_profile_page.dart';
 import 'package:mugut_gelsin/presentation/common/dialogs/confirmation_dialog.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:mugut_gelsin/providers/language_provider.dart';
-import 'package:provider/provider.dart';
-import 'payment_methods_page.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:mugut_gelsin/providers/navigation_provider.dart';
+import 'package:mugut_gelsin/providers/notification_provider.dart';
 import 'package:mugut_gelsin/pages/home/notifications_page.dart';
-
-class _AppBarLogo extends StatelessWidget {
-  const _AppBarLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return RichText(
-      text: TextSpan(
-        style: GoogleFonts.nunito(
-          fontWeight: FontWeight.w900,
-          fontSize: 24,
-          height: 1.0,
-          letterSpacing: -0.5,
-        ),
-        children: const [
-          TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
-        ],
-      ),
-    );
-  }
-}
+import 'payment_methods_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -41,362 +21,600 @@ class ProfilePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final authProvider = context.watch<app_auth.AuthProvider>();
     final langProvider = context.watch<LanguageProvider>();
+    final notifProvider = context.watch<NotificationProvider>();
+    final isRu = langProvider.selectedLang == 'RU';
     final double balance = authProvider.walletBalance;
-    final bool isAdmin = authProvider.isAdmin;
+
+    final userData = authProvider.userData;
+    final String rawName = userData?['name']?.toString().trim().isNotEmpty == true
+        ? userData!['name'].toString().trim()
+        : "Resul G.";
+    final String fullName = rawName.split(' ').map((word) {
+      if (word.isEmpty) return word;
+      return word[0].toUpperCase() + (word.length > 1 ? word.substring(1) : '');
+    }).join(' ');
+
+    final String rawPhone = userData?['phone']?.toString().trim().isNotEmpty == true
+        ? userData!['phone'].toString().trim()
+        : "+993 61 234 56 78";
+    String phoneNumber = rawPhone;
+    if (rawPhone.startsWith('+993') && rawPhone.length == 12) {
+      phoneNumber = "+993 ${rawPhone.substring(4, 6)} ${rawPhone.substring(6, 8)} ${rawPhone.substring(8, 10)} ${rawPhone.substring(10, 12)}";
+    }
+
+    final String firstLetter = fullName.isNotEmpty ? fullName[0].toUpperCase() : "R";
 
     return Scaffold(
-      backgroundColor: const Color(0xFF2B0F6B),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF2B0F6B),
-        elevation: 0,
-        centerTitle: true,
-        toolbarHeight: 75,
-        title: const _AppBarLogo(),
-      ),
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          color: Color(0xFFF9F7FC), // Soft purple-grey background
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
-          ),
+      backgroundColor: const Color(0xFF531ABF),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
         ),
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: Column(
-            children: [
-              // Profilim header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const SizedBox(width: 24),
-                    Expanded(
-                      child: Text(
-                        langProvider.translate('nav_profile'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF130A2A),
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () {}, // Settings tap
-                      child: const Icon(Icons.settings_outlined, color: Color(0xFF130A2A)),
-                    ),
+        child: Column(
+          children: [
+            // 1. Üst Buzlu Hissi Veren Orijinal Gelsin Mor Başlık Alanı
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFF531ABF),
+                    Color(0xFF3B1488),
+                    Color(0xFF240954),
                   ],
+                  stops: [0.0, 0.55, 1.0],
                 ),
               ),
-              
-              const ProfileHeader(),
-              
-              // Balance Card
-              _buildBalanceCard(balance, langProvider),
-              
-              // Settings
-              _buildSettingsSection(context, langProvider, isAdmin),
-              
-              const SizedBox(height: 120), // Bottom padding for navigation bar
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBalanceCard(double balance, LanguageProvider lang) {
-    return Container(
-      margin: const EdgeInsets.all(24),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF9F7FC),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Stack(
-                  children: [
-                    Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF2B0F6B)),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: Icon(Icons.circle, color: Color(0xFFFFD500), size: 10),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(lang.translate('mugt_balance'), style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF130A2A))),
-                    Text(
-                      lang.selectedLang == 'RU' ? "Используйте для заказов" : "Sargytlaryňyzda peýdalanyň",
-                      style: const TextStyle(fontFamily: 'Inter', color: Colors.grey, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFD500).withOpacity(0.3),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFF130A2A)),
+                    // gelsin Logo (Ortada Halo ile) ve Bildirim Zili (Sağda)
+                    SizedBox(
+                      height: 38,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          // Ortalanmış Sarı gelsin Logosu
+                          Center(
+                            child: Text(
+                              "gelsin",
+                              style: GoogleFonts.nunito(
+                                color: const Color(0xFFFFD500),
+                                fontSize: 30,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                          ),
+                          // Sağ köşe Bildirim Zili
+                          Positioned(
+                            right: 0,
+                            child: GestureDetector(
+                              onTap: () {
+                                notifProvider.markAllAsRead();
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const NotificationsPage()),
+                                );
+                              },
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withOpacity(0.12),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.notifications_outlined,
+                                      color: Colors.white,
+                                      size: 22,
+                                    ),
+                                  ),
+                                  if (notifProvider.unreadCount > 0)
+                                    Positioned(
+                                      top: 6,
+                                      right: 6,
+                                      child: Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFFFD500),
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      child: const Text("T", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10, color: Color(0xFF130A2A))),
                     ),
-                    const SizedBox(width: 6),
-                    Text("${balance.toInt()} TMT", style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Color(0xFF130A2A))),
+                    const SizedBox(height: 16),
+
+                    // KULLANICI KARTI: Sarı Avatar 'R' + Resul G. + Telefon
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const EditProfilePage()),
+                        );
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: Row(
+                        children: [
+                          // Sarı Yuvarlak Avatar
+                          Container(
+                            width: 58,
+                            height: 58,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFD500),
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFFFFD500).withOpacity(0.3),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Center(
+                              child: Text(
+                                firstLetter,
+                                style: GoogleFonts.nunito(
+                                  color: const Color(0xFF1E0A45),
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+
+                          // İsim ve Numara
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(
+                                      fullName,
+                                      style: GoogleFonts.nunito(
+                                        color: Colors.white,
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    const Icon(Icons.edit_rounded, color: Colors.white70, size: 14),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  phoneNumber,
+                                  style: GoogleFonts.nunito(
+                                    color: Colors.white.withOpacity(0.85),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 32),
-          _buildProgressBar(),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildProgressBar() {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        // Lines
-        Row(
-          children: [
-            Expanded(child: Container(height: 4, color: const Color(0xFFFFD500))),
-            Expanded(child: Container(height: 4, color: const Color(0xFFFFD500))),
-            Expanded(child: Container(height: 4, color: const Color(0xFFFFD500))),
-            Expanded(child: Container(height: 4, color: Colors.grey.shade200)),
-          ],
-        ),
-        // Nodes
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _buildProgressNode("10", true),
-            _buildProgressNode("20", true),
-            _buildProgressNode("30", true),
-            _buildProgressNode("50", false),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildProgressNode(String text, bool active) {
-    return Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: active ? const Color(0xFFFFD500) : Colors.white,
-        shape: BoxShape.circle,
-        border: active ? null : Border.all(color: Colors.grey.shade200, width: 2),
-      ),
-      child: Text(text, style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 14, color: active ? const Color(0xFF130A2A) : Colors.grey)),
-    );
-  }
-
-  Widget _buildSettingsSection(BuildContext context, LanguageProvider lang, bool isAdmin) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(lang.translate('settings'), style: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF130A2A))),
-          const SizedBox(height: 16),
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
-                  blurRadius: 15,
-                  offset: const Offset(0, 5),
+            // 2. DÜZ BEYAZ MENÜ KARTI (TAM EKRAN LİSTE)
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
                 ),
-              ],
-            ),
-            child: Column(
-              children: [
-                _buildMenuItem(context, Icons.location_on_outlined, lang.translate('addresses'), lang.translate('manage_delivery_addresses'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAddressesPage()))),
-                _buildDivider(),
-                _buildMenuItem(context, Icons.credit_card_outlined, lang.translate('payment_methods'), lang.translate('manage_payment_cards'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage()))),
-                _buildDivider(),
-                _buildMenuItem(context, Icons.notifications_none_rounded, lang.translate('notifications'), lang.translate('about_orders_and_promos'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsPage()))),
-                _buildDivider(),
-                _buildMenuItem(context, Icons.help_outline_rounded, lang.translate('help_center'), lang.translate('help_center_sub'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpSupportPage()))),
-                
-                _buildDivider(),
-                _buildMenuItem(context, Icons.language_rounded, "Dil / Язык", lang.selectedLang == 'TM' ? 'Türkmen dili' : 'Русский язык', () => _showLanguageDialog(context, lang)),
+                child: ListView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 130),
+                  children: [
+                    // 1. Siparişlerim
+                    _buildModernMenuItem(
+                      icon: Icons.receipt_long_rounded,
+                      iconColor: const Color(0xFF5D24C6),
+                      title: isRu ? "Мои заказы" : (langProvider.selectedLang == 'TR' ? "Siparişlerim" : "Sargytlarym"),
+                      onTap: () {
+                        context.read<NavigationProvider>().setIndex(1); // Sargytlar sekmesine geç
+                      },
+                    ),
 
-                _buildDivider(),
-                _buildMenuItem(context, Icons.description_outlined, lang.translate('terms_content'), lang.translate('terms_rules'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TermsPage()))),
-                
-                if (isAdmin) ...[
-                  _buildDivider(),
-                  _buildMenuItem(context, Icons.admin_panel_settings_outlined, lang.translate('admin_panel_title'), lang.translate('admin_panel_sub'), () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPanelPage()))),
-                ],
-                _buildDivider(),
-                _buildMenuItem(context, Icons.logout_rounded, lang.translate('logout'), lang.translate('logout_menu'), () => _showLogoutDialog(context, lang), isDestructive: true),
-              ],
+                    // 2. Adreslerim
+                    _buildModernMenuItem(
+                      icon: Icons.location_on_outlined,
+                      iconColor: const Color(0xFF5D24C6),
+                      title: isRu ? "Мои адреса" : (langProvider.selectedLang == 'TR' ? "Adreslerim" : "Salgylarym"),
+                      onTap: () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAddressesPage()));
+                      },
+                    ),
+
+                    // 3. Favorilerim
+                    _buildModernMenuItem(
+                      icon: Icons.favorite_border_rounded,
+                      iconColor: const Color(0xFF5D24C6),
+                      title: isRu ? "Избранное" : (langProvider.selectedLang == 'TR' ? "Favorilerim" : "Halanlarym"),
+                      onTap: () {
+                        context.read<NavigationProvider>().switchToHomeWithAllProducts();
+                      },
+                    ),
+
+                    // 4. Cüzdanım (Bakiyeli ve Tıklanabilir!)
+                    _buildModernMenuItem(
+                      icon: Icons.account_balance_wallet_outlined,
+                      iconColor: const Color(0xFF5D24C6),
+                      title: isRu ? "Мой кошелёк" : (langProvider.selectedLang == 'TR' ? "Cüzdanım" : "Mugt Gapjyk"),
+                      badgeText: "${balance.toInt()} TMT",
+                      onTap: () {
+                        _showEarningsDetailSheet(context, langProvider, balance);
+                      },
+                    ),
+
+                    // 5. Bildirimler
+                    _buildModernMenuItem(
+                      icon: Icons.notifications_none_rounded,
+                      iconColor: const Color(0xFF5D24C6),
+                      title: isRu ? "Уведомления" : (langProvider.selectedLang == 'TR' ? "Bildirimler" : "Bildirişler"),
+                      onTap: () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsPage()));
+                      },
+                    ),
+
+                    // 6. Yardım & Destek
+                    _buildModernMenuItem(
+                      icon: Icons.help_outline_rounded,
+                      iconColor: const Color(0xFF5D24C6),
+                      title: isRu ? "Помощь и поддержка" : (langProvider.selectedLang == 'TR' ? "Yardım & Destek" : "Kömek we Goldaw"),
+                      onTap: () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const HelpSupportPage()));
+                      },
+                    ),
+
+                    // 7. Ayarlar
+                    _buildModernMenuItem(
+                      icon: Icons.settings_outlined,
+                      iconColor: const Color(0xFF5D24C6),
+                      title: isRu ? "Настройки" : (langProvider.selectedLang == 'TR' ? "Ayarlar" : "Sazlamalar"),
+                      onTap: () {
+                        _showSettingsBottomSheet(context, langProvider);
+                      },
+                    ),
+
+                    const SizedBox(height: 12),
+                    const Divider(color: Color(0xFFF1F5F9), thickness: 1),
+                    const SizedBox(height: 12),
+
+                    // Dil Değiştirici
+                    _buildModernMenuItem(
+                      icon: Icons.language_rounded,
+                      iconColor: const Color(0xFF64748B),
+                      title: "Dil / Язык",
+                      badgeText: langProvider.selectedLang == 'TM' ? 'Türkmen' : 'Русский',
+                      onTap: () => _showLanguageDialog(context, langProvider),
+                    ),
+
+                    // Çıkış Yap Butonu
+                    _buildModernMenuItem(
+                      icon: Icons.logout_rounded,
+                      iconColor: const Color(0xFFDC2626),
+                      title: isRu ? "Выйти" : (langProvider.selectedLang == 'TR' ? "Çıkış Yap" : "Ulgamdan çyk"),
+                      isDestructive: true,
+                      onTap: () => _showLogoutDialog(context, langProvider),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildDivider() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Divider(height: 1, color: Colors.grey.shade100, thickness: 1),
-    );
-  }
-
-  Widget _buildMenuItem(BuildContext context, IconData icon, String title, String subtitle, VoidCallback onTap, {bool isDestructive = false}) {
+  // Modern Menü Satırı (İkon + Başlık + Sağ Ok >)
+  Widget _buildModernMenuItem({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    String? badgeText,
+    bool isDestructive = false,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(16),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: isDestructive ? Colors.red.shade50 : const Color(0xFFF9F7FC),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: isDestructive ? Colors.red : const Color(0xFF2B0F6B), size: 24),
+            Icon(
+              icon,
+              color: isDestructive ? const Color(0xFFDC2626) : iconColor,
+              size: 24,
             ),
             const SizedBox(width: 16),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 15, color: isDestructive ? Colors.red : const Color(0xFF130A2A))),
-                  if (subtitle.isNotEmpty)
-                    Text(subtitle, style: const TextStyle(fontFamily: 'Inter', color: Colors.grey, fontSize: 12)),
-                ],
+              child: Text(
+                title,
+                style: GoogleFonts.nunito(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: isDestructive ? const Color(0xFFDC2626) : const Color(0xFF1E293B),
+                ),
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+            if (badgeText != null) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3EEFD),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  badgeText,
+                  style: GoogleFonts.nunito(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF5D24C6),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Icon(
+              Icons.chevron_right_rounded,
+              color: isDestructive ? const Color(0xFFDC2626).withOpacity(0.5) : const Color(0xFF94A3B8),
+              size: 20,
+            ),
           ],
         ),
       ),
     );
   }
 
-  void _showLogoutDialog(BuildContext context, LanguageProvider langProvider) {
-    showDialog(
-      context: context,
-      builder: (context) => ConfirmationDialog(
-        title: langProvider.translate('logout_confirm_title'),
-        content: langProvider.translate('logout_confirm_desc'),
-        confirmText: langProvider.translate('logout'),
-        onConfirm: () async {
-          await Provider.of<app_auth.AuthProvider>(context, listen: false).signOut();
-          if (context.mounted) {
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(builder: (context) => const MainScreen()),
-              (route) => false,
-            );
-          }
-        },
-      ),
-    );
-  }
-
-  void _showLanguageDialog(BuildContext context, LanguageProvider langProvider) {
+  // Ayarlar Alt Sayfası
+  void _showSettingsBottomSheet(BuildContext context, LanguageProvider lang) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Text(
-                    "Dil saýlaň / Выберите язык",
-                    style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold, fontSize: 16),
-                  ),
+      useRootNavigator: true,
+      barrierColor: Colors.transparent,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.08),
+                blurRadius: 20,
+                offset: const Offset(0, -4),
+              ),
+            ],
+          ),
+          padding: EdgeInsets.fromLTRB(20, 14, 20, MediaQuery.of(ctx).padding.bottom + 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(height: 10),
-                _buildLanguageOption(context, langProvider, 'TM', '🇹🇲 Türkmençe', 'Türkmen dili'),
-                _buildLanguageOption(context, langProvider, 'RU', '🇷🇺 Русский', 'Русский язык'),
-              ],
-            ),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                lang.translate('settings'),
+                style: GoogleFonts.nunito(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.description_outlined, color: Color(0xFF5D24C6)),
+                title: Text(lang.translate('terms_content'), style: GoogleFonts.nunito(fontWeight: FontWeight.w600)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const TermsPage()));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.credit_card_outlined, color: Color(0xFF5D24C6)),
+                title: Text(lang.translate('payment_methods'), style: GoogleFonts.nunito(fontWeight: FontWeight.w600)),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentMethodsPage()));
+                },
+              ),
+            ],
           ),
         );
       },
     );
   }
 
-  Widget _buildLanguageOption(BuildContext context, LanguageProvider langProvider, String code, String label, String sub) {
-    bool isSelected = langProvider.selectedLang == code;
-    return ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFFD500) : Colors.grey.shade100,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          isSelected ? Icons.check_rounded : Icons.translate_rounded,
-          color: isSelected ? const Color(0xFF130A2A) : Colors.grey.shade600,
-          size: 20,
-        ),
-      ),
-      title: Text(label, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, fontSize: 15)),
-      subtitle: Text(sub, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-      trailing: isSelected ? const Icon(Icons.check_circle_rounded, color: Color(0xFF5D3EBC)) : null,
-      onTap: () {
-        langProvider.setLanguage(code);
-        Navigator.pop(context);
+  // Cüzdan / Gazanç Detay Sayfası
+  void _showEarningsDetailSheet(BuildContext context, LanguageProvider lang, double balance) {
+    final isRu = lang.selectedLang == 'RU';
+    showModalBottomSheet(
+      context: context,
+      useRootNavigator: true,
+      barrierColor: Colors.transparent,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.08),
+                blurRadius: 20,
+                offset: const Offset(0, -4),
+              ),
+            ],
+          ),
+          padding: EdgeInsets.fromLTRB(24, 14, 24, MediaQuery.of(ctx).padding.bottom + 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFD500).withOpacity(0.2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF2B0F6B), size: 28),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isRu ? "Ваш Баланс" : "Mugt Gapjyk Balansy",
+                          style: GoogleFonts.nunito(fontSize: 19, fontWeight: FontWeight.w900, color: const Color(0xFF1C0D43)),
+                        ),
+                        Text(
+                          isRu ? "Используйте для скидок при заказе" : "Sargytlaryňyzda arzanlaşyk hökmünde peýdalanyň",
+                          style: GoogleFonts.nunito(fontSize: 12, color: Colors.grey.shade600),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFD500),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      "${balance.toInt()} TMT",
+                      style: GoogleFonts.nunito(fontSize: 16, fontWeight: FontWeight.w900, color: const Color(0xFF2B0F6B)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    context.read<NavigationProvider>().switchToHomeNormal();
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2B0F6B),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    elevation: 0,
+                  ),
+                  child: Text(
+                    isRu ? "Перейти к ресторанам" : "Söwda başla",
+                    style: GoogleFonts.nunito(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
       },
     );
   }
+
+  // Dil Değiştirme
+  void _showLanguageDialog(BuildContext context, LanguageProvider langProvider) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(langProvider.translate('select_language'), style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text("Türkmen dili"),
+              leading: Radio<String>(
+                value: 'TM',
+                groupValue: langProvider.selectedLang,
+                onChanged: (val) {
+                  langProvider.setLanguage('TM');
+                  Navigator.pop(context);
+                },
+              ),
+            ),
+            ListTile(
+              title: const Text("Русский язык"),
+              leading: Radio<String>(
+                value: 'RU',
+                groupValue: langProvider.selectedLang,
+                onChanged: (val) {
+                  langProvider.setLanguage('RU');
+                  Navigator.pop(context);
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Çıkış Onayı
+  void _showLogoutDialog(BuildContext context, LanguageProvider langProvider) {
+    showDialog(
+      context: context,
+      builder: (ctx) => ConfirmationDialog(
+        title: langProvider.translate('logout_confirmation_title'),
+        content: langProvider.translate('logout_confirmation_message'),
+        confirmText: langProvider.translate('logout'),
+        cancelText: langProvider.translate('cancel'),
+        onConfirm: () async {
+          await context.read<app_auth.AuthProvider>().signOut();
+        },
+      ),
+    );
+  }
 }
-
-

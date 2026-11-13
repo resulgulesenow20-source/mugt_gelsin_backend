@@ -6,6 +6,7 @@ class DeliveryZone {
   final double minOrder;
   final String shopId;
   final List<Map<String, double>> polygonPoints;
+  final double fee;
 
   DeliveryZone({
     required this.id,
@@ -15,6 +16,7 @@ class DeliveryZone {
     required this.minOrder,
     required this.shopId,
     this.polygonPoints = const [],
+    this.fee = 0.0,
   });
 
   factory DeliveryZone.fromMap(Map<String, dynamic> map, String docId) {
@@ -30,6 +32,11 @@ class DeliveryZone {
       }
     }
 
+    final double parsedFee = (map['fee'] as num?)?.toDouble() ??
+        (map['deliveryFee'] as num?)?.toDouble() ??
+        (map['teslimatUcreti'] as num?)?.toDouble() ??
+        0.0;
+
     return DeliveryZone(
       id: docId,
       name: map['name']?.toString() ?? '',
@@ -38,6 +45,7 @@ class DeliveryZone {
       minOrder: double.tryParse(map['minOrder']?.toString() ?? '') ?? 100.0,
       shopId: map['shop_id']?.toString() ?? '',
       polygonPoints: parsedPoints,
+      fee: parsedFee,
     );
   }
 
@@ -49,6 +57,7 @@ class DeliveryZone {
       'minOrder': minOrder,
       'shop_id': shopId,
       'polygonPoints': polygonPoints,
+      'fee': fee,
     };
   }
 }

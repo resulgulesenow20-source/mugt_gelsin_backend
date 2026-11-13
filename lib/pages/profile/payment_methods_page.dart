@@ -43,7 +43,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
         title: Text(
           langProvider.translate('payment_methods_title'),
           style: const TextStyle(
-            fontFamily: 'Inter',
+            fontFamily: 'Nunito',
             fontWeight: FontWeight.w900,
             fontSize: 18,
             color: Color(0xFF1E0A45),
@@ -112,7 +112,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                             Text(
                               langProvider.translate('payment_methods_title'),
                               style: const TextStyle(
-                                fontFamily: 'Inter',
+                                fontFamily: 'Nunito',
                                 fontSize: 20,
                                 fontWeight: FontWeight.w900,
                                 color: Colors.white,
@@ -124,7 +124,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                         Text(
                           langProvider.translate('payment_methods_hero_desc'),
                           style: const TextStyle(
-                            fontFamily: 'Inter',
+                            fontFamily: 'Nunito',
                             fontSize: 14,
                             color: Color(0xFFE9D5FF),
                             height: 1.45,
@@ -140,7 +140,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                   Text(
                     langProvider.translate('available_payment_methods'),
                     style: const TextStyle(
-                      fontFamily: 'Inter',
+                      fontFamily: 'Nunito',
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
                       color: Color(0xFF1E0A45),
@@ -219,7 +219,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                           child: RichText(
                             text: TextSpan(
                               style: const TextStyle(
-                                fontFamily: 'Inter',
+                                fontFamily: 'Nunito',
                                 fontSize: 13.5,
                                 color: Color(0xFF92400E),
                                 height: 1.45,
@@ -253,7 +253,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                       Text(
                         langProvider.translate('my_cards'),
                         style: const TextStyle(
-                          fontFamily: 'Inter',
+                          fontFamily: 'Nunito',
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
                           color: Color(0xFF1E0A45),
@@ -268,7 +268,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                         label: Text(
                           langProvider.translate('add_card'),
                           style: const TextStyle(
-                            fontFamily: 'Inter',
+                            fontFamily: 'Nunito',
                             fontWeight: FontWeight.w800,
                             color: Color(0xFF5D24C6),
                             fontSize: 13,
@@ -296,7 +296,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                           Text(
                             langProvider.translate('no_saved_cards'),
                             style: const TextStyle(
-                              fontFamily: 'Inter',
+                              fontFamily: 'Nunito',
                               fontSize: 14,
                               color: Color(0xFF6B7280),
                               fontWeight: FontWeight.w600,
@@ -306,7 +306,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                           Text(
                             langProvider.translate('no_saved_cards_desc'),
                             style: const TextStyle(
-                              fontFamily: 'Inter',
+                              fontFamily: 'Nunito',
                               fontSize: 12,
                               color: Color(0xFF9CA3AF),
                             ),
@@ -381,7 +381,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                           child: Text(
                             title,
                             style: const TextStyle(
-                              fontFamily: 'Inter',
+                              fontFamily: 'Nunito',
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
                               color: Color(0xFF1E0A45),
@@ -402,7 +402,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                 child: Text(
                   badgeText,
                   style: TextStyle(
-                    fontFamily: 'Inter',
+                    fontFamily: 'Nunito',
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     color: badgeColor,
@@ -415,7 +415,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
           Text(
             description,
             style: const TextStyle(
-              fontFamily: 'Inter',
+              fontFamily: 'Nunito',
               fontSize: 13.5,
               color: Color(0xFF4B5563),
               height: 1.45,
@@ -459,7 +459,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                     Text(
                       card.cardType.toUpperCase(),
                       style: const TextStyle(
-                        fontFamily: 'Inter',
+                        fontFamily: 'Nunito',
                         color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
@@ -472,7 +472,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                 Text(
                   card.cardNumber,
                   style: const TextStyle(
-                    fontFamily: 'Inter',
+                    fontFamily: 'Nunito',
                     color: Colors.white,
                     fontSize: 20,
                     letterSpacing: 2,
@@ -488,11 +488,11 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                       children: [
                         Text(
                           langProvider.selectedLang == 'RU' ? "ВЛАДЕЛЕЦ КАРТЫ" : "KART EÝESI",
-                          style: const TextStyle(fontFamily: 'Inter', color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w700),
+                          style: const TextStyle(fontFamily: 'Nunito', color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w700),
                         ),
                         Text(
                           card.cardHolder.toUpperCase(),
-                          style: const TextStyle(fontFamily: 'Inter', color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                          style: const TextStyle(fontFamily: 'Nunito', color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                       ],
                     ),
@@ -501,11 +501,11 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                       children: [
                         Text(
                           langProvider.selectedLang == 'RU' ? "СРОК" : "MÖHLETI",
-                          style: const TextStyle(fontFamily: 'Inter', color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w700),
+                          style: const TextStyle(fontFamily: 'Nunito', color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w700),
                         ),
                         Text(
                           card.expiryDate,
-                          style: const TextStyle(fontFamily: 'Inter', color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                          style: const TextStyle(fontFamily: 'Nunito', color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                       ],
                     ),
@@ -552,7 +552,7 @@ class _PaymentMethodsPageState extends State<PaymentMethodsPage> {
                 child: Text(
                   langProvider.selectedLang == 'RU' ? "ОСНОВНАЯ" : "ESASY",
                   style: const TextStyle(
-                    fontFamily: 'Inter',
+                    fontFamily: 'Nunito',
                     color: Colors.white,
                     fontSize: 9,
                     fontWeight: FontWeight.w900,

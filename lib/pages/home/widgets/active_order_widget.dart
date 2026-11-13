@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -84,7 +85,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                     docs.length > 1
                         ? "${langProvider.translate('active_orders')} (${docs.length})"
                         : langProvider.translate('active_order'),
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.nunito(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
                       color: const Color(0xFF2B0F6B),
@@ -100,7 +101,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                       children: [
                         Text(
                           langProvider.translate('view_all'),
-                          style: GoogleFonts.inter(
+                          style: GoogleFonts.nunito(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: const Color(0xFF2B0F6B),
@@ -185,7 +186,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                                   children: [
                                     Text(
                                       shopName,
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.nunito(
                                         fontWeight: FontWeight.w900,
                                         fontSize: 18,
                                         color: const Color(0xFF2B0F6B),
@@ -197,7 +198,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                                     const SizedBox(height: 3),
                                     Text(
                                       summary,
-                                      style: GoogleFonts.inter(
+                                      style: GoogleFonts.nunito(
                                         color: const Color(0xFF374151),
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
@@ -248,7 +249,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                                 ),
                                 child: Text(
                                   "${totalPrice.toStringAsFixed(totalPrice % 1 == 0 ? 0 : 2)} TMT",
-                                  style: GoogleFonts.inter(
+                                  style: GoogleFonts.nunito(
                                     fontSize: 15.5,
                                     fontWeight: FontWeight.w900,
                                     color: const Color(0xFFFFD500),
@@ -308,15 +309,36 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
         child: imageUrl.isNotEmpty
-            ? Image.network(
-                imageUrl,
-                fit: BoxFit.cover,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white));
-                },
-                errorBuilder: (context, error, stackTrace) => const Icon(Icons.fastfood, color: Colors.white, size: 28),
-              )
+            ? (kIsWeb && imageUrl.startsWith('http'))
+                ? Image.network(
+                    imageUrl,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return const Center(
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        ),
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) => const Icon(Icons.fastfood, color: Colors.white, size: 28),
+                  )
+                : CachedNetworkImage(
+                    imageUrl: imageUrl,
+                    fit: BoxFit.cover,
+                    memCacheWidth: 120,
+                    memCacheHeight: 120,
+                    placeholder: (context, url) => const Center(
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      ),
+                    ),
+                    errorWidget: (context, url, error) => const Icon(Icons.fastfood, color: Colors.white, size: 28),
+                  )
             : const Icon(Icons.fastfood, color: Colors.white, size: 28),
       ),
     );
@@ -336,7 +358,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
           const SizedBox(width: 3),
           Text(
             text,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.nunito(
               fontSize: 11, 
               color: const Color(0xFF2B0F6B), 
               fontWeight: FontWeight.w700,
@@ -504,7 +526,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                   Text(
                     steps[index]['title'] as String,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.nunito(
                       fontSize: 10.5,
                       fontWeight: (isActive || isCompleted) ? FontWeight.w900 : FontWeight.w700,
                       color: (isActive || isCompleted) ? const Color(0xFF2B0F6B) : const Color(0xFF6B7280),
@@ -515,7 +537,7 @@ class _ActiveOrderWidgetState extends State<ActiveOrderWidget> {
                   Text(
                     steps[index]['time'] as String,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.nunito(
                       fontSize: 10,
                       color: (isActive || isCompleted) ? const Color(0xFF130A2A) : const Color(0xFF9CA3AF),
                       fontWeight: FontWeight.w700,

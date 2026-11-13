@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mugut_gelsin/core/constants/app_colors.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/address_provider.dart';
@@ -26,78 +26,74 @@ class HomeAddressBar extends StatelessWidget {
       final title = defaultAddress.title.trim();
       
       if (district.isNotEmpty && city.isNotEmpty && district.toLowerCase() != city.toLowerCase()) {
-        addressText = "$title • $city, $district";
+        addressText = "$district, $city";
       } else if (district.isNotEmpty) {
-        addressText = "$title • $district";
+        addressText = "$district, $district";
       } else if (city.isNotEmpty) {
-        addressText = "$title • $city";
+        addressText = "$city, $city";
       } else {
-        addressText = title.isNotEmpty ? title : (defaultAddress.fullAddress.isNotEmpty ? defaultAddress.fullAddress : langProvider.translate('address_select'));
+        addressText = title.isNotEmpty ? title : (defaultAddress.fullAddress.isNotEmpty ? defaultAddress.fullAddress : "Balkanabat, Balkan");
       }
     } else {
       final region = regionProvider.selectedGuestRegion;
       final district = regionProvider.selectedGuestDistrict;
       if (region != null && district != null && district.isNotEmpty) {
-        addressText = "$region • $district";
+        addressText = "$district, $region";
       } else if (region != null) {
-        addressText = region;
+        addressText = "$region, $region";
       } else {
-        addressText = langProvider.translate('address_select');
+        addressText = "Balkanabat, Balkan";
       }
     }
+
+    final isRu = langProvider.selectedLang == 'RU';
+    final subtitleText = isRu ? "Ваш адрес" : (langProvider.selectedLang == 'TR' ? "Sizin adresiniz" : "Siziň salgyňyz");
 
     return InkWell(
       onTap: () {
         if (authProvider.isLoggedIn) {
-          Navigator.push(
-            context,
+          Navigator.of(context, rootNavigator: true).push(
             MaterialPageRoute(builder: (context) => const MyAddressesPage()),
           );
         } else {
           RegionSelectionDialog.show(context);
         }
       },
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6.0),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-        ),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(5.0),
-              decoration: BoxDecoration(
-                color: const Color(0xFF2B0F6B).withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.location_on_rounded, color: Color(0xFF2B0F6B), size: 17),
+            // Beyaz Pin İkonu
+            const Icon(
+              Icons.location_on_rounded,
+              color: Colors.white,
+              size: 24,
             ),
-            const SizedBox(width: 9),
+            const SizedBox(width: 10),
+            // Başlık ve Şehir Adı
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    langProvider.translate('delivery_address'),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 10.0,
-                      height: 1.05,
-                      color: Colors.grey,
+                    subtitleText,
+                    style: GoogleFonts.nunito(
+                      fontWeight: FontWeight.w500,
+                      fontSize: 11.5,
+                      color: Colors.white.withValues(alpha: 0.75),
+                      letterSpacing: -0.1,
                     ),
                   ),
-                  const SizedBox(height: 1.5),
+                  const SizedBox(height: 1),
                   Text(
                     addressText,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12.5,
-                      height: 1.15,
-                      color: Color(0xFF130A2A),
+                    style: GoogleFonts.nunito(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14.0,
+                      color: Colors.white,
+                      letterSpacing: -0.2,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -105,7 +101,12 @@ class HomeAddressBar extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.black87, size: 20),
+            // İnce Aşağı Açılır Ok (v)
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: Colors.white,
+              size: 24,
+            ),
           ],
         ),
       ),

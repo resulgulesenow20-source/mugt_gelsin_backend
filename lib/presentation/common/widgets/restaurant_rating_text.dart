@@ -6,12 +6,14 @@ class RestaurantRatingText extends StatefulWidget {
   final String restaurantId;
   final String? docId;
   final String rating;
+  final TextStyle? style;
 
   const RestaurantRatingText({
     super.key,
     required this.restaurantId,
     this.docId,
     required this.rating,
+    this.style,
   });
 
   @override
@@ -20,14 +22,25 @@ class RestaurantRatingText extends StatefulWidget {
 
 class _RestaurantRatingTextState extends State<RestaurantRatingText> {
   int? _reviewCount;
+  double? _averageRating;
 
   @override
   void initState() {
     super.initState();
-    _fetchReviewCount();
+    _fetchReviewData();
   }
 
-  Future<void> _fetchReviewCount() async {
+  @override
+  void didUpdateWidget(covariant RestaurantRatingText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.restaurantId != widget.restaurantId ||
+        oldWidget.docId != widget.docId ||
+        oldWidget.rating != widget.rating) {
+      _fetchReviewData();
+    }
+  }
+
+  Future<void> _fetchReviewData() async {
     try {
       final List<String> validIds = [
         widget.restaurantId,
@@ -45,18 +58,40 @@ class _RestaurantRatingTextState extends State<RestaurantRatingText> {
               Filter('restaurantId', whereIn: validIds),
             ),
           )
-          .count()
           .get();
 
       if (mounted) {
-        setState(() {
-          _reviewCount = snapshot.count ?? 0;
-        });
+        if (snapshot.docs.isNotEmpty) {
+          double totalRating = 0.0;
+          int count = 0;
+          for (var doc in snapshot.docs) {
+            final data = doc.data();
+            final r = data['rating'];
+            if (r != null) {
+              final val = (r as num).toDouble();
+              if (val > 0) {
+                totalRating += val;
+                count++;
+              }
+            }
+          }
+
+          setState(() {
+            _reviewCount = snapshot.docs.length;
+            _averageRating = count > 0 ? (totalRating / count) : 0.0;
+          });
+        } else {
+          setState(() {
+            _reviewCount = 0;
+            _averageRating = double.tryParse(widget.rating) ?? 0.0;
+          });
+        }
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _reviewCount = 0;
+          _averageRating = double.tryParse(widget.rating) ?? 0.0;
         });
       }
     }
@@ -65,13 +100,20 @@ class _RestaurantRatingTextState extends State<RestaurantRatingText> {
   @override
   Widget build(BuildContext context) {
     String reviewText = _reviewCount != null ? "($_reviewCount)" : "(...)";
+    final double ratingVal = _averageRating ?? (double.tryParse(widget.rating) ?? 0.0);
+    final String displayRatingStr = ratingVal > 0 
+        ? ratingVal.toStringAsFixed(1)
+        : "0";
+
+    final defaultStyle = GoogleFonts.nunito(
+      fontSize: 12,
+      fontWeight: FontWeight.bold,
+      color: Colors.orange, // Orange star/text matching design
+    );
+
     return Text(
-      "${widget.rating} $reviewText",
-      style: GoogleFonts.inter(
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-        color: Colors.orange, // Made orange as requested
-      ),
+      "$displayRatingStr $reviewText",
+      style: widget.style ?? defaultStyle,
     );
   }
 }

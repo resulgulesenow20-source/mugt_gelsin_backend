@@ -16,31 +16,54 @@
   -->
   <base href="$FLUTTER_BASE_HREF">
 
+  <script>
+    // Force immediate purge of all old service workers and caches
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function(regs) {
+        for (var i = 0; i < regs.length; i++) {
+          regs[i].unregister();
+        }
+      });
+    }
+    if ('caches' in window) {
+      caches.keys().then(function(names) {
+        for (var i = 0; i < names.length; i++) {
+          caches.delete(names[i]);
+        }
+      });
+    }
+  </script>
+
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Mugt Gelsin - Aşgabat we ähli welaýatlarda iň amatly naharlary sargaň! 25 TMT sowgat balans we mugt eltip bermek.">
+  <meta name="description" content="gelsin - Aşgabat we ähli welaýatlarda iň amatly naharlary sargaň! 25 TMT sowgat balans we tiz eltip bermek.">
   
   <!-- Open Graph / Facebook / IMO / WhatsApp / Telegram Large Rich Preview -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mugut-gelsin-com.web.app/">
-  <meta property="og:title" content="Mugt Gelsin - 25 TMT Sowgat Balans we Mugt Eltip Bermek! 🎁">
-  <meta property="og:description" content="Mugt Gelsin bilen iň tagamly naharlary sargaň we 25 TMT sowgat balans gazanyň! Tiz we amatly eltip bermek.">
+  <meta property="og:title" content="gelsin - 25 TMT Sowgat Balans we Tiz Eltip Bermek! 🎁">
+  <meta property="og:description" content="gelsin bilen iň tagamly naharlary sargaň we 25 TMT sowgat balans gazanyň! Tiz we amatly eltip bermek.">
   <meta property="og:image" content="https://mugut-gelsin-com.web.app/banner.png">
   <meta property="og:image:secure_url" content="https://mugut-gelsin-com.web.app/banner.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="400">
-  <meta property="og:image:alt" content="Mugt Gelsin">
-  <meta property="og:site_name" content="Mugt Gelsin">
+  <meta property="og:image:alt" content="gelsin">
+  <meta property="og:site_name" content="gelsin">
 
   <!-- Twitter / IMO Large Preview Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:url" content="https://mugut-gelsin-com.web.app/">
-  <meta name="twitter:title" content="Mugt Gelsin - 25 TMT Sowgat Balans we Mugt Eltip Bermek! 🎁">
-  <meta name="twitter:description" content="Mugt Gelsin bilen iň tagamly naharlary sargaň we 25 TMT sowgat balans gazanyň! Tiz we amatly eltip bermek.">
+  <meta name="twitter:title" content="gelsin - 25 TMT Sowgat Balans we Tiz Eltip Bermek! 🎁">
+  <meta name="twitter:description" content="gelsin bilen iň tagamly naharlary sargaň we 25 TMT sowgat balans gazanyň! Tiz we amatly eltip bermek.">
   <meta name="twitter:image" content="https://mugut-gelsin-com.web.app/banner.png">
   
   <!-- Viewport settings for consistent mobile & iPhone 15 rendering -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  
+  <!-- Google Fonts - Nunito (Özel gelsin Yazı Tipi) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   
   <!-- Native Web Share Script for IMO / Mobile System Share Sheet -->
   <script>
@@ -74,7 +97,7 @@
       width: 100%;
       height: 100%;
       height: 100dvh;
-      background-color: #2B0F6B;
+      background-color: #531ABF;
       overflow: hidden;
       overscroll-behavior: none;
       overscroll-behavior-x: none;
@@ -92,11 +115,25 @@
       width: 100% !important;
       height: 100% !important;
     }
+    input, textarea, select, [contenteditable], flt-text-editing-host input {
+      outline: none !important;
+      border: none !important;
+      box-shadow: none !important;
+      -webkit-appearance: none !important;
+      -webkit-tap-highlight-color: transparent !important;
+      -webkit-focus-ring-color: transparent !important;
+    }
+    input:focus, textarea:focus, select:focus, *:focus {
+      outline: none !important;
+      border: none !important;
+      box-shadow: none !important;
+      -webkit-focus-ring-color: transparent !important;
+    }
   </style>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#2B0F6B">
+  <meta name="theme-color" content="#531ABF">
   <meta name="apple-mobile-web-app-title" content="gelsin">
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180x180.png?v=2">
@@ -152,22 +189,25 @@
     document.addEventListener('DOMContentLoaded', function() {
       var isGlobalAudioUnlocked = false;
 
+      var videoTimer = null;
       var obs = new MutationObserver(function() {
-        var videos = document.querySelectorAll('video');
-        videos.forEach(function(v) {
-          if (!v.getAttribute('data-ap-fixed')) {
+        if (videoTimer) return;
+        videoTimer = setTimeout(function() {
+          videoTimer = null;
+          var videos = document.querySelectorAll('video:not([data-ap-fixed])');
+          videos.forEach(function(v) {
             v.setAttribute('data-ap-fixed', 'true');
             v.setAttribute('playsinline', 'true');
             v.setAttribute('webkit-playsinline', 'true');
-            v.muted = true; // start muted for autoplay compliance
+            v.muted = true;
             v.autoplay = true;
             v.loop = true;
             var p = v.play();
             if (p !== undefined) {
-              p.catch(function(err) {});
+              p.catch(function() {});
             }
-          }
-        });
+          });
+        }, 500);
       });
       obs.observe(document.body, { childList: true, subtree: true });
 
@@ -240,7 +280,7 @@
             }
             if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
               navigator.serviceWorker.ready.then(function(reg) {
-                reg.showNotification('🎉 Mugt Gelsin', {
+                reg.showNotification('🎉 gelsin', {
                   body: 'Bildirimleriniz ve sesli uyarılarınız aktif edildi!',
                   icon: 'icons/Icon-192.png',
                   badge: 'icons/Icon-192.png',

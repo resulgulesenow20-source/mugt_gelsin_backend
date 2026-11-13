@@ -1,6 +1,4 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AnimatedCartMascot extends StatefulWidget {
   final double size;
@@ -16,25 +14,20 @@ class _AnimatedCartMascotState extends State<AnimatedCartMascot>
   late AnimationController _controller;
   late Animation<double> _floatAnimation;
   late Animation<double> _scaleAnimation;
-  late Animation<double> _pulseAnimation;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2200),
+      duration: const Duration(milliseconds: 2400),
     )..repeat(reverse: true);
 
-    _floatAnimation = Tween<double>(begin: -8.0, end: 8.0).animate(
+    _floatAnimation = Tween<double>(begin: -6.0, end: 6.0).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOutSine),
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.97, end: 1.03).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-
-    _pulseAnimation = Tween<double>(begin: 0.15, end: 0.4).animate(
+    _scaleAnimation = Tween<double>(begin: 0.98, end: 1.02).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
   }
@@ -52,196 +45,57 @@ class _AnimatedCartMascotState extends State<AnimatedCartMascot>
       builder: (context, child) {
         return SizedBox(
           width: widget.size,
-          height: widget.size,
+          height: widget.size * 0.95,
           child: Stack(
             alignment: Alignment.center,
+            clipBehavior: Clip.none,
             children: [
-              // 1. Soft pulsing glow circles behind
-              Container(
-                width: widget.size * 0.9,
-                height: widget.size * 0.9,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFF2B0F6B).withValues(alpha: _pulseAnimation.value),
-                      const Color(0xFFFFD500).withValues(alpha: 0.08 * _pulseAnimation.value),
-                      Colors.transparent,
+              // Soft ambient purple glow
+              Positioned(
+                child: Container(
+                  width: 150,
+                  height: 150,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF6D28D9).withValues(alpha: 0.16),
+                        blurRadius: 45,
+                        spreadRadius: 8,
+                      ),
                     ],
-                    stops: const [0.2, 0.6, 1.0],
                   ),
                 ),
               ),
 
-              // 2. Floating Sparkle / Food Elements
-              _buildFloatingItem(
-                top: 15 + _floatAnimation.value * 0.5,
-                left: 20 - _floatAnimation.value * 0.3,
-                text: "✨",
-                size: 20,
-              ),
-              _buildFloatingItem(
-                top: 30 - _floatAnimation.value * 0.6,
-                right: 25 + _floatAnimation.value * 0.4,
-                text: "🍔",
-                size: 24,
-              ),
-              _buildFloatingItem(
-                bottom: 35 + _floatAnimation.value * 0.5,
-                left: 15 + _floatAnimation.value * 0.3,
-                text: "🍟",
-                size: 22,
-              ),
-              _buildFloatingItem(
-                bottom: 25 - _floatAnimation.value * 0.4,
-                right: 20 - _floatAnimation.value * 0.5,
-                text: "🛵",
-                size: 24,
-              ),
-              _buildFloatingItem(
-                top: 5 + _floatAnimation.value * 0.8,
-                right: widget.size * 0.45,
-                text: "💛",
-                size: 16,
+              // Dynamic breathing ground shadow under the floating basket
+              Positioned(
+                bottom: 4,
+                child: Container(
+                  width: 140 * (2.0 - _scaleAnimation.value),
+                  height: 14,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(50),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF240954).withValues(alpha: 0.12),
+                        blurRadius: 20,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                ),
               ),
 
-              // 3. Floating Animated Mascot Sticker
+              // Animated Floating 3D gelsin basket
               Transform.translate(
                 offset: Offset(0, _floatAnimation.value),
                 child: Transform.scale(
                   scale: _scaleAnimation.value,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2B0F6B), // Deep Mugt Gelsin Purple
-                      borderRadius: BorderRadius.circular(44),
-                      border: Border.all(color: Colors.white, width: 3.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF2B0F6B).withValues(alpha: 0.35),
-                          blurRadius: 22,
-                          offset: const Offset(0, 10),
-                        ),
-                        BoxShadow(
-                          color: const Color(0xFFFFD500).withValues(alpha: 0.25),
-                          blurRadius: 15,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        // Burger Mascot Graphic with Large 'M'
-                        SizedBox(
-                          width: 86,
-                          height: 70,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              // Burger Layers
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  // Top Bun
-                                  Container(
-                                    width: 74,
-                                    height: 24,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFFFFC107), // Golden Bun
-                                      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                      children: [
-                                        _buildSesameSeed(),
-                                        _buildSesameSeed(),
-                                        _buildSesameSeed(),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2.5),
-                                  // Green Lettuce Layer
-                                  Container(
-                                    width: 80,
-                                    height: 5.5,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF4CAF50),
-                                      borderRadius: BorderRadius.circular(3),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2.5),
-                                  // Red Tomato Layer
-                                  Container(
-                                    width: 76,
-                                    height: 5.5,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFE53935),
-                                      borderRadius: BorderRadius.circular(3),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2.5),
-                                  // Bottom Bun
-                                  Container(
-                                    width: 74,
-                                    height: 14,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFFFFC107),
-                                      borderRadius: BorderRadius.vertical(bottom: Radius.circular(10)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              // Big Bold Yellow 'M' Mascot Mark
-                              Positioned(
-                                top: 2,
-                                child: Text(
-                                  "M",
-                                  style: GoogleFonts.sniglet(
-                                    fontSize: 52,
-                                    fontWeight: FontWeight.w900,
-                                    color: const Color(0xFFFFC107),
-                                    shadows: [
-                                      const Shadow(
-                                        color: Color(0xFF2B0F6B),
-                                        offset: Offset(0, 2),
-                                        blurRadius: 4,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 6),
-
-                        // "Mugt Gelsin" Sticker Text
-                        Text(
-                          "Mugt",
-                          style: GoogleFonts.sniglet(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFFFFC107),
-                            height: 0.95,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        Text(
-                          "Gelsin",
-                          style: GoogleFonts.sniglet(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFFFFC107),
-                            height: 0.95,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ],
-                    ),
+                  child: Image.asset(
+                    'assets/images/gelsin_3d_empty_basket.png',
+                    width: widget.size,
+                    fit: BoxFit.contain,
                   ),
                 ),
               ),
@@ -249,39 +103,6 @@ class _AnimatedCartMascotState extends State<AnimatedCartMascot>
           ),
         );
       },
-    );
-  }
-
-  Widget _buildSesameSeed() {
-    return Container(
-      width: 3.5,
-      height: 3.5,
-      decoration: const BoxDecoration(
-        color: Color(0xFF2B0F6B),
-        shape: BoxShape.circle,
-      ),
-    );
-  }
-
-  Widget _buildFloatingItem({
-    double? top,
-    double? bottom,
-    double? left,
-    double? right,
-    required String text,
-    required double size,
-  }) {
-    return Positioned(
-      top: top,
-      bottom: bottom,
-      left: left,
-      right: right,
-      child: IgnorePointer(
-        child: Text(
-          text,
-          style: TextStyle(fontSize: size),
-        ),
-      ),
     );
   }
 }

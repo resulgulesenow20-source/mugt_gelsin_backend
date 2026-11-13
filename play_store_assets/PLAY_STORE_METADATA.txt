@@ -1,0 +1,43 @@
+================================================================================
+                    GOOGLE PLAY CONSOLE - MAĞAZA METİNLERİ
+================================================================================
+
+1. UYGULAMA ADI (App Name) - [Maks. 30 Karakter]
+--------------------------------------------------------------------------------
+Gelsin: Tagam & Sargyt
+
+
+2. KISA AÇIKLAMA (Short Description) - [Maks. 80 Karakter]
+--------------------------------------------------------------------------------
+Tagamlary mugt we çalt gapyňyza sargyt ediň! Şäheriň iň gowy restoranlary.
+
+
+3. TAM AÇIKLAMA (Full Description) - [Maks. 4000 Karakter]
+--------------------------------------------------------------------------------
+Gelsin bilen iň lezzetli tagamlary we meşhur restoranlaryň menýularyny aňsatlyk bilen gapyňyza sargyt ediň!
+
+Açlyk duýanyňyzda ýa-da ýakynlaryňyz bilen lezzetli nahar başynda ýygnanmak islän wagtyňyz, Gelsin elmydama siziň hyzmatyňyzda. Şäheriň iň meşhur restoranlary, kafeleri we tagamhanalary bir ýerde jemlendi.
+
+Aýratynlyklar:
+⚡ Çalt we Ynamly Eltip Bermek: Sargydyňyz 45 minudyň dowamynda gyzgynlygy bilen gapyňyza gowşurylýar.
+🍔 Baý Menýu Saýlawy: Burgerler, pizzalar, kebaplar, donerler, milli tagamlar we süýjülikler.
+🛵 Göni Ýagdaýy Yzarlaň: Sargydyňyzyň taýýarlanyşyny we çapar arkaly getirilýän ýoluny yzarlap bilersiňiz.
+⭐ Hakyky Müşderi Synlary: Restoranlar we tagamlar barada hakyky müşderileriň baha berişlerini we teswirlerini görüň.
+🎁 Amatly Bahalar we Aksiýalar: Ýörite arzanlaşyklar, çalt sargyt amatlyklary we bonuslar.
+
+Nädip Sargyt Etmeli?
+1. Programmany açyň we isleýän tagamyňyzy ýa-da restoranyňyzy saýlaň.
+2. Goşmaça islegleriňizi (souslar, goşmaçalar) belläň we sebede goşuň.
+3. Salgyňyzy giriziň we sargydy tassyklaň.
+4. Gelsin çapary tagamyňyzy tiz wagtda gapyňyza ýetirsin!
+
+Gelsin – Tagamlar indi has çalt we aňsat!
+
+================================================================================
+GÖRSEL DOSYA REHBERİ:
+- app_icon_512x512.png       -> "Uygulama Simgesi" (App Icon) (512x512)
+- feature_graphic_1024x500.png -> "Öne Çıkan Görsel" (Feature Graphic) (1024x500)
+- framed_screenshots/       -> "Telefon Ekran Görüntüleri" (1080x1920)
+- clean_screenshots/        -> Alternatif sade ekran görüntüleri (1080x2336)
+- gelsin.aab                -> Downloads klasöründeki sürüm paketi
+================================================================================

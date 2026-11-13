@@ -1,0 +1,1798 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
+
+import 'package:mugut_gelsin/models/restaurant_model.dart';
+import 'package:mugut_gelsin/providers/cart_provider.dart';
+import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/providers/address_provider.dart';
+import 'package:mugut_gelsin/providers/region_provider.dart';
+import 'package:mugut_gelsin/services/api_service.dart';
+import 'package:mugut_gelsin/widgets/cart_dialogs.dart';
+import 'package:mugut_gelsin/pages/cart/cart_page.dart';
+import 'package:mugut_gelsin/pages/restaurant/food_detail_page.dart';
+import 'package:mugut_gelsin/pages/market/widgets/market_banner_slider.dart';
+
+class MarketCategoryItem {
+  final String id;
+  final String emoji;
+  final String nameTm;
+  final String nameRu;
+  final String nameTr;
+  final Color bgColor;
+  final Color iconBgColor;
+  final Color accentColor;
+  final List<String> keywords;
+
+  const MarketCategoryItem({
+    required this.id,
+    required this.emoji,
+    required this.nameTm,
+    required this.nameRu,
+    required this.nameTr,
+    required this.bgColor,
+    required this.iconBgColor,
+    required this.accentColor,
+    required this.keywords,
+  });
+}
+
+class GelsinMarketPage extends StatefulWidget {
+  final Restaurant? initialMarket;
+  const GelsinMarketPage({super.key, this.initialMarket});
+
+  @override
+  State<GelsinMarketPage> createState() => _GelsinMarketPageState();
+}
+
+class _GelsinMarketPageState extends State<GelsinMarketPage> {
+  static const Set<String> defaultKnownMarketIds = {
+    '+99364527845',
+    'mugut_1590',
+    '+99364550001',
+    'gelsin_market',
+  };
+
+  Restaurant? _market;
+  List<Food> _products = [];
+  bool _isLoading = true;
+  String? _selectedCategory; // null = Ähli kategoriýalar syny (kategoriýalar sahypasy ilki çykar)
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+  StreamSubscription? _menuSub;
+  StreamSubscription? _shopSub;
+  final Set<String> _marketShopIds = Set.from(defaultKnownMarketIds);
+
+  static const List<MarketCategoryItem> _marketCategories = [
+    MarketCategoryItem(
+      id: 'Miwe & Gök önüm',
+      emoji: '🍎',
+      nameTm: 'Miwe & Gök önüm',
+      nameRu: 'Овощи и фрукты',
+      nameTr: 'Meyve & Sebze',
+      bgColor: Color(0xFFFEF2F2),
+      iconBgColor: Color(0xFFFEE2E2),
+      accentColor: Color(0xFFDC2626),
+      keywords: ['miwe', 'gök', 'gok', 'sebze', 'meyve', 'pomidor', 'pamidor', 'hyýar', 'hiyar', 'käşir', 'kasir', 'alma', 'banan', 'pyrtykal', 'üzüm', 'kartoşka', 'sogan', 'limon', 'garpyz', 'gawun', 'badamjan', 'burç', 'yeşillik'],
+    ),
+    MarketCategoryItem(
+      id: 'Süýt & Ertirlik',
+      emoji: '🥛',
+      nameTm: 'Süýt & Ertirlik',
+      nameRu: 'Молочка и завтрак',
+      nameTr: 'Süt & Kahvaltılık',
+      bgColor: Color(0xFFEFF6FF),
+      iconBgColor: Color(0xFFDBEAFE),
+      accentColor: Color(0xFF2563EB),
+      keywords: ['süýt', 'sut', 'ertirlik', 'peýnir', 'peynir', 'mesge', 'gaýmak', 'gaymak', 'ýumurtga', 'yumurtga', 'dorog', 'tvorog', 'aýran', 'ayran', 'ýogurt', 'yogurt', 'kefir'],
+    ),
+    MarketCategoryItem(
+      id: 'Çörek & Unaş',
+      emoji: '🍞',
+      nameTm: 'Çörek & Unaş',
+      nameRu: 'Хлеб и выпечка',
+      nameTr: 'Ekmek & Fırın',
+      bgColor: Color(0xFFFFFBEB),
+      iconBgColor: Color(0xFFFEF3C7),
+      accentColor: Color(0xFFD97706),
+      keywords: ['çörek', 'corek', 'ekmek', 'unaş', 'unas', 'tamdyr', 'bäşbarmak', 'lavash', 'lawas', 'bulka', 'pirožki', 'somsa', 'börek', 'un'],
+    ),
+    MarketCategoryItem(
+      id: 'Içgiler & Suw',
+      emoji: '🥤',
+      nameTm: 'Içgiler & Suw',
+      nameRu: 'Напитки и вода',
+      nameTr: 'İçecek & Su',
+      bgColor: Color(0xFFECFEFF),
+      iconBgColor: Color(0xFFCFFAFE),
+      accentColor: Color(0xFF0891B2),
+      keywords: ['içgi', 'icgi', 'suw', 'su', 'kola', 'cola', 'fanta', 'sprite', 'pepsi', 'sok', 'şire', 'sire', 'çay', 'cay', 'kofe', 'energetik', 'akdaş', 'arçalyk'],
+    ),
+    MarketCategoryItem(
+      id: 'Süýjülik',
+      emoji: '🥨',
+      nameTm: 'Süýjülik & Çipsi',
+      nameRu: 'Сладости и снеки',
+      nameTr: 'Atıştırmalık & Tatlı',
+      bgColor: Color(0xFFFDF4FF),
+      iconBgColor: Color(0xFFF5D0FE),
+      accentColor: Color(0xFFC026D3),
+      keywords: ['süýji', 'suyji', 'süýjülik', 'şokolad', 'sokolad', 'çipsi', 'cips', 'biskwit', 'pecenye', 'waflik', 'konfet', 'kakadylan', 'hoňk'],
+    ),
+    MarketCategoryItem(
+      id: 'Ýaglar & Konserwa',
+      emoji: '🥫',
+      nameTm: 'Ýaglar & Konserwa',
+      nameRu: 'Бакалея и масла',
+      nameTr: 'Yağ & Konserve',
+      bgColor: Color(0xFFFFF7ED),
+      iconBgColor: Color(0xFFFFEDD5),
+      accentColor: Color(0xFFEA580C),
+      keywords: ['ýag', 'yag', 'maslo', 'konserwa', 'balyk', 'tomat', 'makarna', 'makaron', 'tüwi', 'tuwi', 'greçka', 'nohut', 'merjimek', 'duz', 'şeker'],
+    ),
+    MarketCategoryItem(
+      id: 'Et & Towuk',
+      emoji: '🥩',
+      nameTm: 'Et & Towuk',
+      nameRu: 'Мясо и птица',
+      nameTr: 'Et & Tavuk',
+      bgColor: Color(0xFFFEF2F2),
+      iconBgColor: Color(0xFFFEE2E2),
+      accentColor: Color(0xFFB91C1C),
+      keywords: ['et', 'towuk', 'tavuk', 'şaşlyk', 'saslyk', 'farş', 'fars', 'sosiska', 'kolbasa'],
+    ),
+    MarketCategoryItem(
+      id: 'Arassalaýyş',
+      emoji: '🧼',
+      nameTm: 'Arassalaýyş & Idek',
+      nameRu: 'Бытовая химия',
+      nameTr: 'Temizlik & Bakım',
+      bgColor: Color(0xFFF0FDF4),
+      iconBgColor: Color(0xFFDCFCE7),
+      accentColor: Color(0xFF16A34A),
+      keywords: ['arassalaýyş', 'sabyn', 'sampun', 'şampun', 'poroşok', 'gel', 'pakedi', 'salfetka', 'tualet', 'derman', 'himiýa'],
+    ),
+    MarketCategoryItem(
+      id: 'Çaga önümleri',
+      emoji: '👶',
+      nameTm: 'Çaga önümleri',
+      nameRu: 'Детские товары',
+      nameTr: 'Bebek Ürünleri',
+      bgColor: Color(0xFFFDF2F8),
+      iconBgColor: Color(0xFFFCE7F3),
+      accentColor: Color(0xFFDB2777),
+      keywords: ['çaga', 'caga', 'pampers', 'podguznik', 'çaga iýmiti', 'emzik', 'bütilka'],
+    ),
+    MarketCategoryItem(
+      id: 'Öý haýwanlary',
+      emoji: '🐱',
+      nameTm: 'Öý haýwanlary',
+      nameRu: 'Зоотовары',
+      nameTr: 'Evcil Hayvan',
+      bgColor: Color(0xFFF8FAFC),
+      iconBgColor: Color(0xFFF1F5F9),
+      accentColor: Color(0xFF475569),
+      keywords: ['pişik', 'pisik', 'it', 'iým', 'korm', 'wiskas', 'pedigree'],
+    ),
+    MarketCategoryItem(
+      id: 'Doňdurma',
+      emoji: '❄️',
+      nameTm: 'Doňdurma & Buz',
+      nameRu: 'Мороженое и заморозка',
+      nameTr: 'Dondurma & Buz',
+      bgColor: Color(0xFFF0F9FF),
+      iconBgColor: Color(0xFFE0F2FE),
+      accentColor: Color(0xFF0284C7),
+      keywords: ['doňdurma', 'dondurma', 'eskimo', 'plombir', 'buz', 'pelmen'],
+    ),
+    MarketCategoryItem(
+      id: 'Çay & Kofe',
+      emoji: '☕',
+      nameTm: 'Çay & Kofe',
+      nameRu: 'Чай и кофе',
+      nameTr: 'Çay & Kahve',
+      bgColor: Color(0xFFFEF3C7),
+      iconBgColor: Color(0xFFFDE68A),
+      accentColor: Color(0xFFB45309),
+      keywords: ['çay', 'cay', 'kofe', 'kofe däne', 'nescafe', 'jakobs', 'greenfield', 'lipton', 'türk kofe', 'kapuçino'],
+    ),
+    MarketCategoryItem(
+      id: 'Däne & Bakalýa',
+      emoji: '🌾',
+      nameTm: 'Däne & Bakalýa',
+      nameRu: 'Крупы и бакалея',
+      nameTr: 'Bakliyat & Tahıl',
+      bgColor: Color(0xFFF7FEE7),
+      iconBgColor: Color(0xFFECFCCB),
+      accentColor: Color(0xFF65A30D),
+      keywords: ['tüwi', 'tuwi', 'pirinç', 'greçka', 'makaron', 'pasta', 'nohut', 'merjimek', 'bulgur', 'fasulýa', 'un', 'şeker'],
+    ),
+    MarketCategoryItem(
+      id: 'Şahsy Idek',
+      emoji: '💄',
+      nameTm: 'Şahsy Idek',
+      nameRu: 'Уход и косметика',
+      nameTr: 'Kişisel Bakım',
+      bgColor: Color(0xFFFDF2F8),
+      iconBgColor: Color(0xFFFCE7F3),
+      accentColor: Color(0xFFBE185D),
+      keywords: ['krem', 'diş', 'şampun', 'balzam', 'dezodorant', 'sabyn', 'duş geli', 'antiseptik', 'losýon'],
+    ),
+    MarketCategoryItem(
+      id: 'Öý & Aşhana',
+      emoji: '🍽️',
+      nameTm: 'Öý & Aşhana',
+      nameRu: 'Дом и посуда',
+      nameTr: 'Ev & Mutfak',
+      bgColor: Color(0xFFF1F5F9),
+      iconBgColor: Color(0xFFE2E8F0),
+      accentColor: Color(0xFF334155),
+      keywords: ['tabak', 'çemçe', 'çäşka', 'pyçak', 'folga', 'kagyz', 'gubka', 'gap-gaç', 'aşhana', 'termos'],
+    ),
+    MarketCategoryItem(
+      id: 'Konselýariýa',
+      emoji: '✏️',
+      nameTm: 'Konselýariýa',
+      nameRu: 'Канцтовары',
+      nameTr: 'Kırtasiye',
+      bgColor: Color(0xFFEFF6FF),
+      iconBgColor: Color(0xFFDBEAFE),
+      accentColor: Color(0xFF1D4ED8),
+      keywords: ['ruçka', 'depder', 'kagyz', 'galam', 'pozguç', 'skotç', 'ofis', 'fayl', 'düwme'],
+    ),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _market = widget.initialMarket;
+    _initMarketData();
+  }
+
+  @override
+  void dispose() {
+    _menuSub?.cancel();
+    _shopSub?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initMarketData() async {
+    // 1. Dükkan bilgilerini ve Market ID'lerini Firestore'dan dinamik çek
+    try {
+      _shopSub = FirebaseFirestore.instance.collection('Dukkanlar').snapshots().listen((snap) {
+        for (var doc in snap.docs) {
+          final data = doc.data();
+          final bType = (data['businessType'] ?? '').toString().toLowerCase();
+          final cType = (data['cuisineType'] ?? '').toString().toLowerCase();
+          final name = (data['restaurantName'] ?? data['name'] ?? '').toString().toLowerCase();
+          final phone = (data['phone'] ?? '').toString();
+          final mugutId = (data['mugut_id'] ?? data['id'] ?? '').toString();
+
+          final isMkt = bType == 'market' ||
+              cType.contains('market') ||
+              name.contains('market') ||
+              defaultKnownMarketIds.contains(doc.id) ||
+              defaultKnownMarketIds.contains(phone) ||
+              defaultKnownMarketIds.contains(mugutId);
+
+          if (isMkt) {
+            _marketShopIds.add(doc.id);
+            if (phone.isNotEmpty) _marketShopIds.add(phone);
+            if (mugutId.isNotEmpty) _marketShopIds.add(mugutId);
+
+            if (_market == null || _market!.name.isEmpty) {
+              _market = ApiService().mapFirestoreToRestaurant(data, doc.id);
+            }
+          }
+        }
+      });
+    } catch (e) {
+      debugPrint('Market shop listener error: $e');
+    }
+
+    _market ??= Restaurant(
+      id: '+99364527845',
+      docId: '+99364527845',
+      name: 'Gelsin Market',
+      imageUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=800',
+      rating: '5.0',
+      deliveryTime: '15-20 min',
+      category: 'Market',
+      minOrderAmount: 30.0,
+      deliveryFee: 5.0,
+      isOpen: true,
+      menu: [],
+      businessType: 'market',
+    );
+
+    // 2. Firestore Menuler koleksiyonunu dinle (Seçilen Markete Ait Gerçek Ürünler)
+    try {
+      final Set<String> targetStoreIds = {};
+      if (_market != null) {
+        targetStoreIds.add(_market!.id);
+        targetStoreIds.add(_market!.id.replaceAll('+', ''));
+        if (_market!.docId != null && _market!.docId!.isNotEmpty) {
+          targetStoreIds.add(_market!.docId!);
+          targetStoreIds.add(_market!.docId!.replaceAll('+', ''));
+        }
+        if (_market!.id.contains('64527845') || _market!.docId?.contains('64527845') == true) {
+          targetStoreIds.add('+99364527845');
+          targetStoreIds.add('mugut_1590');
+        }
+        if (_market!.id.contains('64550001') || _market!.docId?.contains('64550001') == true) {
+          targetStoreIds.add('+99364550001');
+          targetStoreIds.add('gelsin_market');
+        }
+      } else {
+        targetStoreIds.addAll(_marketShopIds);
+      }
+
+      _menuSub = FirebaseFirestore.instance
+          .collection('Menuler')
+          .where('deleted', isEqualTo: false)
+          .snapshots()
+          .listen((snapshot) {
+        final List<Food> firestoreFoods = [];
+        for (var doc in snapshot.docs) {
+          final data = doc.data();
+          final String shopId = data['shop_id']?.toString() ?? '';
+
+          final bool isThisMarketItem = targetStoreIds.contains(shopId);
+
+          if (isThisMarketItem) {
+            double parsedPrice = 0.0;
+            if (data['price'] != null) {
+              parsedPrice = double.tryParse(data['price'].toString()) ?? 0.0;
+            } else if (data['Fiyat'] != null) {
+              parsedPrice = double.tryParse(data['Fiyat'].toString()) ?? 0.0;
+            }
+
+            final String img = data['image_url'] ??
+                data['imageUrl'] ??
+                data['Resim'] ??
+                '';
+
+            firestoreFoods.add(Food(
+              id: doc.id,
+              name: data['name'] ?? data['İsim'] ?? 'Market Önümi',
+              description: data['description'] ?? data['Açıklama'] ?? '',
+              price: parsedPrice,
+              imageUrl: img,
+              isCampaign: data['isCampaign'] == true || data['is_campaign'] == true,
+              oldPrice: double.tryParse(data['oldPrice']?.toString() ?? data['old_price']?.toString() ?? ''),
+              category: data['category']?.toString() ?? data['kategori']?.toString() ?? 'Beýlekiler',
+            ));
+          }
+        }
+
+        if (mounted) {
+          setState(() {
+            _products = firestoreFoods;
+            _isLoading = false;
+          });
+        }
+      }, onError: (e) {
+        debugPrint('Market menuler error: $e');
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  bool _productMatchesCategory(Food food, MarketCategoryItem cat) {
+    final catIdLower = cat.id.toLowerCase().trim();
+    final foodCatLower = food.category.toLowerCase().trim();
+    final foodNameLower = food.name.toLowerCase().trim();
+    final foodDescLower = food.description.toLowerCase().trim();
+
+    if (foodCatLower.isNotEmpty &&
+        (foodCatLower.contains(catIdLower) || catIdLower.contains(foodCatLower))) {
+      return true;
+    }
+
+    for (final kw in cat.keywords) {
+      if (foodCatLower.contains(kw) ||
+          foodNameLower.contains(kw) ||
+          foodDescLower.contains(kw)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  int _getCategoryProductCount(MarketCategoryItem cat) {
+    return _products.where((food) => _productMatchesCategory(food, cat)).length;
+  }
+
+  List<Food> get _filteredProducts {
+    return _products.where((item) {
+      if (_selectedCategory != null && _selectedCategory != 'all') {
+        final matchCat = _marketCategories.where((c) => c.id == _selectedCategory).firstOrNull;
+        if (matchCat != null) {
+          if (!_productMatchesCategory(item, matchCat)) {
+            return false;
+          }
+        } else {
+          final catNorm = _selectedCategory!.toLowerCase().trim();
+          final itemCatNorm = item.category.toLowerCase().trim();
+          if (!itemCatNorm.contains(catNorm) && !catNorm.contains(itemCatNorm)) {
+            return false;
+          }
+        }
+      }
+      if (_searchQuery.trim().isNotEmpty) {
+        final q = _searchQuery.toLowerCase().trim();
+        final nameMatches = item.name.toLowerCase().contains(q);
+        final descMatches = item.description.toLowerCase().contains(q);
+        final catMatches = item.category.toLowerCase().contains(q);
+        if (!nameMatches && !descMatches && !catMatches) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+  }
+
+  void _handleAddToCart(Food food) {
+    HapticFeedback.lightImpact();
+    final cart = context.read<CartProvider>();
+    final targetRes = _market!;
+
+    // 🔒 Market ýapyk bolsa sargyt kabul edilmeýär
+    if (!targetRes.isOpen) {
+      final lang = context.read<LanguageProvider>();
+      final isRu = lang.selectedLang == 'RU';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.lock_clock_rounded, color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  isRu
+                      ? 'Этот маркет сейчас закрыт. Заказы не принимаются.'
+                      : 'Bu market häzir ýapyk. Sargyt kabul edilmeýär.',
+                  style: GoogleFonts.nunito(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
+    if (!cart.canAddToCart(targetRes.id)) {
+      CartDialogs.showDifferentRestaurantDialog(
+        context: context,
+        food: food,
+        restaurantId: targetRes.id,
+        restaurantName: targetRes.name,
+        minOrderAmount: targetRes.minOrderAmount,
+        deliveryFee: targetRes.deliveryFee,
+      );
+      return;
+    }
+
+    cart.addToCart(
+      food,
+      restaurantId: targetRes.id,
+      restaurantName: targetRes.name,
+      minOrderAmount: targetRes.minOrderAmount,
+      deliveryFee: targetRes.deliveryFee,
+    );
+  }
+
+  void _handleRemoveFromCart(Food food) {
+    HapticFeedback.lightImpact();
+    final cart = context.read<CartProvider>();
+    final match = cart.items.firstWhere(
+      (item) => item.food.id == food.id,
+      orElse: () => CartItem(food: food, quantity: 0),
+    );
+    if (match.quantity > 0) {
+      cart.removeFromCart(match);
+    }
+  }
+
+  int _getItemCartQuantity(String foodId, CartProvider cart) {
+    for (var item in cart.items) {
+      if (item.food.id == foodId) {
+        return item.quantity;
+      }
+    }
+    return 0;
+  }
+
+  Widget _buildProductImageWidget(String imageUrl) {
+    if (imageUrl.isEmpty) {
+      return Container(
+        color: const Color(0xFFF5F3FF),
+        child: const Center(
+          child: Icon(Icons.shopping_basket_rounded, color: Color(0xFFC4B5FD), size: 38),
+        ),
+      );
+    }
+
+    if (kIsWeb) {
+      return Image.network(
+        imageUrl,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Container(
+            color: const Color(0xFFF5F3FF),
+            child: const Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
+              ),
+            ),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) {
+          return CachedNetworkImage(
+            imageUrl: imageUrl,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            errorWidget: (_, _, _) => Container(
+              color: const Color(0xFFF5F3FF),
+              child: const Center(
+                child: Icon(Icons.shopping_basket_rounded, color: Color(0xFFC4B5FD), size: 38),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    return CachedNetworkImage(
+      imageUrl: imageUrl,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      placeholder: (context, url) => Container(
+        color: const Color(0xFFF5F3FF),
+        child: const Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF5D3EBC)),
+          ),
+        ),
+      ),
+      errorWidget: (context, url, error) => Container(
+        color: const Color(0xFFF5F3FF),
+        child: const Center(
+          child: Icon(Icons.shopping_basket_rounded, color: Color(0xFFC4B5FD), size: 38),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = context.watch<CartProvider>();
+    final lang = context.watch<LanguageProvider>();
+    final addressProvider = context.watch<AddressProvider>();
+    final regionProvider = context.watch<RegionProvider>();
+
+    final userAddress = addressProvider.defaultAddress?.district.isNotEmpty == true
+        ? addressProvider.defaultAddress!.district
+        : (addressProvider.defaultAddress?.city.isNotEmpty == true
+            ? addressProvider.defaultAddress!.city
+            : (regionProvider.selectedGuestDistrict ?? regionProvider.selectedGuestRegion ?? 'Balkanabat'));
+
+    final filteredList = _filteredProducts;
+    final bool isThisMarketCart = cart.restaurantId != null &&
+        (_marketShopIds.contains(cart.restaurantId) ||
+            cart.restaurantId == _market?.id ||
+            cart.restaurantName?.toLowerCase().contains('market') == true);
+
+    return PopScope(
+      canPop: _selectedCategory == null && _searchQuery.isEmpty,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (_searchQuery.isNotEmpty) {
+          _searchController.clear();
+          setState(() => _searchQuery = '');
+          return;
+        }
+        if (_selectedCategory != null) {
+          setState(() => _selectedCategory = null);
+        }
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Color(0xFF531ABF),
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
+        child: Scaffold(
+          backgroundColor: const Color(0xFFF8FAFC),
+          body: Column(
+            children: [
+              // 🌟 1. MARKET APP BAR (Canlı Gelsin Moru)
+              _buildAppBar(context, userAddress, cart),
+
+              // 🔍 2. SEARCH BAR
+              _buildSearchBar(),
+
+              // ⚠️ MARKET ÝAPYK DUÝDURYŞ BANNERI
+              if (_market != null && !_market!.isOpen)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEE2E2),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFFECACA), width: 1.2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.red.withValues(alpha: 0.06),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.lock_clock_rounded, size: 20, color: Color(0xFFDC2626)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          lang.selectedLang == 'RU'
+                              ? 'Этот маркет сейчас закрыт. Заказы временно не принимаются.'
+                              : 'Bu market häzir ýapyk. Sargyt kabul edilmeýär.',
+                          style: GoogleFonts.nunito(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFFB91C1C),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              // 🚀 3. BODY (Categories First, or Category Products)
+              Expanded(
+                child: _isLoading
+                    ? const Center(
+                        child: CircularProgressIndicator(color: Color(0xFF5D3EBC)),
+                      )
+                    : CustomScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        slivers: [
+                          // YAGDAÝ 1: Gözleg işjeň bolsa (Ähli harytlaryň arasyndan gözleýär)
+                          if (_searchQuery.isNotEmpty) ...[
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.search_rounded, size: 18, color: Color(0xFF5D3EBC)),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Gözleg: "$_searchQuery"',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                          color: const Color(0xFF1E1B4B),
+                                        ),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEDE9FE),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        '${filteredList.length} haryt',
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          color: const Color(0xFF5D3EBC),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            _buildProductsSliver(filteredList, cart),
+                          ]
+                          // YAGDAÝ 2: Kategoriýa saýlanmadyk -> ILKI KATEGORIÝALAR GÖRKEZILÝÄR
+                          else if (_selectedCategory == null) ...[
+                            // Market Reklam Banner Slider
+                            SliverToBoxAdapter(
+                              child: MarketBannerSlider(
+                                onCategorySelected: (catId) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() {
+                                    _selectedCategory = (catId == 'all' || catId.isEmpty) ? null : catId;
+                                  });
+                                },
+                              ),
+                            ),
+
+                            // Kategoriýalar Bölüm Sözbaşysy
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEDE9FE),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Icon(Icons.grid_view_rounded, size: 18, color: Color(0xFF5D3EBC)),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Haryt Kategoriýalary',
+                                          style: GoogleFonts.nunito(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w900,
+                                            color: const Color(0xFF1E1B4B),
+                                          ),
+                                        ),
+                                        Text(
+                                          'Bölüm saýlaň we harytlary görüň',
+                                          style: GoogleFonts.nunito(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF64748B),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        '${_marketCategories.length} kategoriýa',
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: const Color(0xFF5D3EBC),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+
+                            // 4-Sütünli Kategoriýalar Setkasy
+                            _buildCategoriesGrid(context, lang),
+                          ]
+                          // YAGDAÝ 3: Kategoriýa saýlanan -> ŞOL KATEGORIÝANYŇ HARYTLARY GÖRKEZILÝÄR
+                          else ...[
+                            // Yza Kategoriýalara Gaýtmak we Bölüm Ady
+                            SliverToBoxAdapter(
+                              child: _buildCategoryNavigationHeader(lang, filteredList.length),
+                            ),
+
+                            // Çalt geçiş üçin Kategoriýalar Hatary
+                            SliverToBoxAdapter(
+                              child: _buildCategoriesRow(lang),
+                            ),
+
+                            // Harytlar Setkasy
+                            _buildProductsSliver(filteredList, cart),
+                          ],
+                        ],
+                      ),
+              ),
+            ],
+          ),
+
+          // 🛒 4. BOTTOM FLOATING CART BAR (Canlı Gelsin Moru)
+          bottomNavigationBar: (cart.items.isNotEmpty && isThisMarketCart)
+              ? _buildFloatingCartBar(context, cart)
+              : null,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAppBar(BuildContext context, String userAddress, CartProvider cart) {
+    final topPadding = MediaQuery.of(context).padding.top;
+    return Container(
+      width: double.infinity,
+      color: const Color(0xFF531ABF), // Altı düz, pil alanı ile kesintisiz aynı mor
+      padding: EdgeInsets.fromLTRB(16, topPadding + 8, 16, 14),
+      child: Row(
+        children: [
+          // Back button
+          InkWell(
+            onTap: () {
+              if (_searchQuery.isNotEmpty) {
+                _searchController.clear();
+                setState(() => _searchQuery = '');
+                return;
+              }
+              if (_selectedCategory != null) {
+                setState(() => _selectedCategory = null);
+                return;
+              }
+              Navigator.pop(context);
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: Colors.white),
+            ),
+          ),
+          const SizedBox(width: 12),
+
+          // Logo & Subtitle
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'gelsin',
+                      style: GoogleFonts.nunito(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'market',
+                      style: GoogleFonts.nunito(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFFFFD500),
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    if (_market != null && _market!.name != 'Gelsin Market' && _market!.name.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          '• ${_market!.name}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.nunito(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white.withValues(alpha: 0.9),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.location_on_rounded, size: 14, color: Colors.white),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        _market?.address.isNotEmpty == true ? _market!.address : userAddress,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.nunito(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white.withValues(alpha: 0.95),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // Cart icon button (matching translucent container)
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              InkWell(
+                onTap: () {
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute(builder: (_) => const CartPage()),
+                  );
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Icon(Icons.shopping_bag_outlined, size: 24, color: Colors.white),
+                ),
+              ),
+              if (cart.items.isNotEmpty)
+                Positioned(
+                  top: -4,
+                  right: -4,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFFD500),
+                      shape: BoxShape.circle,
+                    ),
+                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                    child: Text(
+                      '${cart.items.fold(0, (total, i) => total + i.quantity)}',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.nunito(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFF1E1B4B),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Container(
+        height: 50,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(25),
+          border: Border.all(color: const Color(0xFFE2E8F0).withValues(alpha: 0.8)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF5D3EBC).withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: TextField(
+          controller: _searchController,
+          onChanged: (val) {
+            setState(() {
+              _searchQuery = val;
+            });
+          },
+          style: GoogleFonts.nunito(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF0F172A),
+          ),
+          decoration: InputDecoration(
+            hintText: 'Marketden haryt gözle...',
+            hintStyle: GoogleFonts.nunito(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF475569),
+            ),
+            prefixIcon: const Icon(Icons.search_rounded, size: 22, color: Color(0xFF5D3EBC)),
+            suffixIcon: _searchQuery.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF64748B)),
+                    onPressed: () {
+                      _searchController.clear();
+                      setState(() {
+                        _searchQuery = '';
+                      });
+                    },
+                  )
+                : null,
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          ),
+        ),
+      ),
+    );
+  }
+
+
+  Widget _buildCategoriesGrid(BuildContext context, LanguageProvider lang) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final int crossAxisCount = screenWidth > 900 ? 8 : (screenWidth > 600 ? 6 : 4);
+
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 110),
+      sliver: SliverGrid(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: crossAxisCount,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 10,
+          childAspectRatio: 0.76,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final cat = _marketCategories[index];
+            final count = _getCategoryProductCount(cat);
+            return _buildCategoryGridCard(context, cat, count, lang);
+          },
+          childCount: _marketCategories.length,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryGridCard(BuildContext context, MarketCategoryItem cat, int count, LanguageProvider lang) {
+    final label = lang.isRu ? cat.nameRu : cat.nameTm;
+
+    return InkWell(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() {
+          _selectedCategory = cat.id;
+        });
+      },
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.fromLTRB(4, 7, 4, 6),
+        child: Column(
+          children: [
+            // Ujy Kategoriýa Ikonasy (Uly we Açyk Reňkli) + Haryt Sany Rozeti
+            Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: cat.bgColor,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: cat.iconBgColor, width: 1.5),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    cat.emoji,
+                    style: const TextStyle(fontSize: 32),
+                  ),
+                ),
+                if (count > 0)
+                  Positioned(
+                    top: -4,
+                    right: -4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF5D3EBC),
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF5D3EBC).withValues(alpha: 0.35),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      constraints: const BoxConstraints(minWidth: 16),
+                      child: Text(
+                        '$count',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.nunito(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            // Kategoriýa Ady (Ortalanan, 2 Setir Çenli)
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.nunito(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF1E1B4B),
+                    height: 1.15,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryNavigationHeader(LanguageProvider lang, int count) {
+    final currentCat = _marketCategories.where((c) => c.id == _selectedCategory).firstOrNull;
+    final label = currentCat != null
+        ? (lang.isRu ? currentCat.nameRu : currentCat.nameTm)
+        : (_selectedCategory ?? '');
+    final emoji = currentCat?.emoji ?? '📦';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: () {
+              HapticFeedback.lightImpact();
+              setState(() => _selectedCategory = null);
+            },
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEDE9FE),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF5D3EBC).withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.arrow_back_rounded, size: 15, color: Color(0xFF5D3EBC)),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Kategoriýalar',
+                    style: GoogleFonts.nunito(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF5D3EBC),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  emoji,
+                  style: const TextStyle(fontSize: 18),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.nunito(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: const Color(0xFF1E1B4B),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEDE9FE),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '$count haryt',
+              style: GoogleFonts.nunito(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF5D3EBC),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoriesRow(LanguageProvider lang) {
+    return Container(
+      height: 44,
+      margin: const EdgeInsets.only(bottom: 6),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        physics: const BouncingScrollPhysics(),
+        itemCount: _marketCategories.length + 1,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            final isAllSelected = _selectedCategory == null;
+            return InkWell(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _selectedCategory = null);
+              },
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: isAllSelected ? const Color(0xFF5D3EBC) : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isAllSelected ? const Color(0xFF5D3EBC) : const Color(0xFFE2E8F0),
+                    width: 1.2,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.grid_view_rounded,
+                      size: 14,
+                      color: isAllSelected ? Colors.white : const Color(0xFF5D3EBC),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Ähli Kategoriýalar',
+                      style: GoogleFonts.nunito(
+                        fontSize: 12,
+                        fontWeight: isAllSelected ? FontWeight.w800 : FontWeight.w700,
+                        color: isAllSelected ? Colors.white : const Color(0xFF5D3EBC),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final cat = _marketCategories[index - 1];
+          final isSelected = _selectedCategory == cat.id;
+          final label = lang.isRu ? cat.nameRu : cat.nameTm;
+
+          return InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() {
+                _selectedCategory = cat.id;
+              });
+            },
+            borderRadius: BorderRadius.circular(20),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: isSelected ? const Color(0xFF5D3EBC) : Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFFE2E8F0),
+                  width: 1.2,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: const Color(0xFF5D3EBC).withValues(alpha: 0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(cat.emoji, style: const TextStyle(fontSize: 13)),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    style: GoogleFonts.nunito(
+                      fontSize: 12,
+                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                      color: isSelected ? Colors.white : const Color(0xFF334155),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildProductsSliver(List<Food> filteredList, CartProvider cart) {
+    if (filteredList.isEmpty) {
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 24),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFEDE9FE),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.storefront_rounded,
+                  size: 52,
+                  color: Color(0xFF5D3EBC),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                _products.isEmpty
+                    ? 'Marketde heniz haryt ýok'
+                    : 'Bu kategoriýada haryt tapylmady',
+                style: GoogleFonts.nunito(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF1E1B4B),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _products.isEmpty
+                    ? 'Gelsin Market panelinden goşulan harytlar bu ýerde göni görkeziler.'
+                    : 'Başga kategoriýa saýlap ýa-da gözleg sözüňizi üýtgedip görüň.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  color: const Color(0xFF64748B),
+                ),
+              ),
+              if (_selectedCategory != null) ...[
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    setState(() => _selectedCategory = null);
+                  },
+                  icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                  label: const Text('Kategoriýalara dolan'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF5D3EBC),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+      sliver: SliverGrid(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 0.68,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final food = filteredList[index];
+            final qty = _getItemCartQuantity(food.id, cart);
+            return _buildProductCard(context, food, qty);
+          },
+          childCount: filteredList.length,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProductCard(BuildContext context, Food food, int quantity) {
+    return InkWell(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => FoodDetailPage(
+              food: food,
+              restaurantId: _market?.id ?? '+99364527845',
+              restaurantName: _market?.name ?? 'Gelsin Market',
+              minOrderAmount: _market?.minOrderAmount ?? 30.0,
+              deliveryFee: _market?.deliveryFee ?? 5.0,
+              restaurantIsOpen: _market?.isOpen ?? true,
+              deliveryTime: _market?.deliveryTime ?? '15-20 min',
+            ),
+          ),
+        );
+      },
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFF1F5F9)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Image + Discount Badge
+            Expanded(
+              flex: 5,
+              child: Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                    child: Container(
+                      width: double.infinity,
+                      height: double.infinity,
+                      color: const Color(0xFFF5F3FF),
+                      child: _buildProductImageWidget(food.imageUrl),
+                    ),
+                  ),
+
+                  // Discount badge
+                  if (food.oldPrice != null && food.oldPrice! > food.price)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '-${(((food.oldPrice! - food.price) / food.oldPrice!) * 100).round()}%',
+                          style: GoogleFonts.nunito(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+
+            // Info (Name, category, price, action)
+            Expanded(
+              flex: 5,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          food.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.nunito(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF0F172A),
+                            height: 1.2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          food.category.isNotEmpty ? food.category : 'Market',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.nunito(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF94A3B8),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    // Price & Counter Stepper
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        // Price
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (food.oldPrice != null && food.oldPrice! > food.price)
+                                Text(
+                                  '${food.oldPrice!.toStringAsFixed(food.oldPrice! % 1 == 0 ? 0 : 2)} m',
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF94A3B8),
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                              Text(
+                                '${food.price.toStringAsFixed(food.price % 1 == 0 ? 0 : 2)} TMT',
+                                style: GoogleFonts.nunito(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  color: const Color(0xFF5D3EBC),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                        // Action Button (Stepper or + Goş or Ýapyk)
+                        if (_market != null && !_market!.isOpen)
+                          InkWell(
+                            onTap: () => _handleAddToCart(food),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEE2E2),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0xFFFECACA)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.lock_outline_rounded, size: 12, color: Color(0xFFDC2626)),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    'Ýapyk',
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: const Color(0xFFDC2626),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else if (quantity == 0)
+                          InkWell(
+                            onTap: () => _handleAddToCart(food),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEDE9FE),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0xFF5D3EBC).withValues(alpha: 0.3)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.add_rounded, size: 14, color: Color(0xFF5D3EBC)),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    'Goş',
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: const Color(0xFF5D3EBC),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF5D3EBC),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                InkWell(
+                                  onTap: () => _handleRemoveFromCart(food),
+                                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(10)),
+                                  child: const Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                                    child: Icon(Icons.remove_rounded, size: 14, color: Colors.white),
+                                  ),
+                                ),
+                                Text(
+                                  '$quantity',
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () => _handleAddToCart(food),
+                                  borderRadius: const BorderRadius.horizontal(right: Radius.circular(10)),
+                                  child: const Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                                    child: Icon(Icons.add_rounded, size: 14, color: Colors.white),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFloatingCartBar(BuildContext context, CartProvider cart) {
+    final totalCount = cart.items.fold(0, (total, i) => total + i.quantity);
+    final totalPrice = cart.totalPrice;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: InkWell(
+          onTap: () {
+            Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute(builder: (_) => const CartPage()),
+            );
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF5D3EBC), Color(0xFF4C1D95)],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF5D3EBC).withValues(alpha: 0.4),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFD500),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$totalCount haryt',
+                    style: GoogleFonts.nunito(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color: const Color(0xFF2B0F6B),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '${totalPrice.toStringAsFixed(2)} TMT',
+                  style: GoogleFonts.nunito(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
+                const Spacer(),
+                Row(
+                  children: [
+                    Text(
+                      'Sargyt et',
+                      style: GoogleFonts.nunito(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_forward_rounded, size: 18, color: Color(0xFFFFD500)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

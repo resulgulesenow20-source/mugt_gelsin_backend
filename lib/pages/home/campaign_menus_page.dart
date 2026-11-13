@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
@@ -55,7 +57,7 @@ class CampaignMenusPage extends StatelessWidget {
         appBar: AppBar(
           title: Text(
             title,
-            style: GoogleFonts.inter(
+            style: GoogleFonts.nunito(
               fontWeight: FontWeight.w900,
               color: Colors.black,
               fontSize: 18,
@@ -74,7 +76,7 @@ class CampaignMenusPage extends StatelessWidget {
             unselectedLabelColor: Colors.grey,
             indicatorColor: AppColors.primary,
             indicatorWeight: 3,
-            labelStyle: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
+            labelStyle: GoogleFonts.nunito(fontWeight: FontWeight.bold, fontSize: 14),
             tabs: [
               Tab(text: tabBanners),
               Tab(text: tabFoods),
@@ -128,7 +130,7 @@ class CampaignMenusPage extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                   langProvider.translate('no_fav_res'),
-                  style: GoogleFonts.inter(color: Colors.grey, fontSize: 15),
+                  style: GoogleFonts.nunito(color: Colors.grey, fontSize: 15),
                 ),
               ],
             ),
@@ -170,7 +172,7 @@ class CampaignMenusPage extends StatelessWidget {
               langProvider.selectedLang == 'RU'
                   ? "В настоящее время нет акционных блюд."
                   : "Häzirki wagtda aksiýaly tagam ýok.",
-              style: GoogleFonts.inter(
+              style: GoogleFonts.nunito(
                 color: Colors.grey,
                 fontWeight: FontWeight.w500,
                 fontSize: 15,
@@ -195,6 +197,7 @@ class CampaignMenusPage extends StatelessWidget {
           restaurantName: item.restaurantName,
           minOrderAmount: item.minOrderAmount,
           restaurantIsOpen: restaurant?.isOpen ?? true,
+          deliveryTime: restaurant?.deliveryTime ?? item.deliveryTime,
         );
       },
     );
@@ -237,24 +240,36 @@ class CampaignMenusPage extends StatelessWidget {
             if (campaign.imageUrl != null && campaign.imageUrl!.isNotEmpty)
               Stack(
                 children: [
-                  Image.asset(
-                    campaign.imageUrl!,
-                    height: 150,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      if (campaign.imageUrl!.startsWith('http')) {
-                        return Image.network(
+                  kIsWeb && campaign.imageUrl!.startsWith('http')
+                      ? Image.network(
                           campaign.imageUrl!,
                           height: 150,
                           width: double.infinity,
                           fit: BoxFit.cover,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            return _buildPlaceholder();
+                          },
                           errorBuilder: (_, __, ___) => _buildPlaceholder(),
-                        );
-                      }
-                      return _buildPlaceholder();
-                    },
-                  ),
+                        )
+                      : campaign.imageUrl!.startsWith('http')
+                          ? CachedNetworkImage(
+                              imageUrl: campaign.imageUrl!,
+                              height: 150,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              memCacheWidth: 600,
+                              placeholder: (_, __) => _buildPlaceholder(),
+                              errorWidget: (_, __, ___) => _buildPlaceholder(),
+                            )
+                          : Image.asset(
+                              campaign.imageUrl!,
+                              height: 150,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              cacheWidth: kIsWeb ? null : 600,
+                              errorBuilder: (_, __, ___) => _buildPlaceholder(),
+                            ),
                   Positioned(
                     top: 12,
                     left: 12,
@@ -266,7 +281,7 @@ class CampaignMenusPage extends StatelessWidget {
                       ),
                       child: Text(
                         discountText,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.nunito(
                           color: Colors.white,
                           fontSize: 12,
                           fontWeight: FontWeight.w900,
@@ -287,7 +302,7 @@ class CampaignMenusPage extends StatelessWidget {
                   // Başlık ve Açıklama
                   Text(
                     campaign.title,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.nunito(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textPrimary,
@@ -296,7 +311,7 @@ class CampaignMenusPage extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     campaign.description,
-                    style: GoogleFonts.inter(
+                    style: GoogleFonts.nunito(
                       fontSize: 14,
                       color: AppColors.textSecondary,
                     ),
@@ -325,7 +340,7 @@ class CampaignMenusPage extends StatelessWidget {
                               const SizedBox(width: 8),
                               Text(
                                 "KOD: ${campaign.code}",
-                                style: GoogleFonts.inter(
+                                style: GoogleFonts.nunito(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.blueGrey,
                                   fontSize: 13,
@@ -345,7 +360,7 @@ class CampaignMenusPage extends StatelessWidget {
                             },
                             child: Text(
                               isRu ? "Скопировать" : "Göçür",
-                              style: GoogleFonts.inter(
+                              style: GoogleFonts.nunito(
                                 color: Colors.blue,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
@@ -376,8 +391,8 @@ class CampaignMenusPage extends StatelessWidget {
                               child: Text(
                                 campaign.shopId.isEmpty
                                     ? (isRu ? 'Для всех ресторанов' : 'Ähli restoranlar üçin')
-                                    : (restaurant?.name ?? 'mugt Gelsin'),
-                                style: GoogleFonts.inter(
+                                    : (restaurant?.name ?? 'Gelsin'),
+                                style: GoogleFonts.nunito(
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.textPrimary,
                                   fontSize: 14,
@@ -410,7 +425,7 @@ class CampaignMenusPage extends StatelessWidget {
                           ),
                           child: Text(
                             isRu ? "Посмотреть" : "Gör",
-                            style: GoogleFonts.inter(
+                            style: GoogleFonts.nunito(
                               fontWeight: FontWeight.bold,
                               fontSize: 12,
                             ),

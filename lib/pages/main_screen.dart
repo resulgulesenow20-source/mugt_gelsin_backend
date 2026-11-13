@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/pages/home/home_page.dart';
 import 'package:mugut_gelsin/pages/cart/cart_page.dart';
@@ -10,15 +12,21 @@ import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/providers/cart_provider.dart';
 import 'package:mugut_gelsin/pages/orders/order_tracking_page.dart';
+import 'package:mugut_gelsin/pages/restaurant/all_restaurants_page.dart';
 import 'package:mugut_gelsin/pages/home/widgets/guest_welcome_overlay.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart';
+import 'package:mugut_gelsin/providers/lucky_reward_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:add_to_cart_animation/add_to_cart_animation.dart';
 import '../services/alert_service.dart';
 import '../services/api_service.dart';
 import '../models/flash_discount_model.dart';
 import '../models/restaurant_model.dart';
-import 'home/widgets/flash_discount_banner.dart';
+import 'home/widgets/draggable_flash_bubble.dart';
+import '../services/analytics_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../services/notification_service.dart';
+import '../services/app_update_service.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -41,14 +49,60 @@ class _MainScreenState extends State<MainScreen> {
   static bool _hasShownWelcomeDialog = false;
   Timer? _welcomeTimer;
   String _notificationPermission = AlertService.getNotificationPermission();
-  bool _showNotificationModal = true;
+  bool _showNotificationModal = false;
   FlashDiscountCampaign? _flashCampaign;
   List<Restaurant> _allRestaurants = [];
+  bool _isFlashDiscountEnabled = false; // ⚡ Resul'ün isteğiyle şimdilik gizlendi, istendiğinde true yapılacak
   bool _isHomeRoot = true;
+  bool _isLuckyRewardExpanded = false;
+  late final _HomeNavigatorObserver _homeObserver = _HomeNavigatorObserver(
+    onRouteChanged: (isRoot) {
+      if (_isHomeRoot != isRoot && mounted) {
+        setState(() {
+          _isHomeRoot = isRoot;
+        });
+      }
+    },
+  );
+
+  void _checkNotificationPrompt() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final bool shouldShowAfterAuth = prefs.getBool('show_notification_prompt_after_auth') ?? false;
+      final bool alreadyPrompted = prefs.getBool('notification_permission_prompted_v1') ?? false;
+
+      if (shouldShowAfterAuth && !alreadyPrompted) {
+        await prefs.remove('show_notification_prompt_after_auth');
+        await prefs.setBool('notification_permission_prompted_v1', true);
+        if (mounted) {
+          setState(() {
+            _showNotificationModal = true;
+          });
+        }
+      } else {
+        if (_showNotificationModal && mounted) {
+          setState(() {
+            _showNotificationModal = false;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint("Notification prompt check error: $e");
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+
+    _checkNotificationPrompt();
+
+    // Google Play mağaza güncellemesini arka planda kontrol et ve doğrudan güncelle
+    AppUpdateService().checkForUpdates();
+
+    // Kullanıcı canlılık/aktiflik durumunu kaydet
+    AnalyticsService.trackAppOpen();
+    AnalyticsService.trackScreen("Ana Sayfa", detail: "Ana vitrin & Restoranları geziyor");
 
     // Flaş İndirim Kampanyasını ve Restoranları yükle
     ApiService().fetchFlashDiscount().then((camp) {
@@ -117,8 +171,8 @@ class _MainScreenState extends State<MainScreen> {
         final currentKey = _getSelectedNavigatorKey(selectedIndex);
         if (currentKey.currentState?.canPop() ?? false) {
           currentKey.currentState?.pop();
-        } else if (selectedIndex != 2) {
-          navProvider.setIndex(2);
+        } else if (selectedIndex != 0) {
+          navProvider.setIndex(0);
         }
       },
       child: AddToCartAnimation(
@@ -136,9 +190,15 @@ class _MainScreenState extends State<MainScreen> {
             context.read<NavigationProvider>().setAddToCartAnimationFunction(runAddToCartAnimation);
           });
         },
-        child: Scaffold(
-        backgroundColor: AppColors.background,
-        extendBody: true, // Allow body to scroll behind floating nav bar
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+          ),
+          child: Scaffold(
+            backgroundColor: AppColors.background,
+            extendBody: true, // Allow body to scroll behind floating nav bar
         body: Stack(
           children: [
             IndexedStack(
@@ -160,19 +220,19 @@ class _MainScreenState extends State<MainScreen> {
                   child: Material(
                     elevation: 20,
                     borderRadius: BorderRadius.circular(28),
-                    color: const Color(0xFF2B0F6B),
+                    color: Colors.white,
                     child: Container(
                       width: double.infinity,
                       constraints: const BoxConstraints(maxWidth: 380),
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
                       decoration: BoxDecoration(
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: const Color(0xFFFFD500), width: 2.5),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFFFFD500).withOpacity(0.4),
-                            blurRadius: 35,
-                            spreadRadius: 2,
+                            color: Colors.black.withOpacity(0.12),
+                            blurRadius: 30,
+                            offset: const Offset(0, 10),
                           ),
                         ],
                       ),
@@ -183,35 +243,41 @@ class _MainScreenState extends State<MainScreen> {
                           Align(
                             alignment: Alignment.topRight,
                             child: InkWell(
-                              onTap: () {
-                                setState(() {
-                                  _showNotificationModal = false;
-                                });
+                              onTap: () async {
+                                final prefs = await SharedPreferences.getInstance();
+                                await prefs.setBool('notification_permission_prompted_v1', true);
+                                await prefs.remove('show_notification_prompt_after_auth');
+                                if (mounted) {
+                                  setState(() {
+                                    _showNotificationModal = false;
+                                  });
+                                }
                               },
                               borderRadius: BorderRadius.circular(20),
                               child: Container(
                                 padding: const EdgeInsets.all(6),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.15),
+                                  color: Colors.grey.shade100,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(Icons.close, color: Colors.white, size: 20),
+                                child: const Icon(Icons.close, color: Colors.black54, size: 20),
                               ),
                             ),
                           ),
                           const SizedBox(height: 4),
-                          // Büyük Parlayan Zil İkonu
+                          // Büyük Sarı Zil İkonu
                           Container(
                             width: 84,
                             height: 84,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: const Color(0xFFFFD500).withOpacity(0.15),
+                              color: const Color(0xFFFFFBEA),
                               border: Border.all(color: const Color(0xFFFFD500), width: 2.5),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFFFFD500).withOpacity(0.45),
-                                  blurRadius: 25,
+                                  color: const Color(0xFFFFD500).withOpacity(0.35),
+                                  blurRadius: 20,
+                                  offset: const Offset(0, 4),
                                 ),
                               ],
                             ),
@@ -224,29 +290,35 @@ class _MainScreenState extends State<MainScreen> {
                             ),
                           ),
                           const SizedBox(height: 20),
-                          const Text(
-                            "Gelsin Bildirimleri",
+                          Text(
+                            langProvider.selectedLang == 'RU'
+                                ? "Уведомления Gelsin"
+                                : (langProvider.selectedLang == 'TM' ? "Gelsin Bildirişleri" : "Gelsin Bildirimleri"),
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Color(0xFFFFD500),
+                            style: const TextStyle(
+                              color: Color(0xFF2B0F6B),
                               fontSize: 22,
                               fontWeight: FontWeight.w900,
-                              letterSpacing: 0.5,
+                              letterSpacing: -0.3,
                             ),
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            "Kampanya indirimleri, hediye bakiye ve sipariş bildirimlerini ekran kapalıyken bile sesli alabilmek için lütfen bildirimlere izin verin!",
+                          Text(
+                            langProvider.selectedLang == 'RU'
+                                ? "Чтобы получать скидки, подарки и статус заказов, пожалуйста, включите уведомления!"
+                                : (langProvider.selectedLang == 'TM'
+                                    ? "Aksiýa arzanladyşlaryny, sowgat balanslaryny we sargyt habarlaryny wagtynda almak üçin bildirişlere rugsat beriň!"
+                                    : "Kampanya indirimleri, hediye bakiye ve sipariş bildirimlerini ekran kapalıyken bile sesli alabilmek için lütfen bildirimlere izin verin!"),
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Color(0xFFEDE8F5),
+                            style: const TextStyle(
+                              color: Color(0xFF6B7280),
                               fontSize: 14,
                               height: 1.5,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
                           const SizedBox(height: 26),
-                          // Kocaman İzin Ver Butonu
+                          // Sarı İzin Ver Butonu
                           SizedBox(
                             width: double.infinity,
                             height: 54,
@@ -257,11 +329,16 @@ class _MainScreenState extends State<MainScreen> {
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(16),
                                 ),
-                                elevation: 6,
-                                shadowColor: const Color(0xFFFFD500).withOpacity(0.6),
+                                elevation: 0,
                               ),
                               onPressed: () async {
+                                final prefs = await SharedPreferences.getInstance();
+                                await prefs.setBool('notification_permission_prompted_v1', true);
+                                await prefs.remove('show_notification_prompt_after_auth');
                                 final res = await AlertService.requestNotificationPermission();
+                                try {
+                                  await NotificationService.initialize();
+                                } catch (_) {}
                                 AlertService.enableBackgroundKeepAlive();
                                 AlertService.unlockAudio();
                                 AlertService.playChime();
@@ -270,22 +347,29 @@ class _MainScreenState extends State<MainScreen> {
                                   body: "Bildirimleriniz ve sesli uyarılarınız aktif edildi!",
                                   notifId: "test_welcome_flutter",
                                 );
-                                setState(() {
-                                  _notificationPermission = res;
-                                  _showNotificationModal = false;
-                                });
+                                if (mounted) {
+                                  setState(() {
+                                    _notificationPermission = res;
+                                    _showNotificationModal = false;
+                                  });
+                                }
                               },
-                              child: const Row(
+                              child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Icons.notifications_active_rounded, size: 24),
-                                  SizedBox(width: 8),
+                                  const Icon(Icons.notifications_active_rounded, size: 24, color: Color(0xFF2B0F6B)),
+                                  const SizedBox(width: 8),
                                   Text(
-                                    "BİLDİRİMLERE İZİN VER",
-                                    style: TextStyle(
+                                    langProvider.selectedLang == 'RU'
+                                        ? "РАЗРЕШИТЬ УВЕДОМЛЕНИЯ"
+                                        : (langProvider.selectedLang == 'TM'
+                                            ? "BILDIRIŞLERE RUGSAT BER"
+                                            : "BİLDİRİMLERE İZİN VER"),
+                                    style: const TextStyle(
                                       fontWeight: FontWeight.w900,
                                       fontSize: 15,
-                                      letterSpacing: 0.5,
+                                      letterSpacing: 0.3,
+                                      color: Color(0xFF2B0F6B),
                                     ),
                                   ),
                                 ],
@@ -294,18 +378,26 @@ class _MainScreenState extends State<MainScreen> {
                           ),
                           const SizedBox(height: 14),
                           InkWell(
-                            onTap: () {
-                              setState(() {
-                                _showNotificationModal = false;
-                              });
+                            onTap: () async {
+                              final prefs = await SharedPreferences.getInstance();
+                              await prefs.setBool('notification_permission_prompted_v1', true);
+                              await prefs.remove('show_notification_prompt_after_auth');
+                              if (mounted) {
+                                setState(() {
+                                  _showNotificationModal = false;
+                                });
+                              }
                             },
-                            child: const Padding(
-                              padding: EdgeInsets.all(6),
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
                               child: Text(
-                                "Daha Sonra",
-                                style: TextStyle(
-                                  color: Color(0xFFABA0CA),
+                                langProvider.selectedLang == 'RU'
+                                    ? "Позже"
+                                    : (langProvider.selectedLang == 'TM' ? "Soňrak" : "Daha Sonra"),
+                                style: const TextStyle(
+                                  color: Color(0xFF9CA3AF),
                                   fontSize: 13,
+                                  fontWeight: FontWeight.w600,
                                   decoration: TextDecoration.underline,
                                 ),
                               ),
@@ -317,49 +409,481 @@ class _MainScreenState extends State<MainScreen> {
                   ),
                 ),
               ),
-          ],
-        ),
-        bottomNavigationBar: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (selectedIndex == 2 && _isHomeRoot && _flashCampaign != null && _flashCampaign!.isActive)
-              FlashDiscountBanner(
+            // ⚡ Flaş İndirim Baloncuğu & Geri Sayım (Resul'ün isteğiyle şimdilik gizlendi, istendiğinde açılacak)
+            if (_isFlashDiscountEnabled &&
+                !navProvider.isFlashDiscountExpired &&
+                _flashCampaign != null &&
+                _flashCampaign!.isActive &&
+                selectedIndex == 2)
+              DraggableFlashBubble(
                 campaign: _flashCampaign!,
                 allRestaurants: _allRestaurants,
+                onDismiss: () {
+                  navProvider.expireFlashDiscount();
+                },
               ),
-            Container(
+          ],
+        ),
+        bottomNavigationBar: selectedIndex == 3
+            ? null
+            : Consumer<LuckyRewardProvider>(
+          builder: (context, luckyProv, child) {
+            final activeReward = luckyProv.reward;
+            final isRu = langProvider.selectedLang == 'RU';
+            final safeBottom = MediaQuery.of(context).padding.bottom;
+            final double bottomSpacing = safeBottom > 0 ? (safeBottom > 20 ? 12.0 : safeBottom) : 6.0;
+
+            return Container(
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
+                    color: Colors.black.withOpacity(0.06),
+                    blurRadius: 12,
                     offset: const Offset(0, -4),
                   ),
                 ],
               ),
               child: SafeArea(
-                bottom: true,
-                minimum: const EdgeInsets.only(bottom: 14),
-                child: SizedBox(
-                  height: 64,
-                  child: Row(
+                top: false,
+                left: true,
+                right: true,
+                bottom: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (activeReward != null && selectedIndex == 2)
+                      _buildBottomNavLuckyRewardBar(activeReward, isRu, navProvider),
+                    Padding(
+                      padding: EdgeInsets.only(bottom: bottomSpacing, top: 2),
+                      child: SizedBox(
+                        height: 50,
+                        child: Row(
+                          children: [
+                            _buildNavItem(0, Icons.dashboard_rounded, Icons.dashboard_rounded, langProvider.translate('nav_deals'), selectedIndex, navProvider),
+                            _buildNavItem(1, Icons.receipt_long_rounded, Icons.receipt_long_rounded, langProvider.translate('nav_orders'), selectedIndex, navProvider),
+                            _buildCenterNavItem(2, selectedIndex, navProvider, langProvider),
+                            _buildNavItem(3, Icons.shopping_cart_rounded, Icons.shopping_cart_rounded, langProvider.translate('nav_cart'), selectedIndex, navProvider),
+                            _buildNavItem(4, Icons.person_rounded, Icons.person_rounded, langProvider.translate('nav_profile'), selectedIndex, navProvider),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+    ),
+  );
+}
+
+  Map<String, String> _getRewardDetails(LuckyReward reward, bool isRu) {
+    switch (reward.type) {
+      case 'coupon_100':
+        return {
+          'title': isRu ? 'Скидочный купон 100 TMT' : '100 TMT Arzanladyş Kupony',
+          'badge': '100 TMT',
+          'desc': isRu
+              ? '🎉 Поздравляем! Эта скидка вычитается напрямую из общей суммы вашего заказа в корзине. Выберите любой ресторан и оформите заказ в течение 30 минут!'
+              : '🎉 Gutlaýarys! Bu sowgat sargydyňyzyň umumy jeminden 100 TMT gös-göni aýyrylýar. 30 minudyň içinde islendik restorandan tagam saýlap sargyt ediň!',
+        };
+      case 'coupon_20':
+        return {
+          'title': isRu ? 'Скидочный купон 20 TMT' : '20 TMT Arzanladyş Kupony',
+          'badge': '20 TMT',
+          'desc': isRu
+              ? '🎉 Поздравляем! Скидка 20 TMT автоматически спишется из суммы заказа в вашей корзине. Успейте оформить заказ в течение 30 минут!'
+              : '🎉 Gutlaýarys! Sargydyňyz tassyklananda sebediňizden 20 TMT arzanladyş awtomatiki ulanylar. 30 minudyň içinde sargyt ediň!',
+        };
+      case 'pepsi':
+        return {
+          'title': isRu ? 'Бесплатная Pepsi 0.5L' : 'Mugt 0.5L Pepsi',
+          'badge': '0.5L',
+          'desc': isRu
+              ? '🥤 К вашему заказу из любого ресторана в подарок бесплатно добавится холодная Pepsi 0.5L (0.00 TMT). Успейте оформить заказ в течение 30 минут!'
+              : '🥤 Islendik restorandan sargyt eden tagamlaryňyzyň ýanyna sowuk 0.5L Pepsi sowgat hökmünde (0.00 TMT) goşular. 30 minudyň içinde peýdalanyň!',
+        };
+      case 'free_delivery':
+        return {
+          'title': isRu ? 'Бесплатная доставка' : 'Mugt Eltip Bermek',
+          'badge': isRu ? '0 TMT' : '0 TMT',
+          'desc': isRu
+              ? '🚚 Стоимость доставки вашего заказа составит 0 TMT (полностью бесплатно). Действует в течение 30 минут в любом ресторане!'
+              : '🚚 Sargydyňyzyň eltip berme tölegi doly mugt bolar (0 TMT). 30 minudyň içinde islendik restorandan tagam saýlaň we sargyt ediň!',
+        };
+      case 'balance_10':
+        return {
+          'title': isRu ? '10 TMT на баланс' : '10 TMT Balans Sowgady',
+          'badge': '10 TMT',
+          'desc': isRu
+              ? '💰 10 TMT зачислены на ваш баланс и автоматически уменьшат сумму следующего заказа. Действует 30 минут в любом ресторане!'
+              : '💰 Sargyt wagtynda sebediňizden 10 TMT arzanladyş hökmünde aýrylar. 30 minudyň içinde islendik restorandan peýdalanyň!',
+        };
+      default:
+        return {
+          'title': isRu ? reward.titleRu : reward.titleTm,
+          'badge': isRu ? '30 МИН' : '30 DK',
+          'desc': isRu ? reward.descriptionRu : reward.descriptionTm,
+        };
+    }
+  }
+
+  Widget _buildBottomNavLuckyRewardBar(LuckyReward reward, bool isRu, NavigationProvider navProvider) {
+    final details = _getRewardDetails(reward, isRu);
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOutCubic,
+      child: _isLuckyRewardExpanded
+          ? Container(
+              margin: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.09),
+                    blurRadius: 18,
+                    offset: const Offset(0, -3),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Üst başlık & Kapatma butonu
+                  Row(
                     children: [
-                      _buildNavItem(0, Icons.dashboard, Icons.dashboard_outlined, langProvider.translate('nav_deals'), selectedIndex, navProvider),
-                      _buildNavItem(1, Icons.receipt_long, Icons.receipt_long, langProvider.translate('nav_orders'), selectedIndex, navProvider),
-                      _buildCenterNavItem(2, selectedIndex, navProvider, langProvider),
-                      _buildNavItem(3, Icons.shopping_cart, Icons.shopping_cart_outlined, langProvider.translate('nav_cart'), selectedIndex, navProvider),
-                      _buildNavItem(4, Icons.person, Icons.person_outline, langProvider.translate('nav_profile'), selectedIndex, navProvider),
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF5D3EBC),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.stars_rounded, color: Color(0xFFFFD500), size: 18),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              details['title']!,
+                              style: GoogleFonts.nunito(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                                color: const Color(0xFF130A2A),
+                              ),
+                            ),
+                            Text(
+                              isRu ? "Действует 30 минут" : "30 minut möhleti bar",
+                              style: GoogleFonts.nunito(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF4B5563),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // Kalan süre rozeti
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFFE5E7EB),
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.04),
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.timer_outlined, color: Color(0xFF0F172A), size: 13),
+                            const SizedBox(width: 4),
+                            Text(
+                              reward.remainingFormatted,
+                              style: GoogleFonts.nunito(
+                                color: const Color(0xFF0F172A),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      // Kapatma/Aşağı katlama butonu
+                      GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _isLuckyRewardExpanded = false;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFF3F4F6),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF1F2937), size: 20),
+                        ),
+                      ),
                     ],
                   ),
+                  const SizedBox(height: 10),
+
+                  // Detaylı Açıklama Kutusu
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                    child: Text(
+                      details['desc']!,
+                      style: GoogleFonts.nunito(
+                        fontSize: 13,
+                        height: 1.45,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF111827),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Adım Adım Rehber
+                  Row(
+                    children: [
+                      _buildStepBadge(1, isRu ? "Ресторан" : "Restoran", Icons.storefront_rounded),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.arrow_forward_ios_rounded, size: 10, color: Color(0xFF9CA3AF)),
+                      const SizedBox(width: 6),
+                      _buildStepBadge(2, isRu ? "Корзина" : "Sebet", Icons.shopping_basket_rounded),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.arrow_forward_ios_rounded, size: 10, color: Color(0xFF9CA3AF)),
+                      const SizedBox(width: 6),
+                      _buildStepBadge(3, isRu ? "Авто-скидка" : "Awtomatiki", Icons.check_circle_rounded),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Restoran Seç ve Sipariş Ver Butonu (Mor)
+                  GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        _isLuckyRewardExpanded = false;
+                      });
+                      navProvider.setIndex(2); // Sargyt et / Restoranlar sekmesi
+                      _homeNavKey.currentState?.push(
+                        MaterialPageRoute(
+                          builder: (context) => AllRestaurantsPage(
+                            restaurants: _allRestaurants.isNotEmpty ? _allRestaurants : null,
+                            title: isRu ? "Выберите ресторан" : "Restoran saýlaň",
+                          ),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      width: double.infinity,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [
+                            Color(0xFF5D3EBC),
+                            Color(0xFF7C3AED),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF5D3EBC).withOpacity(0.32),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.restaurant_menu_rounded, color: Colors.white, size: 18),
+                          const SizedBox(width: 8),
+                          Text(
+                            isRu ? "Выбрать ресторан и заказать" : "Restoran saýlaň & Sargyt ediň",
+                            style: GoogleFonts.nunito(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : GestureDetector(
+              onTap: () {
+                setState(() {
+                  _isLuckyRewardExpanded = true;
+                });
+              },
+              child: Container(
+                margin: const EdgeInsets.fromLTRB(14, 6, 14, 4),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.08),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF5D3EBC),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.stars_rounded, color: Color(0xFFFFD500), size: 18),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            details['title']!,
+                            style: GoogleFonts.nunito(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13.5,
+                              color: const Color(0xFF130A2A),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isRu
+                                ? "Нажмите для подробного описания 👆"
+                                : "Doly maglumaty okamak üçin basyň 👆",
+                            style: GoogleFonts.nunito(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF1F2937),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: const Color(0xFFE5E7EB),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 3,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.timer_outlined, color: Color(0xFF0F172A), size: 13),
+                          const SizedBox(width: 4),
+                          Text(
+                            reward.remainingFormatted,
+                            style: GoogleFonts.nunito(
+                              color: const Color(0xFF0F172A),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF3F4F6),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.keyboard_arrow_up_rounded, color: Color(0xFF1F2937), size: 18),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildStepBadge(int stepNum, String title, IconData icon) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF3F4F6),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 12, color: const Color(0xFF5D3EBC)),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                title,
+                style: GoogleFonts.nunito(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF374151),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
         ),
       ),
-    ));
+    );
   }
 
   Widget _buildNavItem(int index, IconData activeIcon, IconData inactiveIcon, String label, int selectedIndex, NavigationProvider navProvider) {
@@ -368,89 +892,106 @@ class _MainScreenState extends State<MainScreen> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
-          if (index == 2 && selectedIndex == 2) {
-            _homeNavKey.currentState?.popUntil((route) => route.isFirst);
-            navProvider.triggerHomeReset();
+          if (selectedIndex == index) {
+            // Aktif sekmenin butonuna tekrar basıldığında iç içe açılmış sayfadan geri çık
+            final navKey = _getSelectedNavigatorKey(index);
+            if (navKey.currentState?.canPop() ?? false) {
+              navKey.currentState?.pop();
+            } else if (index == 2) {
+              _homeNavKey.currentState?.popUntil((route) => route.isFirst);
+              navProvider.triggerHomeReset();
+              AnalyticsService.trackScreen("Ana Sayfa", detail: "Ana vitrin & Restoranları geziyor");
+            }
           } else {
             navProvider.setIndex(index);
+            final titles = [
+              "Fırsatlar & Kampanyalar",
+              "Siparişlerim",
+              "Ana Sayfa",
+              "Sepetim",
+              "Profilim",
+            ];
+            final details = [
+              "Günün fırsatları ve indirimler sekmesinde",
+              "Geçmiş ve aktif siparişlerini inceliyor",
+              "Ana vitrinde restoranları inceliyor",
+              "Sepetindeki ürünleri kontrol ediyor",
+              "Profil ve kullanıcı ayarları sekmesinde",
+            ];
+            if (index >= 0 && index < titles.length) {
+              AnalyticsService.trackScreen(titles[index], detail: details[index]);
+            }
           }
         },
         child: Container(
           color: Colors.transparent,
           alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: 2),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Handle Cart Icon separately for animation
-            if (index == 3)
-              Consumer<CartProvider>(
-                builder: (context, cart, child) {
-                  final int itemCount = cart.items.fold(0, (sum, item) => sum + item.quantity);
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      AddToCartIcon(
-                        key: cartKey,
-                        icon: Icon(
+              SizedBox(
+                height: 26,
+                child: Center(
+                  child: index == 3
+                      ? Consumer<CartProvider>(
+                          builder: (context, cart, child) {
+                            final int itemCount = cart.items.fold(0, (sum, item) => sum + item.quantity);
+                            return Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                AddToCartIcon(
+                                  key: cartKey,
+                                  icon: Icon(
+                                    isSelected ? activeIcon : inactiveIcon,
+                                    color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFF0F172A),
+                                    size: 24,
+                                  ),
+                                  badgeOptions: const BadgeOptions(active: false),
+                                ),
+                                if (itemCount > 0)
+                                  Positioned(
+                                    right: -6,
+                                    top: -4,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.accent,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Text(
+                                        itemCount.toString(),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        )
+                      : Icon(
                           isSelected ? activeIcon : inactiveIcon,
-                          color: isSelected ? const Color(0xFF5D3EBC) : Colors.black87,
-                          size: 26,
+                          color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFF0F172A),
+                          size: 24,
                         ),
-                        badgeOptions: const BadgeOptions(active: false),
-                      ),
-                      if (itemCount > 0)
-                        Positioned(
-                          right: -4,
-                          top: -4,
-                          child: Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: const BoxDecoration(
-                              color: AppColors.accent,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              itemCount.toString(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              )
-            else if (index == 4)
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: isSelected ? const Color(0xFF5D3EBC).withOpacity(0.12) : Colors.transparent,
-                child: Icon(
-                  isSelected ? activeIcon : inactiveIcon,
-                  color: isSelected ? const Color(0xFF5D3EBC) : Colors.black87,
-                  size: 24,
                 ),
-              )
-            else
-              Icon(
-                isSelected ? activeIcon : inactiveIcon,
-                color: isSelected ? const Color(0xFF5D3EBC) : Colors.black87,
-                size: 26,
               ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                color: isSelected ? const Color(0xFF5D3EBC) : Colors.black54,
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.nunito(
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                  color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFF0F172A),
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -475,10 +1016,16 @@ class _MainScreenState extends State<MainScreen> {
         behavior: HitTestBehavior.opaque,
         onTap: () {
           if (selectedIndex == 2) {
-            _homeNavKey.currentState?.popUntil((route) => route.isFirst);
-            navProvider.triggerHomeReset();
+            if (_homeNavKey.currentState?.canPop() ?? false) {
+              _homeNavKey.currentState?.pop();
+            } else {
+              _homeNavKey.currentState?.popUntil((route) => route.isFirst);
+              navProvider.triggerHomeReset();
+            }
+            AnalyticsService.trackScreen("Ana Sayfa", detail: "Ana vitrin & Restoranları geziyor");
           } else {
             navProvider.setIndex(2);
+            AnalyticsService.trackScreen("Ana Sayfa", detail: "Ana vitrin & Restoranları geziyor");
           }
         },
         child: Container(
@@ -489,31 +1036,97 @@ class _MainScreenState extends State<MainScreen> {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFD700),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFFD700).withOpacity(0.4),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
+              SizedBox(
+                height: 36,
+                child: OverflowBox(
+                  maxHeight: 74,
+                  maxWidth: 74,
+                  alignment: Alignment.topCenter,
+                  child: Stack(
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.none,
+                    children: [
+                      // 1. Arkadan geçen düz beyazlığın butonun üstüne kadar kaplanması (Beyaz kavisli zemin - çizgisiz)
+                      Transform.translate(
+                        offset: const Offset(0, -15),
+                        child: Container(
+                          width: 58,
+                          height: 35,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(29),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.04),
+                                blurRadius: 6,
+                                offset: const Offset(0, -2),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // 2. Buz gibi ışıltılı kompakt sarı buton
+                      Transform.translate(
+                        offset: const Offset(0, -11),
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0xFFFFF380), // Buz gibi kristal sarı parlaklığı
+                                Color(0xFFFFD500), // Canlı altın sarısı
+                                Color(0xFFFFB800), // Zengin amber alt ton
+                              ],
+                            ),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              width: 1.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFFFD500).withValues(alpha: 0.45),
+                                blurRadius: 14,
+                                spreadRadius: 1,
+                                offset: const Offset(0, 3),
+                              ),
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.08),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(4.0),
+                              child: Image.asset(
+                                'assets/images/nav_courier_3d.png',
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: const Icon(Icons.delivery_dining, color: Colors.black, size: 28),
               ),
               const SizedBox(height: 3),
               Text(
                 langProvider.translate('nav_order_now'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFFB8860B),
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.2,
+                  color: const Color(0xFF0F172A),
                 ),
               ),
             ],
@@ -529,15 +1142,7 @@ class _MainScreenState extends State<MainScreen> {
       child: Navigator(
         key: key,
         observers: [
-          if (key == _homeNavKey) _HomeNavigatorObserver(
-            onRouteChanged: (isRoot) {
-              if (_isHomeRoot != isRoot) {
-                setState(() {
-                  _isHomeRoot = isRoot;
-                });
-              }
-            },
-          ),
+          if (key == _homeNavKey) _homeObserver,
         ],
         onGenerateRoute: (settings) => MaterialPageRoute(
           builder: (context) => page,

@@ -18,127 +18,137 @@ class PromoSceneData {
     required this.title,
     required this.subtitle,
     required this.imagePath,
-    required this.ctaText,
+    this.ctaText = "",
     required this.gradientColors,
-    required this.floatingEmojis,
+    this.floatingEmojis = const [],
   });
 }
 
 const List<PromoSceneData> kDefaultPromoScenes = [
-  // 1. BURGER RESTORAN
+  // 1. BURGER
   PromoSceneData(
-    tag: "🍔 BURGER HOUSE",
-    title: "Gelsin-de\nmugt gelen burger\nsargyt et!",
-    subtitle: "100% arassa et, erän peýnir bilen",
-    imagePath: "assets/images/hamburger.png",
-    ctaText: "Burger Sargyt Et",
-    gradientColors: [Color(0xFF2B0F6B), Color(0xFF4A1E8C), Color(0xFF1E0B4B)],
-    floatingEmojis: ["🍔", "✨", "🧀"],
+    tag: "✨ GURMAN BURGERLER",
+    title: "Aşgabadyň Iň Şireli\nGurman Burgerleri",
+    subtitle: "100% arassa sygyr eti, erän peýnir bilen",
+    imagePath: "assets/images/banner_burger_hd_faded.png",
+    gradientColors: [Color(0xFF1E0A45), Color(0xFF38157A), Color(0xFF561F99)],
+    floatingEmojis: ["🍔", "✨"],
   ),
 
-  // 2. PIZZA RESTORAN
+  // 2. PIZZA
   PromoSceneData(
-    tag: "🍕 DOMINO'S PIZZA",
-    title: "Gelsin-de\nbol peýnirli pizza\nsargyt et!",
-    subtitle: "Inçejik hamyry, bol mozarella",
-    imagePath: "assets/images/pizzaze.png",
-    ctaText: "Pizza Sargyt Et",
-    gradientColors: [Color(0xFF5A1212), Color(0xFF8B1E1E), Color(0xFF2B0F6B)],
-    floatingEmojis: ["🍕", "🔥", "✨"],
+    tag: "🍕 İTALÝAN USULY",
+    title: "Gyzgyn Çykan\nBol Mozarella Pizza",
+    subtitle: "Inçejik hamyry, peçden täzeje lezzet",
+    imagePath: "assets/images/banner_pizza_hd_faded.png",
+    gradientColors: [Color(0xFF3B0D18), Color(0xFF6B152B), Color(0xFF8B1E38)],
+    floatingEmojis: ["🍕", "🔥"],
   ),
 
-  // 3. DÖNER RESTORAN
+  // 3. KEBAP & MANGAL
+  PromoSceneData(
+    tag: "🔥 MANGAL & KEBAP",
+    title: "Kömürde Çişlenen\nYssy Kebap & Şaşlyk",
+    subtitle: "Lüle kebap, basdyrma we etli tamdyr çörek",
+    imagePath: "assets/images/banner_kebap_hd_faded.png",
+    gradientColors: [Color(0xFF2C130B), Color(0xFF4E2012), Color(0xFF702F1A)],
+    floatingEmojis: ["🍢", "🔥"],
+  ),
+
+  // 4. DÖNER
   PromoSceneData(
     tag: "🌯 HATAY DÖNER",
-    title: "Gelsin-de\nyörite sously döner\nsargyt et!",
-    subtitle: "Fransuz hamyrynda lüle lezzeti",
-    imagePath: "assets/images/frans_doneri.png",
-    ctaText: "Döner Sargyt Et",
-    gradientColors: [Color(0xFF4A102F), Color(0xFF7A1B48), Color(0xFF2B0F6B)],
-    floatingEmojis: ["🌯", "🔥", "✨"],
+    title: "Ýörite Sously\nMeşhur Hatay Döner",
+    subtitle: "Fransuz bagetinde lüle we gyzgyn sous",
+    imagePath: "assets/images/banner_doner_hd_faded.png",
+    gradientColors: [Color(0xFF360C38), Color(0xFF5A145C), Color(0xFF7E1C82)],
+    floatingEmojis: ["🌯", "✨"],
   ),
 
-  // 4. KEBAP & MANGAL
+  // 5. MILLI TAGAMLAR / PLOV
   PromoSceneData(
-    tag: "🍢 MANGAL & KEBAP",
-    title: "Gelsin-de\nkömürde bişen kebap\nsargyt et!",
-    subtitle: "Yssy lüle, şaşlyk we etli çörek",
-    imagePath: "assets/images/kepapze.png",
-    ctaText: "Kebap Sargyt Et",
-    gradientColors: [Color(0xFF381B11), Color(0xFF5D2A18), Color(0xFF2B0F6B)],
-    floatingEmojis: ["🍢", "🥩", "🔥"],
+    tag: "👑 MILLI TAGAMLAR",
+    title: "Toý Aşy & Milli\nÝakymly Naharlar",
+    subtitle: "Tamdyr çörek, dograma we milli lezzetler",
+    imagePath: "assets/images/banner_plov_hd_faded.png",
+    gradientColors: [Color(0xFF0A2B1D), Color(0xFF134E38), Color(0xFF1B6B4D)],
+    floatingEmojis: ["🥘", "👑"],
   ),
 
-  // 5. FAST FOOD & GAMBURGER
+  // 6. GELSIN SU
   PromoSceneData(
-    tag: "👑 MEGA KOMBO",
-    title: "Gelsin-de\ndoly porsion gamburger\nsargyt et!",
-    subtitle: "Çıtır kartoşka we salkyn içgi bilen",
-    imagePath: "assets/images/balkan_gamburger.png",
-    ctaText: "Kombo Sargyt Et",
-    gradientColors: [Color(0xFF1B2A4A), Color(0xFF2B0F6B), Color(0xFF0F1E36)],
-    floatingEmojis: ["🍟", "🍔", "💛"],
+    tag: "💧 ARASSA SUW (20 LT)",
+    title: "Tebigy Çeşme Suwy\nGapyňyza Çenli Mugt",
+    subtitle: "Laboratoriýa barlagyndan geçen arassa suw",
+    imagePath: "assets/images/clean_ill_su.png",
+    gradientColors: [Color(0xFF072740), Color(0xFF0C426E), Color(0xFF115E9B)],
+    floatingEmojis: ["💧", "✨"],
   ),
 ];
 
 const List<PromoSceneData> kDefaultPromoScenesRu = [
-  // 1. BURGER RESTORAN
+  // 1. BURGER
   PromoSceneData(
-    tag: "🍔 BURGER HOUSE",
-    title: "В Gelsin\nзакажи сочный\nбургер с доставкой!",
-    subtitle: "100% свежее мясо с нежным сыром",
-    imagePath: "assets/images/hamburger.png",
-    ctaText: "Заказать бургер",
-    gradientColors: [Color(0xFF2B0F6B), Color(0xFF4A1E8C), Color(0xFF1E0B4B)],
-    floatingEmojis: ["🍔", "✨", "🧀"],
+    tag: "✨ GOURMET BURGERS",
+    title: "Самые сочные\nбургеры Ашхабада",
+    subtitle: "100% отборное мясо, тающий сыр",
+    imagePath: "assets/images/banner_burger_hd_faded.png",
+    gradientColors: [Color(0xFF1E0A45), Color(0xFF38157A), Color(0xFF561F99)],
+    floatingEmojis: ["🍔", "✨"],
   ),
 
-  // 2. PIZZA RESTORAN
+  // 2. PIZZA
   PromoSceneData(
-    tag: "🍕 DOMINO'S PIZZA",
-    title: "В Gelsin\nзакажи горячую\nпиццу с сыром!",
-    subtitle: "Тонкое тесто, много моцареллы",
-    imagePath: "assets/images/pizzaze.png",
-    ctaText: "Заказать пиццу",
-    gradientColors: [Color(0xFF5A1212), Color(0xFF8B1E1E), Color(0xFF2B0F6B)],
-    floatingEmojis: ["🍕", "🔥", "✨"],
+    tag: "🍕 ИТАЛЬЯНСКАЯ ПИЦЦА",
+    title: "Горячая пицца\nс сочной моцареллой",
+    subtitle: "Тонкое хрустящее тесто прямо из печи",
+    imagePath: "assets/images/banner_pizza_hd_faded.png",
+    gradientColors: [Color(0xFF3B0D18), Color(0xFF6B152B), Color(0xFF8B1E38)],
+    floatingEmojis: ["🍕", "🔥"],
   ),
 
-  // 3. DÖNER RESTORAN
+  // 3. KEBAP
   PromoSceneData(
-    tag: "🌯 HATAY DÖNER",
-    title: "В Gelsin\nзакажи донер\nс соусом и мясом!",
-    subtitle: "Во французском багете с люля-кебабом",
-    imagePath: "assets/images/frans_doneri.png",
-    ctaText: "Заказать донер",
-    gradientColors: [Color(0xFF4A102F), Color(0xFF7A1B48), Color(0xFF2B0F6B)],
-    floatingEmojis: ["🌯", "🔥", "✨"],
+    tag: "🔥 ШАШЛЫК НА УГЛЯХ",
+    title: "Ароматный шашлык\nи сочный люля-кебаб",
+    subtitle: "Свежее мясо, маринованный лук и лепешки",
+    imagePath: "assets/images/banner_kebap_hd_faded.png",
+    gradientColors: [Color(0xFF2C130B), Color(0xFF4E2012), Color(0xFF702F1A)],
+    floatingEmojis: ["🍢", "🔥"],
   ),
 
-  // 4. KEBAP & MANGAL
+  // 4. DONER
   PromoSceneData(
-    tag: "🍢 МАНГАЛ И КЕБАБ",
-    title: "В Gelsin\nзакажи кебаб\nна углях!",
-    subtitle: "Горячий люля, шашлык и свежий хлеб",
-    imagePath: "assets/images/kepapze.png",
-    ctaText: "Заказать кебаб",
-    gradientColors: [Color(0xFF381B11), Color(0xFF5D2A18), Color(0xFF2B0F6B)],
-    floatingEmojis: ["🍢", "🥩", "🔥"],
+    tag: "🌯 ДОНЕР ПО-ХАТАЙСКИ",
+    title: "Специальный донер\nс фирменным соусом",
+    subtitle: "Хрустящий багет, сочное мясо и овощи",
+    imagePath: "assets/images/banner_doner_hd_faded.png",
+    gradientColors: [Color(0xFF360C38), Color(0xFF5A145C), Color(0xFF7E1C82)],
+    floatingEmojis: ["🌯", "✨"],
   ),
 
-  // 5. FAST FOOD & GAMBURGER
+  // 5. PLOV
   PromoSceneData(
-    tag: "👑 МЕГА КОМБО",
-    title: "В Gelsin\nзакажи комбо\nс бургером!",
-    subtitle: "С хрустящей картошкой и напитком",
-    imagePath: "assets/images/balkan_gamburger.png",
-    ctaText: "Заказать комбо",
-    gradientColors: [Color(0xFF1B2A4A), Color(0xFF2B0F6B), Color(0xFF0F1E36)],
-    floatingEmojis: ["🍟", "🍔", "💛"],
+    tag: "👑 НАЦИОНАЛЬНАЯ КУХНЯ",
+    title: "Праздничный плов\nи восточные блюда",
+    subtitle: "Традиционные рецепты с быстрой доставкой",
+    imagePath: "assets/images/banner_plov_hd_faded.png",
+    gradientColors: [Color(0xFF0A2B1D), Color(0xFF134E38), Color(0xFF1B6B4D)],
+    floatingEmojis: ["🥘", "👑"],
+  ),
+
+  // 6. SU
+  PromoSceneData(
+    tag: "💧 ВОДА (20 Л)",
+    title: "Чистая природная\nвода прямо к двери",
+    subtitle: "Быстрая и бесплатная доставка баллонов",
+    imagePath: "assets/images/clean_ill_su.png",
+    gradientColors: [Color(0xFF072740), Color(0xFF0C426E), Color(0xFF115E9B)],
+    floatingEmojis: ["💧", "✨"],
   ),
 ];
 
-class PromoSingleBannerCard extends StatefulWidget {
+class PromoSingleBannerCard extends StatelessWidget {
   final PromoSceneData scene;
   final double height;
   final EdgeInsetsGeometry? margin;
@@ -149,7 +159,7 @@ class PromoSingleBannerCard extends StatefulWidget {
   const PromoSingleBannerCard({
     super.key,
     required this.scene,
-    this.height = 180,
+    this.height = 165,
     this.margin,
     this.borderRadius,
     this.border,
@@ -157,47 +167,23 @@ class PromoSingleBannerCard extends StatefulWidget {
   });
 
   @override
-  State<PromoSingleBannerCard> createState() => _PromoSingleBannerCardState();
-}
-
-class _PromoSingleBannerCardState extends State<PromoSingleBannerCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _floatingController;
-  late Animation<double> _hoverAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _floatingController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2000),
-    )..repeat(reverse: true);
-
-    _hoverAnimation = Tween<double>(begin: -5.0, end: 5.0).animate(
-      CurvedAnimation(parent: _floatingController, curve: Curves.easeInOutSine),
-    );
-  }
-
-  @override
-  void dispose() {
-    _floatingController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final scene = widget.scene;
-    final radius = widget.borderRadius ?? BorderRadius.circular(16);
-    final border = widget.border ?? Border.all(color: Colors.white, width: 2);
-    final margin = widget.margin ?? const EdgeInsets.only(left: 4, right: 4, top: 10, bottom: 0);
+    final radius = borderRadius ?? BorderRadius.circular(20);
+    final effectiveMargin = margin ?? const EdgeInsets.symmetric(horizontal: 5, vertical: 2);
+    final isRu = context.watch<LanguageProvider>().isRu;
+    final isFadedImage = scene.imagePath.contains('faded');
 
     return Container(
       width: double.infinity,
-      height: widget.height,
-      margin: margin,
+      height: height,
+      margin: effectiveMargin,
       decoration: BoxDecoration(
         borderRadius: radius,
-        border: border,
+        border: border ??
+            Border.all(
+              color: Colors.white.withValues(alpha: 0.16),
+              width: 1.0,
+            ),
         gradient: LinearGradient(
           colors: scene.gradientColors,
           begin: Alignment.topLeft,
@@ -205,187 +191,199 @@ class _PromoSingleBannerCardState extends State<PromoSingleBannerCard>
         ),
         boxShadow: [
           BoxShadow(
-            color: scene.gradientColors.first.withValues(alpha: 0.35),
-            blurRadius: 15,
-            offset: const Offset(0, 6),
+            color: scene.gradientColors.first.withValues(alpha: 0.38),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: Stack(
-          children: [
-            // 1. Ambient Glow
-            Positioned(
-              right: -25,
-              bottom: -25,
-              child: Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFFFFD500).withValues(alpha: 0.12),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () {
+              if (onOrderTap != null) {
+                onOrderTap!();
+              } else {
+                context.read<NavigationProvider>().switchToHomeWithAllProducts();
+              }
+            },
+            child: Stack(
+              children: [
+                // 1. Subtle Ambient Glow
+                Positioned(
+                  top: -24,
+                  left: -20,
+                  child: Container(
+                    width: 110,
+                    height: 110,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
+                  ),
                 ),
-              ),
-            ),
 
-            // 2. Floating Emojis
-            ...List.generate(scene.floatingEmojis.length, (index) {
-              final emoji = scene.floatingEmojis[index];
-              return AnimatedBuilder(
-                animation: _floatingController,
-                builder: (context, child) {
-                  double top = 20.0 + (index * 40) + (_hoverAnimation.value * (index % 2 == 0 ? 1 : -1));
-                  double right = 15.0 + (index * 32) + (_hoverAnimation.value * 0.5);
+                // 2. Right-side Food Image (HD faded for gourmet visual)
+                if (isFadedImage)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: 175,
+                    child: Image.asset(
+                      scene.imagePath,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.centerRight,
+                      filterQuality: FilterQuality.high,
+                    ),
+                  )
+                else
+                  Positioned(
+                    right: 12,
+                    top: 12,
+                    bottom: 12,
+                    width: 115,
+                    child: Image.asset(
+                      scene.imagePath,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                    ),
+                  ),
+
+                // 3. Floating subtle Emojis
+                ...List.generate(scene.floatingEmojis.length, (index) {
+                  final emoji = scene.floatingEmojis[index];
+                  final double top = 12.0 + (index * 36);
+                  final double right = (isFadedImage ? 165.0 : 120.0) + (index * 20);
                   return Positioned(
                     top: top,
                     right: right,
                     child: IgnorePointer(
                       child: Opacity(
-                        opacity: 0.7,
+                        opacity: 0.45,
                         child: Text(
                           emoji,
-                          style: const TextStyle(fontSize: 16),
+                          style: const TextStyle(fontSize: 13),
                         ),
                       ),
                     ),
                   );
-                },
-              );
-            }),
+                }),
 
-            // 3. Card Content
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Tag Pill
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFD500),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      scene.tag,
-                      style: GoogleFonts.inter(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
-                        color: const Color(0xFF2B0F6B),
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 6),
-
-                  // Headline & Image
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                // 4. Left Content: Frosted Badge, Title, Subtitle, Sleek glass action pill
+                Positioned.fill(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Left: Headline & Button
-                        Expanded(
-                          flex: 12,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                scene.title,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                  height: 1.18,
-                                  shadows: [
-                                    Shadow(
-                                      color: Colors.black.withValues(alpha: 0.45),
-                                      blurRadius: 6,
-                                      offset: const Offset(0, 1.5),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              // CTA Button
-                              InkWell(
-                                onTap: () {
-                                  if (widget.onOrderTap != null) {
-                                    widget.onOrderTap!();
-                                  } else {
-                                    context.read<NavigationProvider>().switchToHomeWithAllProducts();
-                                  }
-                                },
-                                borderRadius: BorderRadius.circular(16),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFFD500),
-                                    borderRadius: BorderRadius.circular(16),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.2),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.delivery_dining_rounded,
-                                        size: 15,
-                                        color: Color(0xFF2B0F6B),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        scene.ctaText,
-                                        style: GoogleFonts.inter(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w900,
-                                          color: const Color(0xFF2B0F6B),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
+                        // Frosted Glass Badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.28),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Text(
+                            scene.tag,
+                            style: GoogleFonts.nunito(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: 0.3,
+                            ),
                           ),
                         ),
 
-                        // Right: Floating Food Image
-                        Expanded(
-                          flex: 11,
-                          child: AnimatedBuilder(
-                            animation: _floatingController,
-                            builder: (context, child) {
-                              return Transform.translate(
-                                offset: Offset(0, _hoverAnimation.value),
-                                child: Container(
-                                  alignment: Alignment.center,
-                                  child: Image.asset(
-                                    scene.imagePath,
-                                    fit: BoxFit.contain,
-                                    height: 120,
-                                  ),
+                        const Spacer(),
+
+                        // Headline
+                        SizedBox(
+                          width: 185,
+                          child: Text(
+                            scene.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.nunito(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              height: 1.15,
+                              shadows: [
+                                Shadow(
+                                  color: Colors.black.withValues(alpha: 0.45),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 1.5),
                                 ),
-                              );
-                            },
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 4),
+
+                        // Subtitle
+                        SizedBox(
+                          width: 180,
+                          child: Text(
+                            scene.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.nunito(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ),
+
+                        const Spacer(),
+
+                        // Sleek frosted action chip (replaces clunky yellow button)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.3),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                isRu ? "Смотреть меню" : "Menýuny gör",
+                                style: GoogleFonts.nunito(
+                                  fontSize: 10.0,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 11,
+                                color: Colors.white,
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -401,7 +399,7 @@ class PromoCommercialBanner extends StatelessWidget {
 
   const PromoCommercialBanner({
     super.key,
-    this.height = 180,
+    this.height = 165,
     this.margin,
     this.borderRadius,
     this.border,

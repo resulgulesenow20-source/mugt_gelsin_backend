@@ -77,7 +77,7 @@ class _TickerAnnouncementBarState extends State<TickerAnnouncementBar> {
               Expanded(
                 child: Text(
                   announcement.text,
-                  style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                  style: GoogleFonts.nunito(fontWeight: FontWeight.w600, fontSize: 13),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -178,7 +178,7 @@ class _TickerAnnouncementBarState extends State<TickerAnnouncementBar> {
                         current.text,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
+                        style: GoogleFonts.nunito(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                           color: const Color(0xFF2B0F6B),
