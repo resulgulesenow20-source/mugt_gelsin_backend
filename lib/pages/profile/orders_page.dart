@@ -777,6 +777,36 @@ class _OrderCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (order.status == OrderStatus.cancelled && order.cancelReason != null && order.cancelReason!.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFFECACA), width: 0.8),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline_rounded, color: Color(0xFFDC2626), size: 14),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        "${isRu ? 'Причина:' : (isTr ? 'İptal Nedeni:' : 'Sebäp:')} ${order.cancelReason!}",
+                        style: GoogleFonts.nunito(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF991B1B),
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if ((order.earnedReward ?? 0) > 0 || order.totalPrice >= 100.0) ...[
               const SizedBox(height: 8),
               Row(
