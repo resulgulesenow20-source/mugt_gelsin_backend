@@ -129,7 +129,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
         statusBarBrightness: Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFF531ABF),
+        backgroundColor: const Color(0xFFF6F7FA),
         body: StreamBuilder<OrderModel?>(
           stream: context.read<OrderTrackingProvider>().trackOrder(widget.orderId),
           builder: (context, snapshot) {
@@ -147,72 +147,13 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
 
             return Column(
               children: [
-                // Top Purple Brand Bar (covers status bar seamlessly and displays back button, logo, and support)
+                // Top Purple Status Bar (pilin ve saatin olduğu yerdeki morluk aynen durur)
                 Container(
+                  height: MediaQuery.of(context).padding.top,
                   color: const Color(0xFF531ABF),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-                      child: SizedBox(
-                        height: 38,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Positioned(
-                              left: 0,
-                              child: InkWell(
-                                onTap: () => Navigator.pop(context),
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.15),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
-                                ),
-                              ),
-                            ),
-                            Center(
-                              child: Text(
-                                "gelsin",
-                                style: GoogleFonts.nunito(
-                                  color: const Color(0xFFFFD500),
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              right: 0,
-                              child: InkWell(
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(builder: (context) => const LiveSupportPage()),
-                                  );
-                                },
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.15),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.headset_mic_rounded, color: Colors.white, size: 20),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
                 ),
 
-                // Main body content (Map + Card)
+                // Main body content (Map + Floating Buttons + Card)
                 Expanded(
                   child: Stack(
                     children: [
@@ -256,15 +197,15 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                               right: 0,
                               child: Center(
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
                                   decoration: BoxDecoration(
                                     color: order.status == OrderStatus.cancelled ? const Color(0xFFDC2626) : const Color(0xFF5D3EBC),
-                                    borderRadius: BorderRadius.circular(20),
+                                    borderRadius: BorderRadius.circular(18),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: (order.status == OrderStatus.cancelled ? const Color(0xFFDC2626) : const Color(0xFF5D3EBC)).withOpacity(0.35),
+                                        color: (order.status == OrderStatus.cancelled ? const Color(0xFFDC2626) : const Color(0xFF5D3EBC)).withValues(alpha: 0.35),
                                         blurRadius: 10,
-                                        offset: const Offset(0, 5),
+                                        offset: const Offset(0, 4),
                                       )
                                     ],
                                   ),
@@ -273,21 +214,22 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                     children: [
                                       Text(
                                         _getStatusTitle(order.status, langProvider),
-                                        style: const TextStyle(
+                                        style: GoogleFonts.nunito(
                                           color: Colors.white,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 18,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 16,
                                         ),
                                       ),
-                                      const SizedBox(height: 4),
+                                      const SizedBox(height: 2),
                                       Text(
                                         (order.status == OrderStatus.cancelled && order.cancelReason != null && order.cancelReason!.trim().isNotEmpty)
                                             ? order.cancelReason!
                                             : _getStatusSubtitle(order.status, langProvider, order.courierName),
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 12,
+                                        style: GoogleFonts.nunito(
+                                          color: Colors.white.withValues(alpha: 0.9),
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w500,
                                         ),
                                       ),
                                     ],
@@ -296,6 +238,61 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                               ),
                             ),
                           ],
+                        ),
+                      ),
+
+                      // Floating Back Button (Top Left over Map)
+                      Positioned(
+                        top: 12,
+                        left: 14,
+                        child: InkWell(
+                          onTap: () => Navigator.pop(context),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.14),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF1E0A45), size: 18),
+                          ),
+                        ),
+                      ),
+
+                      // Floating Support Button (Top Right over Map)
+                      Positioned(
+                        top: 12,
+                        right: 14,
+                        child: InkWell(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const LiveSupportPage()),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.14),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(Icons.headset_mic_rounded, color: Color(0xFF5D3EBC), size: 20),
+                          ),
                         ),
                       ),
 
@@ -428,20 +425,18 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      fontFamily: 'Nunito',
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: Color(0xFF1E0A45),
+                    style: GoogleFonts.nunito(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14.5,
+                      color: const Color(0xFF1E0A45),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      fontFamily: 'Nunito',
+                    style: GoogleFonts.nunito(
                       fontSize: 12,
-                      color: Color(0xFF6B7280),
+                      color: const Color(0xFF6B7280),
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -548,24 +543,24 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             ],
           ),
         ),
-        // Re-center button on top right of map
+        // Re-center button on top right of map (stacked cleanly below support button)
         Positioned(
-          top: 10,
-          right: 12,
+          top: 56,
+          right: 14,
           child: InkWell(
             onTap: () {
               _mapController.move(position, 16.0);
             },
             borderRadius: BorderRadius.circular(16),
             child: Container(
-              padding: const EdgeInsets.all(7),
+              padding: const EdgeInsets.all(7.5),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.92),
+                color: Colors.white,
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
-                    blurRadius: 6,
+                    color: Colors.black.withValues(alpha: 0.14),
+                    blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
                 ],
@@ -762,20 +757,19 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   children: [
                     Text(
                       "${isRu ? 'Заказ № #' : (isTm ? 'Sargyt № #' : 'Sipariş No #')}${order.id.length >= 5 ? order.id.substring(0, 5).toUpperCase() : order.id.toUpperCase()}",
-                      style: const TextStyle(
-                        fontFamily: 'Nunito',
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        color: Color(0xFF1E0A45),
+                      style: GoogleFonts.nunito(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14.5,
+                        color: const Color(0xFF1E0A45),
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       DateFormat('dd/MM/yyyy • HH:mm').format(order.timestamp),
-                      style: const TextStyle(
-                        fontFamily: 'Nunito',
+                      style: GoogleFonts.nunito(
                         color: Colors.black54,
-                        fontSize: 12,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
@@ -801,10 +795,9 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                     const SizedBox(width: 5),
                     Text(
                       badgeText,
-                      style: TextStyle(
-                        fontFamily: 'Nunito',
+                      style: GoogleFonts.nunito(
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: badgeTextColor,
                       ),
                     ),
@@ -822,13 +815,13 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
           Row(
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: etaBgColor,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(etaIcon, color: etaIconColor, size: 26),
+                child: Icon(etaIcon, color: etaIconColor, size: 23),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -837,11 +830,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   children: [
                     Text(
                       etaTitle,
-                      style: const TextStyle(
-                        fontFamily: 'Nunito',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF6B7280),
+                      style: GoogleFonts.nunito(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF6B7280),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -851,24 +843,22 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                       children: [
                         Text(
                           etaValue,
-                          style: const TextStyle(
-                            fontFamily: 'Nunito',
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF1E0A45),
-                            letterSpacing: -0.5,
+                          style: GoogleFonts.nunito(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1E0A45),
+                            letterSpacing: -0.2,
                           ),
                         ),
                         if (order.status != OrderStatus.delivered && order.status != OrderStatus.cancelled) ...[
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 7),
                           Flexible(
                             child: Text(
                               "($etaWindow)",
-                              style: const TextStyle(
-                                fontFamily: 'Nunito',
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF5D3EBC),
+                              style: GoogleFonts.nunito(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: const Color(0xFF5D3EBC),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -905,10 +895,9 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                 Expanded(
                   child: Text(
                     _getStatusSubtitle(order.status, langProvider, order.courierName),
-                    style: TextStyle(
-                      fontFamily: 'Nunito',
+                    style: GoogleFonts.nunito(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: statusBoxTextColor,
                       height: 1.35,
                     ),
@@ -945,11 +934,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                       const SizedBox(width: 8),
                       Text(
                         isRu ? "Причина отмены рестораном:" : (isTm ? "Restoranyň ýatyrmak sebäbi:" : "Restoran İptal Gerekçesi:"),
-                        style: const TextStyle(
-                          fontFamily: 'Nunito',
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                          color: Color(0xFF991B1B),
+                        style: GoogleFonts.nunito(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
+                          color: const Color(0xFF991B1B),
                         ),
                       ),
                     ],
@@ -959,11 +947,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                     padding: const EdgeInsets.only(left: 30),
                     child: Text(
                       order.cancelReason!,
-                      style: const TextStyle(
-                        fontFamily: 'Nunito',
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                        color: Color(0xFF7F1D1D),
+                      style: GoogleFonts.nunito(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: const Color(0xFF7F1D1D),
                         height: 1.35,
                       ),
                     ),
@@ -1060,10 +1047,9 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                           child: Text(
                             steps[i]['title'] as String,
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'Nunito',
-                              fontSize: 12,
-                              fontWeight: i <= currentStepIndex ? FontWeight.w800 : FontWeight.w600,
+                            style: GoogleFonts.nunito(
+                              fontSize: 11.5,
+                              fontWeight: i <= currentStepIndex ? FontWeight.w600 : FontWeight.w500,
                               color: i <= currentStepIndex
                                   ? const Color(0xFF1E0A45)
                                   : const Color(0xFF9CA3AF),
@@ -1073,10 +1059,9 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                         const SizedBox(height: 3),
                         Text(
                           steps[i]['time'] as String,
-                          style: TextStyle(
-                            fontFamily: 'Nunito',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                          style: GoogleFonts.nunito(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w500,
                             color: i <= currentStepIndex
                                 ? const Color(0xFF5D3EBC)
                                 : const Color(0xFFD1D5DB),
@@ -1211,11 +1196,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
-                    fontFamily: 'Nunito',
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: Color(0xFF1E0A45),
+                  style: GoogleFonts.nunito(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14.5,
+                    color: const Color(0xFF1E0A45),
                   ),
                 ),
               ),
@@ -1224,11 +1208,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
           const SizedBox(height: 12),
           Text(
             fullAddress,
-            style: const TextStyle(
-              fontFamily: 'Nunito',
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-              color: Color(0xFF1F2937),
+            style: GoogleFonts.nunito(
+              fontWeight: FontWeight.w500,
+              fontSize: 13.5,
+              color: const Color(0xFF1F2937),
               height: 1.4,
             ),
           ),
@@ -1236,11 +1219,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             const SizedBox(height: 6),
             Text(
               extraDetails.join(" • "),
-              style: const TextStyle(
-                fontFamily: 'Nunito',
+              style: GoogleFonts.nunito(
                 fontWeight: FontWeight.w500,
-                fontSize: 12.5,
-                color: Color(0xFF6B7280),
+                fontSize: 12,
+                color: const Color(0xFF6B7280),
               ),
             ),
           ],
@@ -1261,11 +1243,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   Expanded(
                     child: Text(
                       "$noteTitle: ${order.note!.trim()}",
-                      style: const TextStyle(
-                        fontFamily: 'Nunito',
+                      style: GoogleFonts.nunito(
                         fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF92400E),
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF92400E),
                       ),
                     ),
                   ),
@@ -1322,20 +1303,18 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   children: [
                     Text(
                       itemsTitle,
-                      style: const TextStyle(
-                        fontFamily: 'Nunito',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF6B7280),
+                      style: GoogleFonts.nunito(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF6B7280),
                       ),
                     ),
                     Text(
                       restName,
-                      style: const TextStyle(
-                        fontFamily: 'Nunito',
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        color: Color(0xFF1E0A45),
+                      style: GoogleFonts.nunito(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14.5,
+                        color: const Color(0xFF1E0A45),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1355,7 +1334,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 isRu ? "Детали заказа уточняются" : (isTm ? "Sargydyň düzümi taýynlanýar" : "Sipariş içeriği hazırlanıyor"),
-                style: const TextStyle(color: Colors.black54, fontSize: 13),
+                style: GoogleFonts.nunito(color: Colors.black54, fontSize: 13, fontWeight: FontWeight.w500),
               ),
             )
           else
@@ -1381,11 +1360,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                       ),
                       child: Text(
                         "${item.quantity}x",
-                        style: const TextStyle(
-                          fontFamily: 'Nunito',
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12.5,
-                          color: Color(0xFF5D3EBC),
+                        style: GoogleFonts.nunito(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                          color: const Color(0xFF5D3EBC),
                         ),
                       ),
                     ),
@@ -1397,11 +1375,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                         children: [
                           Text(
                             item.name,
-                            style: const TextStyle(
-                              fontFamily: 'Nunito',
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.5,
-                              color: Color(0xFF1F2937),
+                            style: GoogleFonts.nunito(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                              color: const Color(0xFF1F2937),
                             ),
                           ),
                           if (item.note != null && item.note!.trim().isNotEmpty)
@@ -1409,11 +1386,11 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                               padding: const EdgeInsets.only(top: 2),
                               child: Text(
                                 "(${item.note!.trim()})",
-                                style: const TextStyle(
-                                  fontFamily: 'Nunito',
+                                style: GoogleFonts.nunito(
                                   fontSize: 11.5,
-                                  color: Color(0xFF6B7280),
+                                  color: const Color(0xFF6B7280),
                                   fontStyle: FontStyle.italic,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ),
@@ -1424,11 +1401,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                     // Price
                     Text(
                       "${itemTotal.toStringAsFixed(itemTotal % 1 == 0 ? 0 : 1)} TMT",
-                      style: const TextStyle(
-                        fontFamily: 'Nunito',
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
-                        color: Color(0xFF111827),
+                      style: GoogleFonts.nunito(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: const Color(0xFF111827),
                       ),
                     ),
                   ],
@@ -1498,11 +1474,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
               const SizedBox(width: 10),
               Text(
                 billTitle,
-                style: const TextStyle(
-                  fontFamily: 'Nunito',
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
-                  color: Color(0xFF1E0A45),
+                style: GoogleFonts.nunito(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14.5,
+                  color: const Color(0xFF1E0A45),
                 ),
               ),
             ],
@@ -1519,7 +1494,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             children: [
               Text(
                 deliveryLabel,
-                style: const TextStyle(fontFamily: 'Nunito', fontSize: 13, color: Color(0xFF4B5563)),
+                style: GoogleFonts.nunito(fontSize: 12.5, color: const Color(0xFF4B5563), fontWeight: FontWeight.w500),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -1529,11 +1504,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                 ),
                 child: Text(
                   freeDeliveryText,
-                  style: const TextStyle(
-                    fontFamily: 'Nunito',
+                  style: GoogleFonts.nunito(
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF15803D),
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF15803D),
                   ),
                 ),
               ),
@@ -1561,20 +1535,18 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             children: [
               Text(
                 totalLabel,
-                style: const TextStyle(
-                  fontFamily: 'Nunito',
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
-                  color: Color(0xFF1E0A45),
+                style: GoogleFonts.nunito(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                  color: const Color(0xFF1E0A45),
                 ),
               ),
               Text(
                 "${total.toStringAsFixed(total % 1 == 0 ? 0 : 1)} TMT",
-                style: const TextStyle(
-                  fontFamily: 'Nunito',
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
-                  color: Color(0xFF5D3EBC),
+                style: GoogleFonts.nunito(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16.5,
+                  color: const Color(0xFF5D3EBC),
                 ),
               ),
             ],
@@ -1596,11 +1568,11 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                 const SizedBox(width: 8),
                 Text(
                   "$paymentMethodLabel: ",
-                  style: const TextStyle(fontFamily: 'Nunito', fontSize: 12, color: Color(0xFF6B7280), fontWeight: FontWeight.w500),
+                  style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF6B7280), fontWeight: FontWeight.w500),
                 ),
                 Text(
                   paymentText,
-                  style: const TextStyle(fontFamily: 'Nunito', fontSize: 12, color: Color(0xFF1F2937), fontWeight: FontWeight.w700),
+                  style: GoogleFonts.nunito(fontSize: 12, color: const Color(0xFF1F2937), fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -1631,8 +1603,8 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                   ? "Ine, siz +${((order.earnedReward ?? widget.earnedReward ?? 0) > 0 ? (order.earnedReward ?? widget.earnedReward!) : 2.0).toStringAsFixed(2)} TMT gazandyňyz!"
                                   : "İşte +${((order.earnedReward ?? widget.earnedReward ?? 0) > 0 ? (order.earnedReward ?? widget.earnedReward!) : 2.0).toStringAsFixed(2)} TMT kazandınız!"),
                           style: GoogleFonts.nunito(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w900,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
                             color: const Color(0xFF92400E),
                           ),
                         ),
@@ -1643,8 +1615,8 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                   ? "100 TMT-den geçen sargydyňyz üçin Mugt Gapjyk-a goşuldy"
                                   : "100 TMT üzeri siparişiniz için Mugt Gapjyk'a eklendi"),
                           style: GoogleFonts.nunito(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
                             color: const Color(0xFFB45309),
                           ),
                         ),
@@ -1705,8 +1677,8 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                           ? "🎉 Ine, siz +2.00 TMT gazandyňyz!"
                           : "🎉 İşte +2.00 TMT Kazandınız!"),
                   style: GoogleFonts.nunito(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
                     color: const Color(0xFF92400E),
                   ),
                 ),
@@ -1718,8 +1690,8 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                           ? "100 TMT-den geçen sargydyňyz üçin Mugt Gapjyk hasabyňyza sowgat balans goşuldy."
                           : "100 TMT ve üzeri sipariş verdiğiniz için Mugt Gapjyk hesabınıza hediye bakiye eklendi."),
                   style: GoogleFonts.nunito(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
                     color: const Color(0xFFB45309),
                     height: 1.35,
                   ),
@@ -1738,14 +1710,13 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
       children: [
         Text(
           label,
-          style: const TextStyle(fontFamily: 'Nunito', fontSize: 13, color: Color(0xFF4B5563)),
+          style: GoogleFonts.nunito(fontSize: 12.5, color: const Color(0xFF4B5563), fontWeight: FontWeight.w500),
         ),
         Text(
           value,
-          style: TextStyle(
-            fontFamily: 'Nunito',
-            fontSize: 13,
-            fontWeight: isBold ? FontWeight.w800 : FontWeight.w600,
+          style: GoogleFonts.nunito(
+            fontSize: 12.5,
+            fontWeight: isBold ? FontWeight.w600 : FontWeight.w500,
             color: textColor ?? const Color(0xFF1F2937),
           ),
         ),
@@ -1790,21 +1761,21 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
               children: [
                 Text(
                   langProvider.translate('courier'),
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  style: GoogleFonts.nunito(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   order.courierName ?? langProvider.translate('courier'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  style: GoogleFonts.nunito(fontWeight: FontWeight.w600, fontSize: 15),
                 ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
                     const Icon(Icons.star, color: Colors.amber, size: 16),
                     const SizedBox(width: 4),
-                    const Text(
+                    Text(
                       "4.9",
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                      style: GoogleFonts.nunito(fontWeight: FontWeight.w600, fontSize: 13),
                     ),
                   ],
                 ),
