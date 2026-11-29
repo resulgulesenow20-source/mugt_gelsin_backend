@@ -128,32 +128,22 @@ class OrderModel {
     );
   }
 
-  static OrderStatus _statusFromString(String status) {
-    switch (status.toLowerCase()) {
-      case 'hazırlanıyor':
-      case 'preparing':
-        return OrderStatus.preparing;
-      case 'yolda':
-      case 'on_the_way':
-      case 'onway':
-        return OrderStatus.onWay;
-      case 'iptal_edildi':
-      case 'iptal edildi':
-      case 'cancelled':
-        return OrderStatus.cancelled;
-      case 'teslim_edildi':
-      case 'teslim edildi':
-      case 'delivered':
-      case 'tamamlandi':
-      case 'tamamlandı':
-        return OrderStatus.delivered;
-      case 'onaylanıyor':
-      case 'onay bekliyor':
-      case 'onay_bekliyor':
-        return OrderStatus.pending;
-      default:
-        return OrderStatus.pending;
+  static OrderStatus _statusFromString(String? rawStatus) {
+    if (rawStatus == null) return OrderStatus.pending;
+    final status = rawStatus.toLowerCase().replaceAll('_', ' ').trim();
+    if (status.contains('iptal') || status.contains('cancel') || status.contains('reject') || status.contains('red') || status.contains('yatyr')) {
+      return OrderStatus.cancelled;
     }
+    if (status.contains('teslim') || status.contains('deliver') || status.contains('tamam') || status.contains('gowsur')) {
+      return OrderStatus.delivered;
+    }
+    if (status.contains('yol') || status.contains('way') || status.contains('courier') || status.contains('kurye')) {
+      return OrderStatus.onWay;
+    }
+    if (status.contains('hazır') || status.contains('hazir') || status.contains('prepar') || status.contains('tayyn')) {
+      return OrderStatus.preparing;
+    }
+    return OrderStatus.pending;
   }
 
   String get statusText {

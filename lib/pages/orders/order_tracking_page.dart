@@ -255,11 +255,11 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF5D3EBC),
+                                    color: order.status == OrderStatus.cancelled ? const Color(0xFFDC2626) : const Color(0xFF5D3EBC),
                                     borderRadius: BorderRadius.circular(20),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFF5D3EBC).withOpacity(0.35),
+                                        color: (order.status == OrderStatus.cancelled ? const Color(0xFFDC2626) : const Color(0xFF5D3EBC)).withOpacity(0.35),
                                         blurRadius: 10,
                                         offset: const Offset(0, 5),
                                       )
@@ -278,7 +278,9 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        _getStatusSubtitle(order.status, langProvider, order.courierName),
+                                        (order.status == OrderStatus.cancelled && order.cancelReason != null && order.cancelReason!.trim().isNotEmpty)
+                                            ? order.cancelReason!
+                                            : _getStatusSubtitle(order.status, langProvider, order.courierName),
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
                                           color: Colors.white70,
