@@ -16,27 +16,29 @@
   -->
   <base href="$FLUTTER_BASE_HREF">
 
-  <script>
-    // Force immediate purge of all old service workers and caches
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(function(regs) {
-        for (var i = 0; i < regs.length; i++) {
-          regs[i].unregister();
-        }
-      });
-    }
-    if ('caches' in window) {
-      caches.keys().then(function(names) {
-        for (var i = 0; i < names.length; i++) {
-          caches.delete(names[i]);
-        }
-      });
-    }
-  </script>
-
   <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="gelsin - Aşgabat we ähli welaýatlarda iň amatly naharlary sargaň! 25 TMT sowgat balans we tiz eltip bermek.">
+
+  <!-- Viewport settings for consistent mobile & iPhone rendering -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#531ABF">
+  <meta name="theme-color" content="#531ABF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#531ABF" media="(prefers-color-scheme: dark)">
+  <meta name="msapplication-navbutton-color" content="#531ABF">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="gelsin">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180x180.png?v=2">
+  <link rel="apple-touch-icon-precomposed" href="apple-touch-icon-precomposed.png?v=2">
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png?v=2">
   
   <!-- Open Graph / Facebook / IMO / WhatsApp / Telegram Large Rich Preview -->
   <meta property="og:type" content="website">
@@ -56,10 +58,6 @@
   <meta name="twitter:title" content="gelsin - 25 TMT Sowgat Balans we Tiz Eltip Bermek! 🎁">
   <meta name="twitter:description" content="gelsin bilen iň tagamly naharlary sargaň we 25 TMT sowgat balans gazanyň! Tiz we amatly eltip bermek.">
   <meta name="twitter:image" content="https://mugut-gelsin-com.web.app/banner.png">
-  
-  <!-- Viewport settings for consistent mobile & iPhone 15 rendering -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  
   <!-- Google Fonts - Nunito (Özel gelsin Yazı Tipi) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -91,20 +89,60 @@
 
   <!-- iOS meta tags & icons -->
   <style>
-    html, body {
+    * {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    :root {
+      background-color: #531ABF !important;
+      background: #531ABF !important;
+      color-scheme: dark;
+    }
+
+    html {
+      background-color: #531ABF !important;
+      background: #531ABF !important;
+      color-scheme: dark;
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
+      overflow: hidden;
+    }
+
+    body {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      height: 100vh;
       height: 100dvh;
-      background-color: #531ABF;
+      margin: 0;
+      padding: 0;
       overflow: hidden;
       overscroll-behavior: none;
-      overscroll-behavior-x: none;
-      overscroll-behavior-y: none;
-      touch-action: pan-y pinch-zoom;
+      background-color: #531ABF !important;
+      background: #531ABF !important;
       -webkit-tap-highlight-color: transparent;
+      color-scheme: dark;
     }
+
+    flutter-view, flt-glass-pane, flt-scene-host {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none !important;
+      background-color: #531ABF !important;
+      background: #531ABF !important;
+    }
+
     video {
       object-fit: cover !important;
       width: 100% !important;
@@ -116,6 +154,7 @@
       height: 100% !important;
     }
     input, textarea, select, [contenteditable], flt-text-editing-host input {
+      font-size: 16px !important;
       outline: none !important;
       border: none !important;
       box-shadow: none !important;
@@ -129,16 +168,19 @@
       box-shadow: none !important;
       -webkit-focus-ring-color: transparent !important;
     }
+
+    /* Prevent Firebase Web reCAPTCHA badge / iframes from shifting the mobile layout */
+    iframe[src*="recaptcha"],
+    .grecaptcha-badge,
+    div[style*="position: fixed"][style*="z-index: 2000000000"] {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
   </style>
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#531ABF">
-  <meta name="apple-mobile-web-app-title" content="gelsin">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180x180.png?v=2">
-  <link rel="apple-touch-icon-precomposed" href="apple-touch-icon-precomposed.png?v=2">
-  <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png?v=2">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png?v=2"/>
@@ -161,7 +203,7 @@
       setTimeout(fixIOSViewportOffset, 200);
     });
 
-    // iOS Standalone PWA touch & viewport coordinate resync
+    // iOS Standalone PWA touch & viewport coordinate resync & reflow snap
     function fixIOSViewportOffset() {
       window.scrollTo(0, 0);
       if (document.body) {
@@ -170,20 +212,54 @@
       if (document.documentElement) {
         document.documentElement.scrollTop = 0;
       }
+      // Force repaint/reflow to snap WebKit layout viewport back to top
+      var f = document.querySelector('flutter-view') || document.querySelector('flt-glass-pane') || document.body;
+      if (f) {
+        var prevTransform = f.style.transform;
+        f.style.transform = 'translateZ(0)';
+        void f.offsetHeight;
+        f.style.transform = prevTransform;
+      }
     }
     window.addEventListener('DOMContentLoaded', fixIOSViewportOffset);
     window.addEventListener('load', function() {
-      fixIOSViewportOffset();
-      setTimeout(fixIOSViewportOffset, 150);
-      setTimeout(fixIOSViewportOffset, 500);
-      setTimeout(fixIOSViewportOffset, 1200);
+      [0, 100, 300, 600, 1200].forEach(function(d) {
+        setTimeout(fixIOSViewportOffset, d);
+      });
     });
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', fixIOSViewportOffset);
+      window.visualViewport.addEventListener('resize', function() {
+        [0, 50, 150, 300, 600].forEach(function(d) {
+          setTimeout(fixIOSViewportOffset, d);
+        });
+      });
+      window.visualViewport.addEventListener('scroll', function() {
+        if (window.visualViewport.offsetTop !== 0 || window.scrollY !== 0) {
+          fixIOSViewportOffset();
+        }
+      });
     }
     window.addEventListener('orientationchange', function() {
       setTimeout(fixIOSViewportOffset, 200);
     });
+
+    window.addEventListener('scroll', function() {
+      if (window.scrollY !== 0 || window.scrollX !== 0) {
+        window.scrollTo(0, 0);
+      }
+    });
+    // Aggressive capture on focusout and blur for when keyboard retracts
+    window.addEventListener('focusout', function() {
+      [50, 150, 300, 500, 800, 1200].forEach(function(d) {
+        setTimeout(fixIOSViewportOffset, d);
+      });
+    }, true);
+    window.addEventListener('blur', function() {
+      [50, 150, 300, 500, 800, 1200].forEach(function(d) {
+        setTimeout(fixIOSViewportOffset, d);
+      });
+    }, true);
+    document.addEventListener('gesturestart', function(e) { e.preventDefault(); });
 
     // Force video autoplay and playsinline compliance on Safari & Mobile
     document.addEventListener('DOMContentLoaded', function() {
@@ -286,7 +362,7 @@
                   badge: 'icons/Icon-192.png',
                   sound: 'order_ringtone.wav',
                   tag: 'test-welcome',
-                  vibrate: [500, 200, 500, 200, 800]
+                  vibrate: [120, 80, 120]
                 });
               });
             }

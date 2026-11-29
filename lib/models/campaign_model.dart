@@ -15,6 +15,7 @@ class Campaign {
   final DateTime? endDate;
   final String? imageUrl; // ✅ Görsel URL desteği
   final String? region; // ✅ Hedef bölge desteği
+  final String placement; // ✅ Afişin hedef bölümü: 'market', 'restaurants', 'dashboard', 'water', 'taxi', 'all'
 
   Campaign({
     required this.id,
@@ -30,13 +31,20 @@ class Campaign {
     this.endDate,
     this.imageUrl,
     this.region,
+    this.placement = 'all',
   });
 
   factory Campaign.fromFirestore(DocumentSnapshot doc) {
     Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
-    String? rawImageUrl = data['imageUrl'] ?? data['image_url'] ?? data['Resim'];
+    String? rawImageUrl = data['imageUrl'] ?? data['image_url'] ?? data['image'] ?? data['Resim'];
     if (rawImageUrl != null && rawImageUrl.startsWith('static/')) {
       rawImageUrl = '${ApiService.baseUrl}/$rawImageUrl';
+    }
+    bool active = true;
+    if (data.containsKey('isActive')) {
+      active = data['isActive'] == true || data['isActive'] == 'true' || data['isActive'] == 'aktif';
+    } else if (data.containsKey('is_active')) {
+      active = data['is_active'] == true || data['is_active'] == 'true' || data['is_active'] == 'aktif';
     }
     return Campaign(
       id: doc.id,
@@ -47,11 +55,12 @@ class Campaign {
       value: double.tryParse(data['value']?.toString() ?? '') ?? 0.0,
       code: data['code'],
       minAmount: double.tryParse(data['minAmount']?.toString() ?? '') ?? 0.0,
-      isActive: data['isActive'] ?? true,
+      isActive: active,
       startDate: data['startDate'] is Timestamp ? (data['startDate'] as Timestamp).toDate() : null,
       endDate: data['endDate'] is Timestamp ? (data['endDate'] as Timestamp).toDate() : null,
       imageUrl: rawImageUrl,
       region: data['region'],
+      placement: (data['placement'] ?? data['target_section'] ?? 'all').toString().toLowerCase().trim(),
     );
   }
 }

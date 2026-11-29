@@ -30,36 +30,28 @@ class _OrdersPageState extends State<OrdersPage> {
     final isTr = langProvider.selectedLang == 'TR';
     final isRu = langProvider.selectedLang == 'RU';
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF531ABF),
-      body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-        ),
-        child: Column(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF531ABF),
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarDividerColor: Colors.white,
+      ),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF531ABF),
+        body: Column(
           children: [
-            // Üst Buzlu Hissi Veren Orijinal Gelsin Mor Başlık Alanı
+            // Üst Orijinal Gelsin Mor Başlık Alanı (Kararma olmadan temiz mor)
             Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFF531ABF),
-                    Color(0xFF3B1488),
-                    Color(0xFF240954),
-                  ],
-                  stops: [0.0, 0.55, 1.0],
-                ),
-              ),
+              color: const Color(0xFF531ABF),
               child: SafeArea(
                 bottom: false,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
                   child: SizedBox(
-                    height: 38,
+                    height: 44,
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
@@ -89,9 +81,10 @@ class _OrdersPageState extends State<OrdersPage> {
                             "gelsin",
                             style: GoogleFonts.nunito(
                               color: const Color(0xFFFFD500),
-                              fontSize: 30,
+                              fontSize: 26,
                               fontWeight: FontWeight.w900,
                               letterSpacing: -0.5,
+                              height: 1.0,
                             ),
                           ),
                         ),
@@ -784,6 +777,39 @@ class _OrderCard extends StatelessWidget {
                 ),
               ],
             ),
+            if ((order.earnedReward ?? 0) > 0 || order.totalPrice >= 100.0) ...[
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 14),
+                        const SizedBox(width: 4),
+                        Text(
+                          isRu
+                              ? "+2 TMT Бонус"
+                              : (isTr ? "+2 TMT Hediye" : "+2 TMT Sowgat"),
+                          style: GoogleFonts.nunito(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF92400E),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

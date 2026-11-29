@@ -77,17 +77,19 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Future<void> _loadRestaurant(String? resId, String? resName) async {
     try {
-      final resList = await ApiService().fetchRestaurants();
-      Restaurant? found;
-      if (resId != null && resId.isNotEmpty) {
-        try {
-          found = resList.firstWhere((r) => r.id == resId || r.docId == resId);
-        } catch (_) {}
-      }
-      if (found == null && resName != null && resName.isNotEmpty) {
-        try {
-          found = resList.firstWhere((r) => r.name.toLowerCase() == resName.toLowerCase());
-        } catch (_) {}
+      Restaurant? found = await ApiService().fetchShopOrRestaurant(resId, name: resName);
+      if (found == null) {
+        final resList = await ApiService().fetchRestaurants();
+        if (resId != null && resId.isNotEmpty) {
+          try {
+            found = resList.firstWhere((r) => r.id == resId || r.docId == resId);
+          } catch (_) {}
+        }
+        if (found == null && resName != null && resName.isNotEmpty) {
+          try {
+            found = resList.firstWhere((r) => r.name.toLowerCase() == resName.toLowerCase());
+          } catch (_) {}
+        }
       }
       if (mounted && found != null) {
         setState(() => _restaurant = found);
@@ -499,6 +501,35 @@ class _CheckoutPageState extends State<CheckoutPage> {
       return;
     }
 
+    // 📍 Teslimat Bölgesi (Geofencing & Delivery Zone) Doğrulaması:
+    // Restoran müşterinin seçtiği adrese teslimat yapmıyorsa siparişi kesinlikle engelle!
+    if (_restaurant != null) {
+      final bool canDeliver = _restaurant!.canDeliverTo(
+        userLat: address.latitude,
+        userLng: address.longitude,
+        userRegion: address.city,
+        userDistrict: address.district,
+        userAddress: address.fullAddress,
+      );
+
+      if (!canDeliver) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              lang.selectedLang == 'RU'
+                  ? 'Выбранный адрес находится вне зоны доставки ресторана. Пожалуйста, выберите другой адрес.'
+                  : 'Saýlanan salgy restoranyň eltip berme çäginden daşarda. Başga salgy saýlaň.',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            backgroundColor: const Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+        return;
+      }
+    }
+
     if (_paymentMethod == 'online_kart') {
       if (paymentProvider.cards.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -521,7 +552,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       final customerName = _nameController.text.trim();
       final customerPhone = _phoneController.text.trim();
       final orderNote = _noteController.text.trim();
-      final customerUid = authProvider.user?.uid;
+      final customerUid = await authProvider.ensureUserIdentified(customerPhone, customerName);
       
       if (customerName.isEmpty || customerName == 'Kullanıcı') {
         throw lang.translate('customer_name_label');
@@ -540,13 +571,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
       }
 
       final activeReward = luckyProvider.reward;
-      final double luckyDiscount = (activeReward != null) ? activeReward.discountAmount : 0.0;
+      final double luckyDiscount = (activeReward != null) ? activeReward.calculateDiscount(cart.totalPrice) : 0.0;
+      final double pepsiCost = (activeReward != null && activeReward.type == 'pepsi') ? 1.0 : 0.0;
       final double offerDiscount = _getRestaurantOfferDiscount(cart.totalPrice);
 
       double walletDiscount = 0.0;
       if (_useWalletBalance) {
         final double availableWallet = authProvider.walletBalance;
-        final double remainingTotal = cart.totalPrice - _discountAmount - luckyDiscount - offerDiscount;
+        final double remainingTotal = cart.totalPrice + pepsiCost - _discountAmount - luckyDiscount - offerDiscount;
         if (availableWallet > 0) {
           walletDiscount = availableWallet >= remainingTotal ? remainingTotal : availableWallet;
         }
@@ -569,16 +601,33 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
       if (activeReward != null && activeReward.type == 'pepsi') {
         orderItems.add({
-          'name': '0.5L Pepsi (Bagt Çarhy Sowgady)',
+          'name': '0.5L Pepsi (Bagt Çarhy - 1 TMT Kola)',
           'quantity': 1,
-          'price': 0.0,
-          'note': 'Bagt Çarhy Sowgady (MUGT)',
+          'price': 1.0,
+          'note': 'Bagt Çarhy Aksiýasy (1 TMT Kola)',
           'imageUrl': 'https://images.unsplash.com/photo-1629203851122-3726ecdf080e?w=500',
         });
-        orderSummaryText += ", 1x 0.5L Pepsi (MUGT SOWGAT)";
+        orderSummaryText += ", 1x 0.5L Pepsi (1 TMT Kola)";
       }
 
-      final double calculatedTotal = (cart.totalPrice - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
+      final double calculatedTotal = (cart.totalPrice + pepsiCost - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
+
+      final activeZone = _restaurant?.getActiveZone(
+        address.latitude,
+        address.longitude,
+        userRegion: address.city,
+        userDistrict: address.district,
+      ) ?? (_restaurant?.deliveryZones.isNotEmpty == true ? _restaurant!.deliveryZones.first : null);
+
+      final double orderDeliveryFee = (activeZone != null && activeZone.fee > 0)
+          ? activeZone.fee
+          : (_restaurant?.deliveryFee ?? cart.deliveryFee);
+
+      final String orderDeliveryTime = (activeZone?.deliveryTime != null && activeZone!.deliveryTime!.trim().isNotEmpty)
+          ? activeZone.deliveryTime!.trim()
+          : ((_restaurant?.deliveryTime != null && _restaurant!.deliveryTime.trim().isNotEmpty)
+              ? _restaurant!.deliveryTime.trim()
+              : '25-35 min');
 
       final orderData = {
         'customerUid': customerUid,
@@ -594,6 +643,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
         'note': orderNote,
         'total': calculatedTotal.toStringAsFixed(2),
         'totalPrice': calculatedTotal,
+        'deliveryFee': orderDeliveryFee,
+        'teslimatUcreti': orderDeliveryFee,
         'originalPrice': cart.totalPrice,
         'discountAmount': _discountAmount + luckyDiscount + offerDiscount,
         'couponDiscountAmount': _discountAmount,
@@ -627,12 +678,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
         'jay': address.buildingNo,
         'kat': address.floor,
         'daire': address.doorNo,
-        'deliveryTime': '30-45 dk',
+        'deliveryTime': orderDeliveryTime,
+        'estimatedDeliveryTime': orderDeliveryTime,
         'latitude': address.latitude,
         'longitude': address.longitude,
         'time': DateTime.now().toLocal().toString().substring(11, 16),
         'timestamp': FieldValue.serverTimestamp(),
         'createdAt': FieldValue.serverTimestamp(),
+        'earnedReward': (cart.totalPrice - _discountAmount - luckyDiscount - offerDiscount) >= 100.0 ? 2.0 : 0.0,
+        'walletCashback': (cart.totalPrice - _discountAmount - luckyDiscount - offerDiscount) >= 100.0 ? 2.0 : 0.0,
+        'mugtGapjykEarned': (cart.totalPrice - _discountAmount - luckyDiscount - offerDiscount) >= 100.0 ? 2.0 : 0.0,
       };
 
       await orderRef.set(orderData);
@@ -642,19 +697,28 @@ class _CheckoutPageState extends State<CheckoutPage> {
       }
       
       final double orderFinalPrice = (cart.totalPrice - _discountAmount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
-      final double earnedReward = orderFinalPrice >= 60.0 ? 2.0 : 0.0;
+      final double earnedReward = orderFinalPrice >= 100.0 ? 2.0 : 0.0;
 
-      if (customerUid != null) {
+      if (customerUid.isNotEmpty) {
         final userRef = FirebaseFirestore.instance.collection('users').doc(customerUid);
         final double netChange = earnedReward - walletDiscount;
         if (netChange != 0.0) {
           await userRef.set({
             'walletBalance': FieldValue.increment(netChange),
+            'phone': customerPhone,
+            'name': customerName,
+            'lastOrderAt': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
         }
       }
 
       cart.clearCart();
+      if (!mounted) return;
+
+      // 100 TMT üzeri 2 TMT kazanç kutlama penceresi (Türkmençe)
+      if (earnedReward >= 2.0) {
+        await _showCashbackEarnedDialog(context, earnedReward);
+      }
       if (!mounted) return;
 
       // 1. Ana ekrandaki alt bar sekmesini "Sargytlarym" (Siparişlerim - index: 1) yap
@@ -666,7 +730,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
       // 3. Sipariş takip sayfasını (OrderTrackingPage) doğrudan aç
       rootNav.push(
         MaterialPageRoute(
-          builder: (context) => OrderTrackingPage(orderId: firestoreId),
+          builder: (context) => OrderTrackingPage(
+            orderId: firestoreId,
+            earnedReward: earnedReward,
+          ),
         ),
       );
 
@@ -684,6 +751,155 @@ class _CheckoutPageState extends State<CheckoutPage> {
         });
       }
     }
+  }
+
+  Future<void> _showCashbackEarnedDialog(BuildContext context, double reward) async {
+    final lang = Provider.of<LanguageProvider>(context, listen: false);
+    final isRu = lang.selectedLang == 'RU';
+    final isTr = lang.selectedLang == 'TR';
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black.withValues(alpha: 0.5),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.2),
+                blurRadius: 30,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Kutlama Rozeti
+              Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFDE68A), Color(0xFFF59E0B)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: const Center(
+                  child: Text(
+                    "🎉",
+                    style: TextStyle(fontSize: 38),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // Ana Başlık
+              Text(
+                isRu ? "Поздравляем! 🎉" : (isTr ? "Tebrikler! 🎉" : "Gutlaýarys! 🎉"),
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: const Color(0xFF1E0A45),
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Kazanç Miktarı (Sade Yazı)
+              Text(
+                isRu
+                    ? "Вы получили +${reward.toStringAsFixed(2)} TMT"
+                    : (isTr
+                        ? "İşte +${reward.toStringAsFixed(2)} TMT Kazandınız!"
+                        : "Ine, siz +${reward.toStringAsFixed(2)} TMT gazandyňyz!"),
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: const Color(0xFF059669),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Açıklama Metni (Sade Yazı)
+              Text(
+                isRu
+                    ? "За заказ на сумму от 100 TMT на ваш кошелек Mugt Gapjyk зачислено +${reward.toStringAsFixed(2)} TMT sowgat balans."
+                    : (isTr
+                        ? "100 TMT ve üzeri sipariş verdiğiniz için Mugt Gapjyk hesabınıza +${reward.toStringAsFixed(2)} TMT hediye bakiye eklendi!"
+                        : "100 TMT we ýokary sargyt edeniňiz üçin Mugt Gapjyk hasabyňyza +${reward.toStringAsFixed(2)} TMT sowgat balans goşuldy!"),
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF475569),
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // İpucu / Bilgi Metni (Sade Yazı)
+              Text(
+                isRu
+                    ? "💡 Вы можете использовать его при следующих заказах."
+                    : (isTr
+                        ? "💡 Sonraki siparişlerinizde harcayabilirsiniz."
+                        : "💡 Indiki sargytlaryňyzda ulanyp bilersiňiz."),
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF531ABF),
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              // Tamam Butonu (Sade "Bolýar")
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFD500),
+                    foregroundColor: const Color(0xFF1E0A45),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: Text(
+                    isRu ? "Понятно" : (isTr ? "Tamam" : "Bolýar"),
+                    style: GoogleFonts.nunito(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: const Color(0xFF1E0A45),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -932,6 +1148,40 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   ),
                 ),
               ),
+              if (selectedAddress != null && _restaurant != null && !_restaurant!.canDeliverTo(
+                userLat: selectedAddress.latitude,
+                userLng: selectedAddress.longitude,
+                userRegion: selectedAddress.city,
+                userDistrict: selectedAddress.district,
+                userAddress: selectedAddress.fullAddress,
+              ))
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(16)),
+                    border: Border(top: BorderSide(color: Color(0xFFFCA5A5))),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          lang.selectedLang == 'RU'
+                              ? 'Ресторан не доставляет по этому адресу. Нажмите для смены адреса.'
+                              : 'Restoran bu salga eltip bermeýär. Çalyşmak üçin basyň.',
+                          style: GoogleFonts.nunito(
+                            color: const Color(0xFFB91C1C),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
@@ -1435,7 +1685,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     Row(
                       children: [
                         Text(
-                          isRu ? "Баллы и баланс Mugt" : "Gazanan Kupon Balansy",
+                          isRu ? "Кошелёк Mugt Gapjyk" : (langProvider.selectedLang == 'TR' ? "Mugt Gapjyk (Cüzdan)" : "Mugt Gapjyk Balansy"),
                           style: GoogleFonts.nunito(
                             fontWeight: FontWeight.w800,
                             fontSize: 14.5,
@@ -1467,8 +1717,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                               ? "Списать со счета заказа: -${potentialDiscount.toStringAsFixed(2)} TMT"
                               : "Sargyt tutaryndan düşürmek: -${potentialDiscount.toStringAsFixed(2)} TMT")
                           : (isRu
-                              ? "Заказывайте и накапливайте баллы для скидок!"
-                              : "Sargyt edip bal toplaň we indiki sargytda arzanladyş alyň!"),
+                              ? "Заказывайте от 100 TMT и накапливайте баллы для скидок!"
+                              : "100 TMT we ýokary sargyt edip bal toplaň we indiki sargytda arzanladyş alyň!"),
                       style: GoogleFonts.nunito(
                         color: balance > 0 && _useWalletBalance ? const Color(0xFF047857) : const Color(0xFF64748B),
                         fontSize: 12,
@@ -1520,6 +1770,48 @@ class _CheckoutPageState extends State<CheckoutPage> {
               ),
             ),
           ],
+          // 🎁 100 TMT Kampanyası: 100 TMT ve üzeri siparişe 2 TMT Mugt Gapjyk kazancı
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: cart.totalPrice >= 100.0 ? const Color(0xFFFEF3C7) : const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: cart.totalPrice >= 100.0 ? const Color(0xFFFDE68A) : const Color(0xFFE2E8F0),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  cart.totalPrice >= 100.0 ? Icons.stars_rounded : Icons.account_balance_wallet_outlined,
+                  color: cart.totalPrice >= 100.0 ? const Color(0xFFD97706) : const Color(0xFF64748B),
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    cart.totalPrice >= 100.0
+                        ? (isRu
+                            ? "🎉 За этот заказ (100+ TMT) вам начислится +2.00 TMT в кошелек Mugt Gapjyk!"
+                            : (langProvider.selectedLang == 'TR'
+                                ? "🎉 100 TMT ve üzeri bu siparişinizden Mugt Gapjyk'a +2.00 TMT bakiye kazanacaksınız!"
+                                : "🎉 100 TMT we ýokary bu sargydyňyzdan Mugt Gapjyk-a +2.00 TMT sowgat balans goşular!"))
+                        : (isRu
+                            ? "💡 Сделайте заказ от 100 TMT и получите +2.00 TMT в кошелек Mugt Gapjyk! (Осталось: ${(100.0 - cart.totalPrice).toStringAsFixed(2)} TMT)"
+                            : (langProvider.selectedLang == 'TR'
+                                ? "💡 100 TMT üzeri sipariş vererek Mugt Gapjyk'a +2.00 TMT kazanın! (Kalan: ${(100.0 - cart.totalPrice).toStringAsFixed(2)} TMT)"
+                                : "💡 100 TMT we ýokary sargyt edip Mugt Gapjyk-a +2.00 TMT gazanyň! (Ýene: ${(100.0 - cart.totalPrice).toStringAsFixed(2)} TMT)")),
+                    style: GoogleFonts.nunito(
+                      fontSize: 11.5,
+                      fontWeight: cart.totalPrice >= 100.0 ? FontWeight.w800 : FontWeight.w600,
+                      color: cart.totalPrice >= 100.0 ? const Color(0xFF92400E) : const Color(0xFF475569),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -1649,19 +1941,20 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Widget _buildOrderSummaryCard(CartProvider cart, LanguageProvider langProvider) {
     final luckyProvider = context.watch<LuckyRewardProvider>();
     final activeReward = luckyProvider.reward;
-    final double luckyDiscount = activeReward?.discountAmount ?? 0.0;
+    final double luckyDiscount = activeReward != null ? activeReward.calculateDiscount(cart.totalPrice) : 0.0;
+    final double pepsiCost = (activeReward != null && activeReward.type == 'pepsi') ? 1.0 : 0.0;
     final double offerDiscount = _getRestaurantOfferDiscount(cart.totalPrice);
 
     double walletDiscount = 0.0;
     if (_useWalletBalance) {
       final authProvider = context.read<app_auth.AuthProvider>();
       final double availableWallet = authProvider.walletBalance;
-      final double remainingTotal = cart.totalPrice - _discountAmount - luckyDiscount - offerDiscount;
+      final double remainingTotal = cart.totalPrice + pepsiCost - _discountAmount - luckyDiscount - offerDiscount;
       if (availableWallet > 0) {
         walletDiscount = availableWallet >= remainingTotal ? remainingTotal : availableWallet;
       }
     }
-    final double finalPrice = (cart.totalPrice - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
+    final double finalPrice = (cart.totalPrice + pepsiCost - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
     final isRu = langProvider.selectedLang == 'RU';
 
     return Column(
@@ -1748,7 +2041,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                               borderRadius: BorderRadius.circular(5),
                             ),
                             child: Text(
-                              isRu ? "ПОДАРОК" : "MUGT",
+                              isRu ? "АКЦИЯ 1 TMT" : "1 TMT KOLA",
                               style: GoogleFonts.nunito(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w900,
@@ -1768,7 +2061,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         ],
                       ),
                       Text(
-                        "0.00 TMT",
+                        "1.00 TMT",
                         style: GoogleFonts.nunito(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w900,
@@ -1907,27 +2200,49 @@ class _CheckoutPageState extends State<CheckoutPage> {
   ) {
     final luckyProvider = context.watch<LuckyRewardProvider>();
     final activeReward = luckyProvider.reward;
-    final double luckyDiscount = activeReward?.discountAmount ?? 0.0;
+    final double luckyDiscount = activeReward != null ? activeReward.calculateDiscount(cart.totalPrice) : 0.0;
+    final double pepsiCost = (activeReward != null && activeReward.type == 'pepsi') ? 1.0 : 0.0;
     final double offerDiscount = _getRestaurantOfferDiscount(cart.totalPrice);
 
     double walletDiscount = 0.0;
     if (_useWalletBalance) {
       final authProvider = context.read<app_auth.AuthProvider>();
       final double availableWallet = authProvider.walletBalance;
-      final double remainingTotal = cart.totalPrice - _discountAmount - luckyDiscount - offerDiscount;
+      final double remainingTotal = cart.totalPrice + pepsiCost - _discountAmount - luckyDiscount - offerDiscount;
       if (availableWallet > 0) {
         walletDiscount = availableWallet >= remainingTotal ? remainingTotal : availableWallet;
       }
     }
 
-    final double minOrderAmount = cart.minOrderAmount;
-    final double finalPrice = (cart.totalPrice - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
+    double minOrderAmount = cart.minOrderAmount;
+    if (_restaurant != null) {
+      minOrderAmount = _restaurant!.minOrderAmount;
+      if (address != null) {
+        final zone = _restaurant!.getActiveZone(
+          address.latitude,
+          address.longitude,
+          userRegion: address.city,
+          userDistrict: address.district,
+        );
+        if (zone != null) {
+          minOrderAmount = zone.minOrder;
+        }
+      }
+    }
+    final double finalPrice = (cart.totalPrice + pepsiCost - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
     final double totalSaved = _discountAmount + walletDiscount + luckyDiscount + offerDiscount;
     final bool isBelowMinOrder = finalPrice < minOrderAmount;
     final paymentProvider = context.read<PaymentProvider>();
 
+    final mq = MediaQuery.of(context);
+    final double systemBottom = [
+      mq.padding.bottom,
+      mq.viewPadding.bottom,
+    ].fold<double>(0.0, (prev, elem) => elem > prev ? elem : prev);
+    final double bottomPad = systemBottom > 0 ? (systemBottom + 28.0) : 48.0;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+      padding: EdgeInsets.fromLTRB(20, 14, 20, bottomPad),
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
@@ -1943,6 +2258,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       ),
       child: SafeArea(
         top: false,
+        bottom: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -419,6 +419,7 @@ class RestaurantDetailPage extends StatefulWidget {
 class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
   late Restaurant _currentRestaurant;
   StreamSubscription? _restaurantSub;
+  StreamSubscription? _menuSub;
   StreamSubscription? _reviewsSub;
   int _liveReviewCount = 0;
   double _liveAverageRating = 0.0;
@@ -453,6 +454,7 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
   @override
   void dispose() {
     _restaurantSub?.cancel();
+    _menuSub?.cancel();
     _reviewsSub?.cancel();
     try {
       context.read<NavigationProvider>().setIsInsideRestaurant(false);
@@ -525,7 +527,7 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                 setState(() {
                   var updated = ApiService().mapFirestoreToRestaurant(data, docSnap.id);
                   updated = updated.copyWith(
-                    menu: updated.menu.isNotEmpty ? updated.menu : widget.restaurant.menu,
+                    menu: _currentRestaurant.menu.isNotEmpty ? _currentRestaurant.menu : (updated.menu.isNotEmpty ? updated.menu : widget.restaurant.menu),
                     deliveryDistricts: updated.deliveryDistricts.isNotEmpty ? updated.deliveryDistricts : widget.restaurant.deliveryDistricts,
                     deliveryZones: updated.deliveryZones.isNotEmpty ? updated.deliveryZones : widget.restaurant.deliveryZones,
                     latitude: updated.latitude ?? widget.restaurant.latitude,
@@ -553,7 +555,7 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
               setState(() {
                 var updated = ApiService().mapFirestoreToRestaurant(data, doc.id);
                 updated = updated.copyWith(
-                  menu: updated.menu.isNotEmpty ? updated.menu : widget.restaurant.menu,
+                  menu: _currentRestaurant.menu.isNotEmpty ? _currentRestaurant.menu : (updated.menu.isNotEmpty ? updated.menu : widget.restaurant.menu),
                   deliveryDistricts: updated.deliveryDistricts.isNotEmpty ? updated.deliveryDistricts : widget.restaurant.deliveryDistricts,
                   deliveryZones: updated.deliveryZones.isNotEmpty ? updated.deliveryZones : widget.restaurant.deliveryZones,
                   latitude: updated.latitude ?? widget.restaurant.latitude,
@@ -568,6 +570,65 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
             debugPrint("Error listening to restaurant detail query: $e");
           });
     }
+
+    // Menuler koleksiyonunu da canlı dinle (Ürün kapatıldığında / stok bittiğinde / yeni ürün eklendiğinde anında güncellensin)
+    final candidateIds = <String>{
+      if (docId != null && docId.isNotEmpty) docId,
+      if (_currentRestaurant.id.isNotEmpty) _currentRestaurant.id,
+      if (_currentRestaurant.phone != null && _currentRestaurant.phone!.isNotEmpty) _currentRestaurant.phone!,
+      if (_currentRestaurant.mugutId != null && _currentRestaurant.mugutId!.isNotEmpty) _currentRestaurant.mugutId!,
+    };
+    _menuSub?.cancel();
+    _menuSub = FirebaseFirestore.instance
+        .collection('Menuler')
+        .snapshots()
+        .listen((snapshot) {
+      if (!mounted) return;
+      final matchingDocs = snapshot.docs.where((d) {
+        final data = d.data();
+        if (data['deleted'] == true) return false;
+        final sId = (data['shop_id'] ?? data['shopId'] ?? data['restaurantId'] ?? data['phone'] ?? data['doc_id'] ?? '').toString();
+        final pId = (data['phone'] ?? '').toString();
+        final dId = (data['doc_id'] ?? '').toString();
+        final rId = (data['restaurantId'] ?? '').toString();
+        return candidateIds.contains(sId) || candidateIds.contains(pId) || candidateIds.contains(dId) || candidateIds.contains(rId);
+      }).toList();
+
+      if (matchingDocs.isNotEmpty) {
+        final updatedMenu = matchingDocs.map((doc) {
+          final data = doc.data();
+          data['id'] = doc.id;
+          final bool isAvail = data['isAvailable'] != false &&
+              data['inStock'] != false &&
+              (data['stock'] == null || (num.tryParse(data['stock'].toString()) ?? 1) > 0) &&
+              (data['status'] ?? '').toString().toLowerCase().trim() != 'closed' &&
+              (data['status'] ?? '').toString().toLowerCase().trim() != 'kapali' &&
+              (data['status'] ?? '').toString().toLowerCase().trim() != 'kapalı' &&
+              (data['status'] ?? '').toString().toLowerCase().trim() != 'yapyk';
+          final int pStock = (data['stock'] as num?)?.toInt() ?? (int.tryParse(data['stock']?.toString() ?? '') ?? (isAvail ? 1 : 0));
+          return Food(
+            id: doc.id,
+            name: (data['name'] ?? data['İsim'] ?? '').toString(),
+            description: (data['description'] ?? data['Açıklama'] ?? '').toString(),
+            price: (data['price'] as num?)?.toDouble() ?? (double.tryParse(data['Fiyat']?.toString() ?? '') ?? 0.0),
+            imageUrl: (data['image_url'] ?? data['imageUrl'] ?? data['Resim'] ?? '').toString(),
+            isCampaign: data['isCampaign'] == true || data['is_campaign'] == true,
+            oldPrice: (data['oldPrice'] as num?)?.toDouble(),
+            isDailyOffer: data['isDailyOffer'] == true,
+            category: (data['category'] ?? data['kategori'] ?? data['Kategori'] ?? '').toString(),
+            isAvailable: isAvail,
+            inStock: isAvail,
+            stock: pStock,
+          );
+        }).toList();
+
+        setState(() {
+          _currentRestaurant = _currentRestaurant.copyWith(menu: updatedMenu);
+        });
+      }
+    }, onError: (e) {
+      debugPrint("Error listening to Menuler for restaurant detail: $e");
+    });
   }
 
   // Resim yükleme ve hata yönetimi fonksiyonu
@@ -890,6 +951,14 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                           ? effectiveRating.toStringAsFixed(1)
                           : (_currentRestaurant.rating.isNotEmpty && _currentRestaurant.rating != "0" && _currentRestaurant.rating != "0.0" ? _currentRestaurant.rating : "0");
 
+                      final bool canDeliver = _currentRestaurant.canDeliverTo(
+                        userLat: userLat,
+                        userLng: userLng,
+                        userRegion: currentRegion,
+                        userDistrict: currentDistrict,
+                        userAddress: addressProvider.defaultAddress?.fullAddress,
+                      );
+
                       return Padding(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                         child: Column(
@@ -933,6 +1002,35 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                                 const Icon(Icons.verified_rounded, color: Color(0xFF3B82F6), size: 22),
                               ],
                             ),
+                            if (!canDeliver) ...[
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEF2F2),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFFFCA5A5)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.location_off_rounded, color: Color(0xFFDC2626), size: 18),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        langProvider.selectedLang == 'RU'
+                                            ? 'Ресторан не доставляет по вашему адресу'
+                                            : 'Bu restoranyň saýlanan salga eltip berme hyzmaty ýok',
+                                        style: GoogleFonts.nunito(
+                                          color: const Color(0xFFB91C1C),
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 8),
 
                             // 2. Rating & Open/Close Status Row
@@ -1284,6 +1382,17 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                         groupedFoods[catKey]!.add(food);
                       }
 
+                      // Her kategori içinde açık ürünler başta, tükenen/kapalı ürünler sonda yer alsın
+                      for (var key in groupedFoods.keys) {
+                        groupedFoods[key]!.sort((a, b) {
+                          final aAvail = a.isAvailable && a.inStock;
+                          final bAvail = b.isAvailable && b.inStock;
+                          if (aAvail && !bAvail) return -1;
+                          if (!aAvail && bAvail) return 1;
+                          return 0;
+                        });
+                      }
+
                       // Ordered list of available categories
                       final availableCategories = kMenuCategories
                           .where((c) => (groupedFoods[c.key]?.isNotEmpty ?? false))
@@ -1348,11 +1457,9 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
               top: BorderSide(color: Color(0xFFF1F5F9), width: 1),
             ),
           ),
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
                 children: [
                   // Cart Info
                   InkWell(
@@ -1542,10 +1649,9 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                 ],
               ),
             ),
-          ),
-        );
-      },
-    );
+          );
+        },
+      );
   }
 
   Widget _buildCategorySelector(
@@ -1877,22 +1983,41 @@ class _RestaurantDetailPageState extends State<RestaurantDetailPage> {
                     ),
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(5),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFE6FBF2), Color(0xFFD1FAE5)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
+                          color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                          width: 1,
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
                       ),
-                      child: Text(
-                        badge,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontWeight: FontWeight.w700,
-                          fontSize: 10,
-                          color: Color(0xFFB45309),
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.bolt_rounded, size: 11, color: Color(0xFF047857)),
+                          const SizedBox(width: 2),
+                          Text(
+                            badge,
+                            style: GoogleFonts.nunito(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 10.5,
+                              color: const Color(0xFF047857),
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

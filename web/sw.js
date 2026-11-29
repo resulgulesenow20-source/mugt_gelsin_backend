@@ -25,10 +25,10 @@ self.addEventListener('message', (event) => {
       badge: 'icons/Icon-192.png',
       tag: notifId || ('notif-' + Date.now()),
       renotify: true,
-      requireInteraction: true,
+      requireInteraction: false,
       silent: false,
       sound: 'order_ringtone.wav',
-      vibrate: [500, 200, 500, 200, 800, 300, 1000],
+      vibrate: [120, 80, 120],
       data: {
         url: self.location.origin
       }
@@ -81,10 +81,10 @@ self.addEventListener('push', (event) => {
     badge: 'icons/Icon-192.png',
     tag: notifTag,
     renotify: true,
-    requireInteraction: true,
+    requireInteraction: false,
     silent: false,
     sound: 'order_ringtone.wav',
-    vibrate: [500, 200, 500, 200, 800, 300, 1000],
+    vibrate: [120, 80, 120],
     data: {
       url: self.location.origin
     }

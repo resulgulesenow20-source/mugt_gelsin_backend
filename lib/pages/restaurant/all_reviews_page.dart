@@ -130,18 +130,7 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
         child: Container(
           width: double.infinity,
           height: double.infinity,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0xFF531ABF), // Canlı elektrik menekşe moru (Görsel 2 ile birebir aynı)
-                Color(0xFF3B1488), // Zengin kraliyet moru
-                Color(0xFF240954), // Derin kadife gece moru
-              ],
-              stops: [0.0, 0.55, 1.0],
-            ),
-          ),
+          color: const Color(0xFF531ABF),
           child: SafeArea(
             bottom: false,
             child: Column(

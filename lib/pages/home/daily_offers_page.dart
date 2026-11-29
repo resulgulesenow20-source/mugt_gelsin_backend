@@ -4,6 +4,7 @@ import 'package:mugut_gelsin/presentation/common/cards/food_card.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/services/api_service.dart';
 import 'package:provider/provider.dart';
+import 'package:mugut_gelsin/utils/region_filter_helper.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class DailyOffersPage extends StatefulWidget {
@@ -56,7 +57,11 @@ class _DailyOffersPageState extends State<DailyOffersPage> {
         ? "Предложения дня"
         : (isTr ? "Günün Teklifleri" : "Günüň teklipleri");
 
-    final restaurants = _loadedRestaurants ?? widget.restaurants ?? [];
+    final rawRestaurants = _loadedRestaurants ?? widget.restaurants ?? [];
+    final restaurants = RegionFilterHelper.filterRestaurants(
+      restaurants: rawRestaurants,
+      context: context,
+    );
 
     // 1. Günün teklifi olarak işaretlenen menüleri topla
     final List<FoodWithRestaurant> dailyFoods = [];

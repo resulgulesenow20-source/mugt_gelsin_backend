@@ -21,6 +21,8 @@ class RestaurantCard extends StatelessWidget {
   final bool isCompact;
   final List<Campaign> campaigns;
   final String? customBadgeText;
+  final EdgeInsetsGeometry? detailsPadding;
+  final double? detailsSpacing;
 
   const RestaurantCard({
     super.key,
@@ -29,6 +31,8 @@ class RestaurantCard extends StatelessWidget {
     this.isCompact = false,
     this.campaigns = const [],
     this.customBadgeText,
+    this.detailsPadding,
+    this.detailsSpacing,
   });
 
   @override
@@ -115,7 +119,7 @@ class RestaurantCard extends StatelessWidget {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.05),
+                color: Colors.black.withValues(alpha: 0.05),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),
@@ -126,7 +130,7 @@ class RestaurantCard extends StatelessWidget {
             children: [
               // --- Image Section ---
               Padding(
-                padding: const EdgeInsets.only(top: 5, left: 5, right: 5),
+                padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
                 child: Stack(
                   children: [
                     ClipRRect(
@@ -142,13 +146,13 @@ class RestaurantCard extends StatelessWidget {
                             imgWidget = kIsWeb
                                 ? Image.network(
                                     rawUrl,
-                                    height: imageHeight ?? 84,
+                                    height: imageHeight ?? 94,
                                     width: double.infinity,
                                     fit: BoxFit.cover,
                                     loadingBuilder: (context, child, progress) {
                                       if (progress == null) return child;
                                       return Container(
-                                        height: imageHeight ?? 84,
+                                        height: imageHeight ?? 94,
                                         color: Colors.white,
                                         child: const Center(
                                           child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
@@ -156,26 +160,26 @@ class RestaurantCard extends StatelessWidget {
                                       );
                                     },
                                     errorBuilder: (context, error, stackTrace) => Container(
-                                      height: imageHeight ?? 84,
+                                      height: imageHeight ?? 94,
                                       color: Colors.white,
                                       child: const Icon(Icons.fastfood_rounded, color: Color(0xFFE2E8F0), size: 32),
                                     ),
                                   )
                                 : CachedNetworkImage(
                                     imageUrl: rawUrl,
-                                    height: imageHeight ?? 84,
+                                    height: imageHeight ?? 94,
                                     width: double.infinity,
                                     fit: BoxFit.cover,
                                     memCacheWidth: 400,
                                     placeholder: (context, url) => Container(
-                                      height: imageHeight ?? 84,
+                                      height: imageHeight ?? 94,
                                       color: Colors.white,
                                       child: const Center(
                                         child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
                                       ),
                                     ),
                                     errorWidget: (context, url, error) => Container(
-                                      height: imageHeight ?? 84,
+                                      height: imageHeight ?? 94,
                                       color: Colors.white,
                                       child: const Icon(Icons.fastfood_rounded, color: Color(0xFFE2E8F0), size: 32),
                                     ),
@@ -183,12 +187,12 @@ class RestaurantCard extends StatelessWidget {
                           } else if (isAsset) {
                             imgWidget = Image.asset(
                               rawUrl,
-                              height: imageHeight ?? 84,
+                              height: imageHeight ?? 94,
                               width: double.infinity,
                               fit: BoxFit.cover,
                               cacheWidth: kIsWeb ? null : 400,
                               errorBuilder: (context, error, stackTrace) => Container(
-                                height: imageHeight ?? 84,
+                                height: imageHeight ?? 94,
                                 color: Colors.white,
                                 child: const Icon(Icons.fastfood_rounded, color: Color(0xFFE2E8F0), size: 32),
                               ),
@@ -196,7 +200,7 @@ class RestaurantCard extends StatelessWidget {
                           } else {
                             imgWidget = Image.asset(
                               'assets/images/mugt_restoran_logo.png',
-                              height: imageHeight ?? 84,
+                              height: imageHeight ?? 94,
                               width: double.infinity,
                               fit: BoxFit.cover,
                             );
@@ -252,7 +256,7 @@ class RestaurantCard extends StatelessWidget {
                   ),
 
                   // Campaign / Discount Sticker Badge (Top Right - Görsel 2)
-                  if (campaignText.isNotEmpty)
+                  if (campaignText.isNotEmpty && res.isOpen)
                     Positioned(
                       top: 4,
                       right: 4,
@@ -264,25 +268,43 @@ class RestaurantCard extends StatelessWidget {
                       ),
                     ),
 
-                  // Closed Badge
+                  // Closed Badge (Kartın yüzünde belirgin ÝAPYK)
                   if (!res.isOpen)
                     Positioned.fill(
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.35),
+                          color: Colors.black.withValues(alpha: 0.48),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Center(
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.75),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.white24),
+                              color: const Color(0xFFDC2626), // Canlı kırmızı bildirim
+                              borderRadius: BorderRadius.circular(8),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.35),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
-                            child: Text(
-                              langProvider.get('shop_closed').toUpperCase(),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.lock_clock_rounded, color: Colors.white, size: 13),
+                                const SizedBox(width: 4),
+                                Text(
+                                  isRu ? "ЗАКРЫТО" : (langProvider.selectedLang == 'TR' ? "KAPALI" : "ÝAPYK"),
+                                  style: GoogleFonts.nunito(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 12,
+                                    letterSpacing: 0.6,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -294,7 +316,7 @@ class RestaurantCard extends StatelessWidget {
 
               // --- Details Section ---
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+                padding: detailsPadding ?? const EdgeInsets.fromLTRB(6, 2.5, 6, 2),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -334,7 +356,7 @@ class RestaurantCard extends StatelessWidget {
                       ],
                     ),
                     
-                    const SizedBox(height: 2),
+                    SizedBox(height: detailsSpacing ?? 1.5),
 
                     // Row 2: Delivery & Min Order with Icons (Görsel 2)
                     Builder(
@@ -374,14 +396,20 @@ class RestaurantCard extends StatelessWidget {
                             // 1. Time & Min Order
                             Row(
                               children: [
-                                const Icon(Icons.access_time_rounded, size: 11, color: Color(0xFF64748B)),
+                                Icon(
+                                  res.isOpen ? Icons.access_time_rounded : Icons.lock_clock_rounded,
+                                  size: 11,
+                                  color: res.isOpen ? const Color(0xFF64748B) : const Color(0xFFDC2626),
+                                ),
                                 const SizedBox(width: 2),
                                 Text(
-                                  formattedDeliveryTime,
+                                  res.isOpen
+                                      ? formattedDeliveryTime
+                                      : (isRu ? 'Закрыто' : (langProvider.selectedLang == 'TR' ? 'Kapalı' : 'Ýapyk')),
                                   style: GoogleFonts.nunito(
                                     fontSize: 9.0,
                                     fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF334155),
+                                    color: res.isOpen ? const Color(0xFF334155) : const Color(0xFFDC2626),
                                   ),
                                 ),
                                 const SizedBox(width: 3.5),
@@ -400,11 +428,11 @@ class RestaurantCard extends StatelessWidget {
                               ],
                             ),
 
-                            const SizedBox(height: 2.5),
+                            SizedBox(height: detailsSpacing != null ? (detailsSpacing! + 0.5) : 2.0),
 
                             // 2. Delivery Fee (40 Aksiya renkleri: Canlı sarı degrade, yuvarlak hap rozet, 1E0A4E yazı)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7.0, vertical: 2.2),
+                              padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 1.8),
                               decoration: BoxDecoration(
                                 gradient: effectiveFee <= 0
                                     ? const LinearGradient(
@@ -436,7 +464,7 @@ class RestaurantCard extends StatelessWidget {
                                 children: [
                                   Icon(
                                     Icons.delivery_dining_rounded, 
-                                    size: 12.0, 
+                                    size: 11.5, 
                                     color: effectiveFee <= 0 ? const Color(0xFF1E0A4E) : const Color(0xFF64748B),
                                   ),
                                   const SizedBox(width: 3.0),

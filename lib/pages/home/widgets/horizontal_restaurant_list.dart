@@ -39,7 +39,7 @@ class HorizontalRestaurantList extends StatelessWidget {
             child: RestaurantCard(
               res: sortedRestaurants[index],
               isCompact: isCompact,
-              imageHeight: 82, // 88 -> 82
+              imageHeight: 94, // 82 -> 94 (İki tık büyütüldü, kart boyu sabit)
               campaigns: campaigns,
               customBadgeText: customBadgeText,
             ),

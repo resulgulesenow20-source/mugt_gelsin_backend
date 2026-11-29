@@ -1,8 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mugut_gelsin/core/constants/app_colors.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart'; // Paket burada
 import 'package:mugut_gelsin/providers/cart_provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
@@ -11,7 +9,6 @@ import 'package:mugut_gelsin/providers/address_provider.dart'; // ✅ Bunu ekle
 import 'package:mugut_gelsin/core/theme/app_theme.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:mugut_gelsin/pages/auth/login_page.dart';
 import 'package:mugut_gelsin/providers/payment_provider.dart';
 import 'package:mugut_gelsin/providers/coupon_provider.dart';
 import 'package:mugut_gelsin/providers/navigation_provider.dart';
@@ -29,6 +26,16 @@ final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey = GlobalKey<Scaffol
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Global Crash Prevention: Beklenmedik hataların uygulamayı kapatmasını önle
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    debugPrint("FlutterError yakalandı: ${details.exception}");
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint("Asenkron hata yakalandı (Çökme önlendi): $error");
+    return true; // Uygulamanın çökmesini engelle
+  };
   
   // Yana çevrilmeyi engelle - Dikey yöne kilitle
   await SystemChrome.setPreferredOrientations([
@@ -38,10 +45,12 @@ void main() async {
   
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent, // Mavi başlıklı tasarım için şeffaf
-      statusBarIconBrightness: Brightness.light, // Mavi zemin üzerinde açık ikonlar
+      statusBarColor: Color(0xFF531ABF),
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
       systemNavigationBarColor: Colors.white,
       systemNavigationBarIconBrightness: Brightness.dark,
+      systemNavigationBarDividerColor: Colors.white,
     ),
   );
 
@@ -189,13 +198,15 @@ class MugutGelsinApp extends StatelessWidget {
         return MediaQuery(
           data: clampedMediaQuery,
           child: Container(
-            color: const Color(0xFFF9F8FC), // Üst ve alt mor bantları önleyen temiz nötr zemin
-            alignment: Alignment.center,
+            color: const Color(0xFF531ABF), // Üst durum çubuğu ve pil alanını her zaman mor tutan zemin
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 maxWidth: 600, // Tabletlerde temiz, büyük telefonlarda tam ekran
               ),
-              child: child ?? const SizedBox.shrink(),
+              child: SizedBox.expand(
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );

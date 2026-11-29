@@ -1,6 +1,6 @@
 // mugtgelsin Customer Web Audio & Notification Engine
 // Integrates standard W3C Web Push (APNs for iOS Safari & FCM for Chrome/Android),
-// plays custom order_ringtone.wav on campaign/order arrival,
+// plays standard gentle message notification sound on campaign/order arrival,
 // and maintains MediaSession background keep-alive for uninterrupted lockscreen playback.
 
 (function() {
@@ -211,29 +211,18 @@
     window.addEventListener(evt, unlockAudio, { passive: true });
   });
 
-  // Synthesizer helper fallback if audio file fails
-  function strikeBell(ctx, freq, startTime, duration, masterGain) {
-    const osc1 = ctx.createOscillator();
-    const g1 = ctx.createGain();
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(freq, startTime);
-    g1.gain.setValueAtTime(masterGain * 0.85, startTime);
-    g1.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-    osc1.connect(g1);
-    g1.connect(ctx.destination);
-    osc1.start(startTime);
-    osc1.stop(startTime + duration);
-
-    const osc2 = ctx.createOscillator();
-    const g2 = ctx.createGain();
-    osc2.type = 'triangle';
-    osc2.frequency.setValueAtTime(freq * 2.02, startTime);
-    g2.gain.setValueAtTime(masterGain * 0.3, startTime);
-    g2.gain.exponentialRampToValueAtTime(0.0001, startTime + duration * 0.7);
-    osc2.connect(g2);
-    g2.connect(ctx.destination);
-    osc2.start(startTime);
-    osc2.stop(startTime + duration);
+  // Short, pleasant, modern message notification chime (lasts ~0.25s)
+  function playSynthesizedMessageDing(ctx, freq, startTime, duration, gainLevel) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, startTime);
+    g.gain.setValueAtTime(gainLevel * 0.4, startTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(startTime);
+    osc.stop(startTime + duration);
   }
 
   function playSynthesizedChime() {
@@ -242,28 +231,25 @@
       if (!ctx) return;
       if (ctx.state === 'suspended') ctx.resume();
       const now = ctx.currentTime;
-      strikeBell(ctx, 1046.50, now + 0.05, 0.7, 0.95);
-      strikeBell(ctx, 1318.51, now + 0.35, 0.8, 1.0);
-      strikeBell(ctx, 1567.98, now + 0.68, 1.4, 1.0);
-      strikeBell(ctx, 1046.50, now + 1.55, 0.7, 0.95);
-      strikeBell(ctx, 1318.51, now + 1.85, 0.8, 1.0);
-      strikeBell(ctx, 1567.98, now + 2.18, 1.6, 1.0);
+      // Soft gentle 2-tone message chime (A5 880Hz -> E6 1318Hz, total ~250ms)
+      playSynthesizedMessageDing(ctx, 880.0, now, 0.10, 0.35);
+      playSynthesizedMessageDing(ctx, 1318.5, now + 0.06, 0.18, 0.45);
     } catch (e) {}
   }
 
-  // Play user custom alert ringtone (order_ringtone.wav)
+  // Play standard message notification sound
   window.playCustomerChime = function() {
     try {
-      console.log('[CustomerAlerts] Playing custom order_ringtone.wav');
+      console.log('[CustomerAlerts] Playing standard message notification sound');
       initCustomAudio();
 
       if (customAudioEl) {
         customAudioEl.currentTime = 0;
-        customAudioEl.volume = 1.0;
+        customAudioEl.volume = 0.85;
         const p = customAudioEl.play();
         if (p !== undefined) {
           p.catch(err => {
-            console.warn('[CustomerAlerts] Custom audio play error, trying synth fallback:', err);
+            console.warn('[CustomerAlerts] Audio element play error, using synth message ding:', err);
             playSynthesizedChime();
           });
         }
@@ -273,7 +259,8 @@
 
       if ('vibrate' in navigator) {
         try {
-          navigator.vibrate([500, 200, 500, 200, 800, 300, 1000]);
+          // Standard gentle double-tap message vibration
+          navigator.vibrate([100, 60, 100]);
         } catch (e) {}
       }
     } catch (err) {

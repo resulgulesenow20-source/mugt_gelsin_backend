@@ -12,6 +12,9 @@ class Food {
   final double? oldPrice; // ✅ Eski fiyatı
   final bool isDailyOffer; // ✅ Günün teklifi mi
   final String category; // ✅ Kategori bilgisi (Pizza, Döner, Çorba, İçecek vb.)
+  final bool isAvailable; // ✅ Ürün satışta/stokta mı (Kapalı/Açık)
+  final bool inStock; // ✅ Stok durumu
+  final int stock; // ✅ Stok adedi
 
   Food({
     required this.id,
@@ -23,6 +26,9 @@ class Food {
     this.oldPrice,
     this.isDailyOffer = false,
     this.category = '',
+    this.isAvailable = true,
+    this.inStock = true,
+    this.stock = 1,
   });
 
   Map<String, dynamic> toJson() => {
@@ -35,19 +41,34 @@ class Food {
     'oldPrice': oldPrice,
     'isDailyOffer': isDailyOffer,
     'category': category,
+    'isAvailable': isAvailable,
+    'inStock': inStock,
+    'stock': stock,
   };
 
-  factory Food.fromJson(Map<String, dynamic> json) => Food(
-    id: json['id'] ?? '',
-    name: json['name'] ?? '',
-    description: json['description'] ?? '',
-    price: (json['price'] as num?)?.toDouble() ?? 0.0,
-    imageUrl: json['imageUrl'] ?? '',
-    isCampaign: json['isCampaign'] == true,
-    oldPrice: (json['oldPrice'] as num?)?.toDouble(),
-    isDailyOffer: json['isDailyOffer'] == true,
-    category: json['category'] ?? json['kategori'] ?? json['Kategori'] ?? '',
-  );
+  factory Food.fromJson(Map<String, dynamic> json) {
+    final bool rawAvail = json['isAvailable'] != false &&
+        json['inStock'] != false &&
+        (json['stock'] == null || (num.tryParse(json['stock'].toString()) ?? 1) > 0);
+    final String statusStr = (json['status'] ?? '').toString().toLowerCase().trim();
+    final bool statusClosed = statusStr == 'closed' || statusStr == 'kapali' || statusStr == 'kapalı' || statusStr == 'yapyk' || statusStr == 'ýapyk';
+    final bool calculatedAvail = rawAvail && !statusClosed;
+
+    return Food(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? json['İsim']?.toString() ?? '',
+      description: json['description']?.toString() ?? json['Açıklama']?.toString() ?? '',
+      price: (json['price'] as num?)?.toDouble() ?? (double.tryParse(json['Fiyat']?.toString() ?? '') ?? 0.0),
+      imageUrl: json['imageUrl']?.toString() ?? json['image_url']?.toString() ?? json['Resim']?.toString() ?? '',
+      isCampaign: json['isCampaign'] == true || json['is_campaign'] == true || json['kampanya'] == true,
+      oldPrice: (json['oldPrice'] as num?)?.toDouble(),
+      isDailyOffer: json['isDailyOffer'] == true,
+      category: json['category']?.toString() ?? json['kategori']?.toString() ?? json['Kategori']?.toString() ?? '',
+      isAvailable: calculatedAvail,
+      inStock: calculatedAvail,
+      stock: (json['stock'] as num?)?.toInt() ?? (int.tryParse(json['stock']?.toString() ?? '') ?? (calculatedAvail ? 1 : 0)),
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -99,6 +120,8 @@ class FoodWithRestaurant {
 class Restaurant {
   final String id;
   final String? docId;
+  final String? phone;
+  final String? mugutId;
   final String name;
   final String imageUrl;
   final String rating;
@@ -159,6 +182,8 @@ class Restaurant {
   Restaurant({
     required this.id,
     this.docId,
+    this.phone,
+    this.mugutId,
     required this.name,
     required this.imageUrl,
     required this.rating,
@@ -190,6 +215,8 @@ class Restaurant {
   Restaurant copyWith({
     String? id,
     String? docId,
+    String? phone,
+    String? mugutId,
     String? name,
     String? imageUrl,
     String? rating,
@@ -220,6 +247,8 @@ class Restaurant {
     return Restaurant(
       id: id ?? this.id,
       docId: docId ?? this.docId,
+      phone: phone ?? this.phone,
+      mugutId: mugutId ?? this.mugutId,
       name: name ?? this.name,
       imageUrl: imageUrl ?? this.imageUrl,
       rating: rating ?? this.rating,
@@ -252,6 +281,8 @@ class Restaurant {
   Map<String, dynamic> toJson() => {
     'id': id,
     'docId': docId,
+    'phone': phone,
+    'mugutId': mugutId,
     'name': name,
     'imageUrl': imageUrl,
     'rating': rating,
@@ -334,6 +365,8 @@ class Restaurant {
     return Restaurant(
       id: json['id'] ?? '',
       docId: json['docId'],
+      phone: json['phone']?.toString(),
+      mugutId: json['mugut_id']?.toString() ?? json['mugutId']?.toString(),
       name: json['name'] ?? json['isim'] ?? 'İsimsiz Restoran',
       imageUrl: json['imageUrl'] ?? '',
       rating: json['rating'] ?? '0.0',
@@ -342,7 +375,17 @@ class Restaurant {
       minOrderAmount: (json['minOrderAmount'] as num?)?.toDouble() ?? 0.0,
       isFavorite: json['isFavorite'] ?? false,
       menu: (json['menu'] as List<dynamic>?)?.map((f) => Food.fromJson(f)).toList() ?? [],
-      isOpen: json['isOpen'] != false,
+      isOpen: (json['isOpen'] != false &&
+          json['isOpen'] != 'false' &&
+          json['isOpen'] != 0 &&
+          json['isOpen'] != '0' &&
+          json['is_open'] != false &&
+          json['is_open'] != 'false' &&
+          (json['status'] ?? '').toString().toLowerCase().trim() != 'closed' &&
+          (json['status'] ?? '').toString().toLowerCase().trim() != 'kapali' &&
+          (json['status'] ?? '').toString().toLowerCase().trim() != 'kapalı' &&
+          (json['status'] ?? '').toString().toLowerCase().trim() != 'yapyk' &&
+          (json['status'] ?? '').toString().toLowerCase().trim() != 'ýapyk'),
       openingTime: json['openingTime'],
       closingTime: json['closingTime'],
       latitude: lat,
@@ -364,57 +407,183 @@ class Restaurant {
   }
   DeliveryZone? getActiveZone(double? userLat, double? userLng, {String? userRegion, String? userDistrict}) {
     if (deliveryZones.isEmpty) return null;
-    
-    bool hasValidUserCoords = userLat != null && userLng != null;
-    bool hasValidResCoords = latitude != null && longitude != null;
 
-    String targetRegion = (userDistrict != null && userDistrict.isNotEmpty) ? userDistrict : (userRegion ?? '');
+    String norm(String s) => s.toLowerCase().trim()
+        .replaceAll('ı', 'i')
+        .replaceAll('ö', 'o')
+        .replaceAll('ü', 'u')
+        .replaceAll('ş', 's')
+        .replaceAll('ğ', 'g')
+        .replaceAll('ç', 'c')
+        .replaceAll('ä', 'a')
+        .replaceAll('ý', 'y');
 
-    if ((!hasValidUserCoords || !hasValidResCoords) && targetRegion.isNotEmpty) {
-      String normCurrent = targetRegion.toLowerCase().trim().replaceAll(RegExp(r'\s+'), '');
+    final targetDistrict = norm(userDistrict ?? '');
+    final targetRegion = norm(userRegion ?? '');
+
+    // 1. GPS koordinatları ile Poligon kontrolü (En yüksek hassasiyet)
+    if (userLat != null && userLng != null) {
       for (var zone in deliveryZones) {
-        String normZone = zone.name.toLowerCase().trim().replaceAll(RegExp(r'\s+'), '');
-        if (normZone.contains(normCurrent) || normCurrent.contains(normZone)) {
-          return zone;
+        if (zone.polygonPoints.isNotEmpty) {
+          if (DistanceHelper.isPointInPolygon(userLat, userLng, zone.polygonPoints)) {
+            return zone;
+          }
         }
       }
-    }
 
-    double uLat = userLat ?? 37.935;
-    double uLng = userLng ?? 58.390;
-    
-    double resLat = latitude ?? (37.935 + (id.hashCode % 100) / 1000.0 - 0.05);
-    double resLng = longitude ?? (58.390 + ((id.hashCode ~/ 100) % 100) / 1000.0 - 0.05);
-    double distance = DistanceHelper.calculateDistance(uLat, uLng, resLat, resLng);
+      // 2. GPS koordinatları ile Yarıçap (Radius) kontrolü
+      double rLat = latitude ?? DistanceHelper.getCityCoordinates(city).$1;
+      double rLng = longitude ?? DistanceHelper.getCityCoordinates(city).$2;
+      double distance = DistanceHelper.calculateDistance(userLat, userLng, rLat, rLng);
 
-    for (var zone in deliveryZones) {
-      if (zone.polygonPoints.isNotEmpty) {
-        if (DistanceHelper.isPointInPolygon(uLat, uLng, zone.polygonPoints)) {
-          return zone;
-        }
-      }
-    }
-    
-    for (var zone in deliveryZones) {
-      if (zone.polygonPoints.isEmpty) {
-        if (distance <= zone.radius) {
-          return zone;
-        }
-      }
-    }
-    
-    // Fallback: Name matching if polygon/radius didn't match, or if coords were invalid earlier
-    if (targetRegion.isNotEmpty) {
-      String normCurrent = targetRegion.toLowerCase().trim().replaceAll(RegExp(r'\s+'), '');
       for (var zone in deliveryZones) {
-         String normZone = zone.name.toLowerCase().trim().replaceAll(RegExp(r'\s+'), '');
-         if (normZone.contains(normCurrent) || normCurrent.contains(normZone)) {
-           return zone;
-         }
+        if (zone.polygonPoints.isEmpty && zone.radius > 0) {
+          if (distance <= zone.radius) {
+            return zone;
+          }
+        }
+      }
+    }
+
+    // 3. Bölge / Etrap İsmi ile Eşleştirme (SADECE harita poligonu veya yarıçapı OLMAYAN sözel bölgeler için)
+    // DİKKAT: Haritada poligon çizilmiş bölgeler ASLA isim benzerliğiyle eşleştirilemez!
+    if (targetDistrict.isNotEmpty || targetRegion.isNotEmpty) {
+      for (var zone in deliveryZones) {
+        // Eğer bölgenin zaten haritada poligonu varsa, koordinat kontrolünden geçememişse isimle eşleşemez!
+        if (zone.polygonPoints.isNotEmpty || zone.radius > 0) continue;
+
+        final normZone = norm(zone.name);
+        if (normZone.isEmpty) continue;
+        if (targetDistrict.isNotEmpty && normZone == targetDistrict) {
+          return zone;
+        }
+        if (targetRegion.isNotEmpty && normZone == targetRegion) {
+          return zone;
+        }
       }
     }
 
     return null;
+  }
+
+  /// Bu restoranın verilen kullanıcı konumuna / adresine teslimat yapıp yapmadığını
+  /// tavizsiz kurallarla belirler.
+  bool canDeliverTo({
+    double? userLat,
+    double? userLng,
+    String? userRegion,
+    String? userDistrict,
+    String? userAddress,
+  }) {
+    String norm(String? s) {
+      if (s == null) return '';
+      return s.toLowerCase().trim()
+          .replaceAll('ı', 'i')
+          .replaceAll('ö', 'o')
+          .replaceAll('ü', 'u')
+          .replaceAll('ş', 's')
+          .replaceAll('ğ', 'g')
+          .replaceAll('ç', 'c')
+          .replaceAll('ä', 'a')
+          .replaceAll('ý', 'y')
+          .replaceAll('askabat', 'asgabat');
+    }
+
+    final normResCity = norm(city);
+    final normResAddress = norm(address);
+    final normUserReg = norm(userRegion);
+    final normUserDist = norm(userDistrict);
+    final normUserAddr = norm(userAddress);
+
+    // RESTORAN VE KULLANICI ŞEHİR/İLÇE UYUMSUZLUĞU KONTROLÜ:
+    // Örneğin restoran Balkanabat'ta ise, Mary veya Aşgabat'taki bir kullanıcıya ASLA teslimat yapamaz!
+    const majorCities = ['asgabat', 'balkanabat', 'turkmenbasi', 'serdar', 'bereket', 'mary', 'dasoguz', 'turkmenabat'];
+    
+    String? detectedResCity;
+    for (final c in majorCities) {
+      if (normResCity.contains(c) || normResAddress.contains(c)) {
+        detectedResCity = c;
+        break;
+      }
+    }
+    
+    String? detectedUserCity;
+    for (final c in majorCities) {
+      if (normUserDist.contains(c) || normUserReg.contains(c) || normUserAddr.contains(c)) {
+        detectedUserCity = c;
+        break;
+      }
+    }
+
+    // Şehirler farklı ise (örn: Balkanabat vs Mary/Aşgabat), teslimat İMKANSIZDIR
+    if (detectedResCity != null && detectedUserCity != null && detectedResCity != detectedUserCity) {
+      return false;
+    }
+
+    // 1. ÖNCELİK A: Restoran / Market özel teslimat bölgeleri (poligon / yarıçap) belirlemiş mi?
+    if (deliveryZones.isNotEmpty) {
+      final activeZone = getActiveZone(userLat, userLng, userRegion: userRegion, userDistrict: userDistrict);
+      // EĞER ÖZEL HARİTA BÖLGESİ ÇİZİLMİŞSE, BU BÖLGELER KESİN SINIRDIR!
+      // Poligon dışındaki kullanıcılara asla teslimat yapılamaz, genel ilçe listesine düşülemez!
+      return activeZone != null;
+    }
+
+    // 2. ÖNCELİK B: Restoran teslimat ilçeleri (deliveryDistricts) belirlemiş mi?
+    if (deliveryDistricts.isNotEmpty) {
+      final normDistricts = deliveryDistricts.map((d) => norm(d)).toList();
+      bool matchesDistrict = normDistricts.any((d) =>
+          d.isNotEmpty &&
+          (d == normUserDist ||
+           d == normUserReg ||
+           (normUserDist.isNotEmpty && (d.contains(normUserDist) || normUserDist.contains(d))) ||
+           (normUserAddr.isNotEmpty && normUserAddr.contains(d))));
+      if (matchesDistrict) {
+        return true;
+      }
+    }
+
+    // EĞER RESTORAN ÖZEL BÖLGELER VEYA İLÇELER TANIMLAMIŞSA
+    // VE KULLANICI BUNLARIN HİÇBİRİNE GİRMİYORSA -> KESİNLİKLE TESLİMAT YAPMAZ!
+    if (deliveryZones.isNotEmpty || deliveryDistricts.isNotEmpty) {
+      return false;
+    }
+
+    // 3. ÖNCELİK C: Restoran hiçbir özel bölge tanımlamamışsa (Varsayılan Yerel Kural):
+    // Aynı şehir içinde olmalı ve yerel kurye menzili içinde (max 6.0 km) bulunmalıdır.
+    double? uLat = userLat;
+    double? uLng = userLng;
+    if (uLat == null || uLng == null) {
+      final coords = DistanceHelper.getCityCoordinates(normUserDist.isNotEmpty ? normUserDist : normUserReg);
+      uLat = coords.$1;
+      uLng = coords.$2;
+    }
+
+    double rLat = latitude ?? DistanceHelper.getCityCoordinates(normResCity).$1;
+    double rLng = longitude ?? DistanceHelper.getCityCoordinates(normResCity).$2;
+
+    double distKm = DistanceHelper.calculateDistance(uLat, uLng, rLat, rLng);
+
+    // Özel bölge belirtmeyen restoran için maksimum teslimat menzili 6.0 km
+    if (distKm <= 6.0) {
+      if (detectedResCity != null && detectedUserCity != null && detectedResCity == detectedUserCity) {
+        return true;
+      }
+      if (normResCity.isNotEmpty && normUserReg.isNotEmpty && 
+          (normResCity.contains(normUserReg) || normUserReg.contains(normResCity))) {
+        return true;
+      }
+      if (normResCity.isNotEmpty && normUserDist.isNotEmpty && 
+          (normResCity.contains(normUserDist) || normUserDist.contains(normResCity))) {
+        return true;
+      }
+    }
+
+    // Aynı ilçe adı geçiyorsa ve mesafe kurye limitleri içindeyse (max 8.0 km)
+    if (normUserDist.isNotEmpty && (normResAddress.contains(normUserDist) || normResCity.contains(normUserDist))) {
+      return distKm <= 8.0;
+    }
+
+    return false;
   }
 
   double getEffectiveDeliveryFee(double? userLat, double? userLng, {String? userRegion, String? userDistrict}) {
@@ -469,16 +638,37 @@ class Restaurant {
 extension RestaurantOfferExt on Restaurant {
   double get parsedSpecialOfferMinAmount {
     if (specialOfferText != null && specialOfferText!.isNotEmpty) {
+      final text = specialOfferText!;
+
+      // 1. "100 tmt sargyta / sargytda / sargydyna / sebede / sebetde / we ýokary / zakaza / siparişte vb."
       final match = RegExp(
-        r'(\d+(?:\.\d+)?)\s*TMT\s*(?:sebetde|sebedinde|we\s*ýokary|we\s*yokary|sargytda)',
+        r'(\d+(?:\.\d+)?)\s*TMT\s*(?:sebetde|sebedinde|sebede|sargytda|sargyta|sargydynda|sargydyna|zakazda|zakaza|siparişte|siparise|siparişe|we\s*ýokary|we\s*yokary|üstünde|ustunde)',
         caseSensitive: false,
-      ).firstMatch(specialOfferText!);
+      ).firstMatch(text);
       if (match != null) {
         final val = double.tryParse(match.group(1) ?? '');
         if (val != null && val > 0) return val;
       }
+
+      // 2. İki tutar geçiyorsa: Örn: "100 tmt sargyta 20 tmt arzanladyş"
+      // İlk tutar sepet minimum tutarı (100), ikinci tutar ise indirimdir (20)
+      final allMatches = RegExp(r'(\d+(?:\.\d+)?)\s*TMT', caseSensitive: false).allMatches(text).toList();
+      if (allMatches.length >= 2) {
+        final val1 = double.tryParse(allMatches[0].group(1) ?? '');
+        final val2 = double.tryParse(allMatches[1].group(1) ?? '');
+        if (val1 != null && val2 != null && val1 > val2) {
+          return val1;
+        }
+      } else if (allMatches.length == 1) {
+        final val = double.tryParse(allMatches[0].group(1) ?? '');
+        if (val != null && (specialOfferDiscount == null || val > specialOfferDiscount!)) {
+          return val;
+        }
+      }
     }
-    return specialOfferMinAmount ?? 300.0;
+    return (specialOfferMinAmount != null && specialOfferMinAmount! > 0)
+        ? specialOfferMinAmount!
+        : 50.0;
   }
 
   double calculateOfferDiscount(double subtotal) {

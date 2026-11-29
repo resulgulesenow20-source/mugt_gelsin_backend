@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mugut_gelsin/models/order_model.dart';
 import 'package:mugut_gelsin/providers/order_tracking_provider.dart';
 import 'package:provider/provider.dart';
@@ -12,8 +13,9 @@ import 'package:intl/intl.dart';
 
 class OrderTrackingPage extends StatefulWidget {
   final String orderId;
+  final double? earnedReward;
 
-  const OrderTrackingPage({super.key, required this.orderId});
+  const OrderTrackingPage({super.key, required this.orderId, this.earnedReward});
 
   @override
   State<OrderTrackingPage> createState() => _OrderTrackingPageState();
@@ -22,6 +24,66 @@ class OrderTrackingPage extends StatefulWidget {
 class _OrderTrackingPageState extends State<OrderTrackingPage> {
   bool _dialogShown = false;
   final ScrollController _scrollController = ScrollController();
+  String? _shopDeliveryTime;
+  String? _checkedShopId;
+
+  void _fetchShopDeliveryTimeIfNeeded(String shopId) {
+    if (shopId.isEmpty || _checkedShopId == shopId) return;
+    _checkedShopId = shopId;
+
+    FirebaseFirestore.instance
+        .collection('Dukkanlar')
+        .doc(shopId)
+        .get()
+        .then((doc) {
+      if (doc.exists && mounted) {
+        final data = doc.data();
+        final dt = data?['deliveryTime']?.toString() ?? data?['delivery_time']?.toString();
+        if (dt != null && dt.trim().isNotEmpty) {
+          setState(() {
+            _shopDeliveryTime = dt.trim();
+          });
+          return;
+        }
+      }
+      FirebaseFirestore.instance
+          .collection('Restoranlar')
+          .doc(shopId)
+          .get()
+          .then((rDoc) {
+        if (rDoc.exists && mounted) {
+          final rData = rDoc.data();
+          final rDt = rData?['deliveryTime']?.toString() ??
+              rData?['delivery_time']?.toString() ??
+              (rData?['preparation_time'] != null ? "${rData!['preparation_time']} dk" : null);
+          if (rDt != null && rDt.trim().isNotEmpty) {
+            setState(() {
+              _shopDeliveryTime = rDt.trim();
+            });
+          }
+        }
+      }).catchError((_) {});
+    }).catchError((_) {});
+  }
+
+  (int, int) _parseDeliveryRange(String raw) {
+    final numbers = RegExp(r'\d+')
+        .allMatches(raw)
+        .map((m) => int.tryParse(m.group(0)!))
+        .whereType<int>()
+        .toList();
+    if (numbers.length >= 2) {
+      final a = numbers[0];
+      final b = numbers[1];
+      final minVal = a <= b ? a : b;
+      final maxVal = a <= b ? b : a;
+      return (minVal, maxVal);
+    } else if (numbers.length == 1) {
+      final a = numbers[0];
+      return ((a - 5).clamp(5, 120), a + 5);
+    }
+    return (25, 35);
+  }
 
   @override
   void initState() {
@@ -83,18 +145,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
               children: [
                 // Top Purple Brand Bar (covers status bar seamlessly and displays back button, logo, and support)
                 Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0xFF531ABF),
-                        Color(0xFF3B1488),
-                        Color(0xFF240954),
-                      ],
-                      stops: [0.0, 0.55, 1.0],
-                    ),
-                  ),
+                  color: const Color(0xFF531ABF),
                   child: SafeArea(
                     bottom: false,
                     child: Padding(
@@ -110,12 +161,12 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                 onTap: () => Navigator.pop(context),
                                 borderRadius: BorderRadius.circular(20),
                                 child: Container(
-                                  padding: const EdgeInsets.all(8),
+                                  padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.15),
+                                    color: Colors.white.withValues(alpha: 0.15),
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
+                                  child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
                                 ),
                               ),
                             ),
@@ -274,6 +325,11 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                 // 1. Sipariş Başlığı, Kalan Süre ve Zaman Çizelgesi Kartı (Beyaz Kare)
                                 _buildOrderTrackingHeroCard(order, langProvider),
 
+                                if ((order.earnedReward ?? widget.earnedReward ?? 0) > 0 || order.totalPrice >= 100.0) ...[
+                                  const SizedBox(height: 14),
+                                  _buildCashbackCelebrationBanner(langProvider),
+                                ],
+
                                 const SizedBox(height: 14),
 
                                 // 2. Operator Kartı (Beyaz Kare)
@@ -405,6 +461,20 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
     final isRu = langProvider.selectedLang == 'RU';
     final isTm = langProvider.selectedLang == 'TM';
 
+    _fetchShopDeliveryTimeIfNeeded(order.shopId);
+
+    final rawDeliveryTime = (order.deliveryTime != null &&
+            order.deliveryTime!.trim().isNotEmpty &&
+            order.deliveryTime != '30-45 dk')
+        ? order.deliveryTime!.trim()
+        : (_shopDeliveryTime ??
+            (order.deliveryTime?.trim().isNotEmpty == true
+                ? order.deliveryTime!.trim()
+                : '25-35 min'));
+
+    final (minMinutes, maxMinutes) = _parseDeliveryRange(rawDeliveryTime);
+    final minuteSuffix = isRu ? "мин" : (isTm ? "min" : "dk");
+
     // 1. ETA Information & Theme Colors
     String etaTitle;
     String etaValue;
@@ -427,8 +497,8 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
     switch (order.status) {
       case OrderStatus.pending:
         etaTitle = isRu ? "Ожидаемое время доставки" : (isTm ? "Garaşylýan gowşuryş wagty" : "Tahmini Teslimat Süresi");
-        etaValue = isRu ? "25 - 35 мин" : (isTm ? "25 - 35 min" : "25 - 35 dk");
-        etaWindow = "${DateFormat('HH:mm').format(order.timestamp.add(const Duration(minutes: 25)))} - ${DateFormat('HH:mm').format(order.timestamp.add(const Duration(minutes: 35)))}";
+        etaValue = "$minMinutes - $maxMinutes $minuteSuffix";
+        etaWindow = "${DateFormat('HH:mm').format(order.timestamp.add(Duration(minutes: minMinutes)))} - ${DateFormat('HH:mm').format(order.timestamp.add(Duration(minutes: maxMinutes)))}";
         etaIcon = Icons.timer_outlined;
         etaBgColor = const Color(0xFFFFFBEB);
         etaIconColor = const Color(0xFFD97706);
@@ -447,8 +517,11 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
 
       case OrderStatus.preparing:
         etaTitle = isRu ? "Ожидаемое время доставки" : (isTm ? "Garaşylýan gowşuryş wagty" : "Tahmini Teslimat Süresi");
-        etaValue = isRu ? "15 - 25 мин" : (isTm ? "15 - 25 min" : "15 - 25 dk");
-        etaWindow = "${DateFormat('HH:mm').format(order.timestamp.add(const Duration(minutes: 20)))} - ${DateFormat('HH:mm').format(order.timestamp.add(const Duration(minutes: 30)))}";
+        final elapsed = DateTime.now().difference(order.timestamp).inMinutes;
+        final prepMinRemaining = (minMinutes - elapsed).clamp((minMinutes * 0.4).round().clamp(5, 15), minMinutes);
+        final prepMaxRemaining = (maxMinutes - elapsed).clamp((maxMinutes * 0.5).round().clamp(10, 25), maxMinutes);
+        etaValue = "$prepMinRemaining - $prepMaxRemaining $minuteSuffix";
+        etaWindow = "${DateFormat('HH:mm').format(order.timestamp.add(Duration(minutes: minMinutes)))} - ${DateFormat('HH:mm').format(order.timestamp.add(Duration(minutes: maxMinutes)))}";
         etaIcon = Icons.soup_kitchen_rounded;
         etaBgColor = const Color(0xFFFFF7ED);
         etaIconColor = const Color(0xFFEA580C);
@@ -467,8 +540,10 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
 
       case OrderStatus.onWay:
         etaTitle = isRu ? "Ожидаемое время прибытия" : (isTm ? "Garaşylýan gowşuryş wagty" : "Tahmini Varış Süresi");
-        etaValue = isRu ? "5 - 15 мин" : (isTm ? "5 - 15 min" : "5 - 15 dk");
-        etaWindow = "${DateFormat('HH:mm').format(order.timestamp.add(const Duration(minutes: 15)))} - ${DateFormat('HH:mm').format(order.timestamp.add(const Duration(minutes: 25)))}";
+        final onWayMin = (minMinutes * 0.25).round().clamp(5, 15);
+        final onWayMax = (maxMinutes * 0.35).round().clamp(10, 25);
+        etaValue = "$onWayMin - $onWayMax $minuteSuffix";
+        etaWindow = "${DateFormat('HH:mm').format(order.timestamp.add(Duration(minutes: minMinutes)))} - ${DateFormat('HH:mm').format(order.timestamp.add(Duration(minutes: maxMinutes)))}";
         etaIcon = Icons.moped_rounded;
         etaBgColor = const Color(0xFFF5F3FF);
         etaIconColor = const Color(0xFF5D3EBC);
@@ -488,7 +563,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
       case OrderStatus.delivered:
         etaTitle = isRu ? "Статус заказа" : (isTm ? "Sargyt ýagdaýy" : "Sipariş Durumu");
         etaValue = isRu ? "Доставлен" : (isTm ? "Gowşuryldy" : "Teslim Edildi");
-        etaWindow = DateFormat('HH:mm').format(order.timestamp.add(const Duration(minutes: 30)));
+        etaWindow = DateFormat('HH:mm').format(order.timestamp.add(Duration(minutes: (minMinutes + maxMinutes) ~/ 2)));
         etaIcon = Icons.check_circle_rounded;
         etaBgColor = const Color(0xFFECFDF5);
         etaIconColor = const Color(0xFF059669);
@@ -685,7 +760,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
           const SizedBox(height: 22),
 
           // Row 3: Modern 4-Step Stepper Timeline
-          _buildModernTimeline(order, langProvider),
+          _buildModernTimeline(order, langProvider, minMinutes, maxMinutes),
 
           const SizedBox(height: 16),
 
@@ -722,9 +797,13 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
     );
   }
 
-  Widget _buildModernTimeline(OrderModel order, LanguageProvider langProvider) {
+  Widget _buildModernTimeline(OrderModel order, LanguageProvider langProvider, int minMinutes, int maxMinutes) {
     final isRu = langProvider.selectedLang == 'RU';
     final isTm = langProvider.selectedLang == 'TM';
+
+    final prepMinutes = (minMinutes * 0.35).round().clamp(5, 20);
+    final onWayMinutes = (minMinutes * 0.75).round().clamp(15, 45);
+    final deliveredMinutes = maxMinutes;
 
     final steps = [
       {
@@ -734,18 +813,18 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
       },
       {
         'title': isRu ? "Готовится" : (isTm ? "Taýynlanýar" : "Hazırlanıyor"),
-        'time': DateFormat('HH:mm').format(order.timestamp.add(const Duration(minutes: 5))),
+        'time': DateFormat('HH:mm').format(order.timestamp.add(Duration(minutes: prepMinutes))),
         'icon': Icons.soup_kitchen_rounded,
       },
       {
         'title': isRu ? "В пути" : (isTm ? "Ýolda" : "Yolda"),
-        'time': DateFormat('HH:mm').format(order.timestamp.add(const Duration(minutes: 15))),
+        'time': DateFormat('HH:mm').format(order.timestamp.add(Duration(minutes: onWayMinutes))),
         'icon': Icons.moped_rounded,
       },
       {
         'title': isRu ? "Доставлен" : (isTm ? "Gowşuryldy" : "Teslim Edildi"),
         'time': order.status == OrderStatus.delivered
-            ? DateFormat('HH:mm').format(order.timestamp.add(const Duration(minutes: 30)))
+            ? DateFormat('HH:mm').format(order.timestamp.add(Duration(minutes: deliveredMinutes)))
             : "--:--",
         'icon': Icons.home_rounded,
       },
@@ -1342,6 +1421,128 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                 Text(
                   paymentText,
                   style: const TextStyle(fontFamily: 'Nunito', fontSize: 12, color: Color(0xFF1F2937), fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+
+          // Mugt Gapjyk 100 TMT Kazanç Rozeti
+          if (((order.earnedReward ?? widget.earnedReward ?? 0) > 0) || order.totalPrice >= 100.0) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isRu
+                              ? "Вам начислено +${((order.earnedReward ?? widget.earnedReward ?? 0) > 0 ? (order.earnedReward ?? widget.earnedReward!) : 2.0).toStringAsFixed(2)} TMT!"
+                              : (isTm
+                                  ? "Ine, siz +${((order.earnedReward ?? widget.earnedReward ?? 0) > 0 ? (order.earnedReward ?? widget.earnedReward!) : 2.0).toStringAsFixed(2)} TMT gazandyňyz!"
+                                  : "İşte +${((order.earnedReward ?? widget.earnedReward ?? 0) > 0 ? (order.earnedReward ?? widget.earnedReward!) : 2.0).toStringAsFixed(2)} TMT kazandınız!"),
+                          style: GoogleFonts.nunito(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFF92400E),
+                          ),
+                        ),
+                        Text(
+                          isRu
+                              ? "За заказ от 100 TMT начислено в Mugt Gapjyk"
+                              : (isTm
+                                  ? "100 TMT-den geçen sargydyňyz üçin Mugt Gapjyk-a goşuldy"
+                                  : "100 TMT üzeri siparişiniz için Mugt Gapjyk'a eklendi"),
+                          style: GoogleFonts.nunito(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFFB45309),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCashbackCelebrationBanner(LanguageProvider langProvider) {
+    final isRu = langProvider.selectedLang == 'RU';
+    final isTm = langProvider.selectedLang == 'TM';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.5), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF59E0B),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.stars_rounded, color: Colors.white, size: 24),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isRu
+                      ? "🎉 Вы получили +2.00 TMT!"
+                      : (isTm
+                          ? "🎉 Ine, siz +2.00 TMT gazandyňyz!"
+                          : "🎉 İşte +2.00 TMT Kazandınız!"),
+                  style: GoogleFonts.nunito(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: const Color(0xFF92400E),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  isRu
+                      ? "За заказ от 100 TMT вам начислен подарочный баланс в Mugt Gapjyk."
+                      : (isTm
+                          ? "100 TMT-den geçen sargydyňyz üçin Mugt Gapjyk hasabyňyza sowgat balans goşuldy."
+                          : "100 TMT ve üzeri sipariş verdiğiniz için Mugt Gapjyk hesabınıza hediye bakiye eklendi."),
+                  style: GoogleFonts.nunito(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFFB45309),
+                    height: 1.35,
+                  ),
                 ),
               ],
             ),

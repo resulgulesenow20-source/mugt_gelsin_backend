@@ -83,7 +83,7 @@ class _RestaurantRatingTextState extends State<RestaurantRatingText> {
         } else {
           setState(() {
             _reviewCount = 0;
-            _averageRating = double.tryParse(widget.rating) ?? 0.0;
+            _averageRating = 0.0;
           });
         }
       }
@@ -91,7 +91,7 @@ class _RestaurantRatingTextState extends State<RestaurantRatingText> {
       if (mounted) {
         setState(() {
           _reviewCount = 0;
-          _averageRating = double.tryParse(widget.rating) ?? 0.0;
+          _averageRating = 0.0;
         });
       }
     }
@@ -99,11 +99,13 @@ class _RestaurantRatingTextState extends State<RestaurantRatingText> {
 
   @override
   Widget build(BuildContext context) {
-    String reviewText = _reviewCount != null ? "($_reviewCount)" : "(...)";
-    final double ratingVal = _averageRating ?? (double.tryParse(widget.rating) ?? 0.0);
+    String reviewText = "(${_reviewCount ?? 0})";
+    final double ratingVal = (_reviewCount != null && _reviewCount! > 0)
+        ? (_averageRating ?? 0.0)
+        : 0.0;
     final String displayRatingStr = ratingVal > 0 
         ? ratingVal.toStringAsFixed(1)
-        : "0";
+        : "0.0";
 
     final defaultStyle = GoogleFonts.nunito(
       fontSize: 12,

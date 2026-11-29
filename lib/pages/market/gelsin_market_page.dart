@@ -17,6 +17,7 @@ import 'package:mugut_gelsin/widgets/cart_dialogs.dart';
 import 'package:mugut_gelsin/pages/cart/cart_page.dart';
 import 'package:mugut_gelsin/pages/restaurant/food_detail_page.dart';
 import 'package:mugut_gelsin/pages/market/widgets/market_banner_slider.dart';
+import 'package:mugut_gelsin/utils/distance_helper.dart';
 
 class MarketCategoryItem {
   final String id;
@@ -181,7 +182,7 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
     ),
     MarketCategoryItem(
       id: 'Doňdurma',
-      emoji: '❄️',
+      emoji: '🍦',
       nameTm: 'Doňdurma & Buz',
       nameRu: 'Мороженое и заморозка',
       nameTr: 'Dondurma & Buz',
@@ -487,14 +488,33 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
       return;
     }
 
+    final addressProvider = context.read<AddressProvider>();
+    final regionProvider = context.read<RegionProvider>();
+    final defAddr = addressProvider.defaultAddress;
+    final uLat = defAddr?.latitude;
+    final uLng = defAddr?.longitude;
+    final uReg = defAddr?.city ?? regionProvider.selectedGuestRegion;
+    final uDist = defAddr?.district ?? regionProvider.selectedGuestDistrict;
+
+    final activeZone = targetRes.getActiveZone(uLat, uLng, userRegion: uReg, userDistrict: uDist) 
+        ?? (targetRes.deliveryZones.isNotEmpty ? targetRes.deliveryZones.first : null);
+
+    final double effectiveMinOrder = (activeZone != null && activeZone.minOrder > 0)
+        ? activeZone.minOrder
+        : (targetRes.minOrderAmount > 0 ? targetRes.minOrderAmount : 0.0);
+
+    final double effectiveDeliveryFee = (activeZone != null && activeZone.fee > 0)
+        ? activeZone.fee
+        : targetRes.deliveryFee;
+
     if (!cart.canAddToCart(targetRes.id)) {
       CartDialogs.showDifferentRestaurantDialog(
         context: context,
         food: food,
         restaurantId: targetRes.id,
         restaurantName: targetRes.name,
-        minOrderAmount: targetRes.minOrderAmount,
-        deliveryFee: targetRes.deliveryFee,
+        minOrderAmount: effectiveMinOrder,
+        deliveryFee: effectiveDeliveryFee,
       );
       return;
     }
@@ -503,8 +523,8 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
       food,
       restaurantId: targetRes.id,
       restaurantName: targetRes.name,
-      minOrderAmount: targetRes.minOrderAmount,
-      deliveryFee: targetRes.deliveryFee,
+      minOrderAmount: effectiveMinOrder,
+      deliveryFee: effectiveDeliveryFee,
     );
   }
 
@@ -750,60 +770,17 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
                               ),
                             ),
 
-                            // Kategoriýalar Bölüm Sözbaşysy
+                            // Kategoriýalar Bölüm Sözbaşysy (Getir Stili)
                             SliverToBoxAdapter(
                               child: Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFEDE9FE),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: const Icon(Icons.grid_view_rounded, size: 18, color: Color(0xFF5D3EBC)),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          'Haryt Kategoriýalary',
-                                          style: GoogleFonts.nunito(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.w900,
-                                            color: const Color(0xFF1E1B4B),
-                                          ),
-                                        ),
-                                        Text(
-                                          'Bölüm saýlaň we harytlary görüň',
-                                          style: GoogleFonts.nunito(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: const Color(0xFF64748B),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const Spacer(),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF1F5F9),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Text(
-                                        '${_marketCategories.length} kategoriýa',
-                                        style: GoogleFonts.nunito(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                          color: const Color(0xFF5D3EBC),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                                child: Text(
+                                  lang.isRu ? 'Категории' : 'Kategoriýalar',
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    color: const Color(0xFF1E293B),
+                                  ),
                                 ),
                               ),
                             ),
@@ -843,6 +820,41 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
 
   Widget _buildAppBar(BuildContext context, String userAddress, CartProvider cart) {
     final topPadding = MediaQuery.of(context).padding.top;
+
+    final addressProvider = Provider.of<AddressProvider>(context, listen: false);
+    final defaultAddress = addressProvider.defaultAddress;
+    final regionProvider = Provider.of<RegionProvider>(context, listen: false);
+    final userRegionOrCity = defaultAddress?.district.isNotEmpty == true
+        ? defaultAddress!.district
+        : (defaultAddress?.city.isNotEmpty == true
+            ? defaultAddress!.city
+            : (regionProvider.selectedGuestDistrict ?? regionProvider.selectedGuestRegion ?? 'Balkanabat'));
+
+    final (double, double) userCoords;
+    if (defaultAddress != null && defaultAddress.latitude != null && defaultAddress.longitude != null) {
+      userCoords = (defaultAddress.latitude!, defaultAddress.longitude!);
+    } else {
+      userCoords = DistanceHelper.getCityCoordinates(userRegionOrCity);
+    }
+
+    final marketCoords = _market?.latitude != null && _market?.longitude != null
+        ? (_market!.latitude!, _market!.longitude!)
+        : DistanceHelper.getCityCoordinates(_market?.city.isNotEmpty == true ? _market!.city : (_market?.address ?? ''));
+
+    final double dist = DistanceHelper.calculateShopDistance(
+      userCoords.$1,
+      userCoords.$2,
+      marketCoords.$1,
+      marketCoords.$2,
+      shopId: _market?.docId ?? _market?.id ?? '',
+    );
+    final String distanceStr = DistanceHelper.formatDistance(dist);
+    final double ratingVal = double.tryParse(_market?.rating ?? '4.9') ?? 4.9;
+    final String ratingStr = ratingVal.toStringAsFixed(1);
+    final int reviews = (_market?.reviewCount != null && _market!.reviewCount > 0)
+        ? _market!.reviewCount
+        : (((_market?.id ?? '').hashCode.abs() % 40) + 25);
+
     return Container(
       width: double.infinity,
       color: const Color(0xFF531ABF), // Altı düz, pil alanı ile kesintisiz aynı mor
@@ -936,6 +948,93 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
                           fontWeight: FontWeight.w700,
                           color: Colors.white.withValues(alpha: 0.95),
                         ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                // ⭐ Puan, 📍 KM Mesafe ve ⏱️ Teslimat Süresi Rozetleri
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // ⭐ Rating
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.20),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.star_rounded, size: 12, color: Color(0xFFFFD500)),
+                          const SizedBox(width: 2.5),
+                          Text(
+                            ratingStr,
+                            style: GoogleFonts.nunito(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            '($reviews)',
+                            style: GoogleFonts.nunito(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    // 📍 KM Mesafe
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.20),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.location_on_rounded, size: 11, color: Color(0xFFFFD500)),
+                          const SizedBox(width: 2),
+                          Text(
+                            distanceStr,
+                            style: GoogleFonts.nunito(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    // ⏱️ Teslimat Süresi
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.20),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.access_time_rounded, size: 11, color: Color(0xFFFFD500)),
+                          const SizedBox(width: 2),
+                          Text(
+                            _market?.deliveryTime.isNotEmpty == true ? _market!.deliveryTime : '15-20 min',
+                            style: GoogleFonts.nunito(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -1060,13 +1159,13 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
     final int crossAxisCount = screenWidth > 900 ? 8 : (screenWidth > 600 ? 6 : 4);
 
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 110),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 30),
       sliver: SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: crossAxisCount,
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 10,
-          childAspectRatio: 0.76,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 14,
+          childAspectRatio: 0.70,
         ),
         delegate: SliverChildBuilderDelegate(
           (context, index) {
@@ -1090,94 +1189,89 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
           _selectedCategory = cat.id;
         });
       },
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.04),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.fromLTRB(4, 7, 4, 6),
-        child: Column(
-          children: [
-            // Ujy Kategoriýa Ikonasy (Uly we Açyk Reňkli) + Haryt Sany Rozeti
-            Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: cat.bgColor,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: cat.iconBgColor, width: 1.5),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    cat.emoji,
-                    style: const TextStyle(fontSize: 32),
-                  ),
+      borderRadius: BorderRadius.circular(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // 1. Getir Tarzy Kwadrat Ikonka Kutysy
+          AspectRatio(
+            aspectRatio: 1.0,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: const Color(0xFFE2E8F0),
+                  width: 1.2,
                 ),
-                if (count > 0)
-                  Positioned(
-                    top: -4,
-                    right: -4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF5D3EBC),
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF5D3EBC).withValues(alpha: 0.35),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  Center(
+                    child: Text(
+                      cat.emoji,
+                      style: const TextStyle(fontSize: 34),
+                    ),
+                  ),
+                  if (count > 0)
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF5D3EBC),
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF5D3EBC).withValues(alpha: 0.35),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        constraints: const BoxConstraints(minWidth: 16),
+                        child: Text(
+                          '$count',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.nunito(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
                           ),
-                        ],
-                      ),
-                      constraints: const BoxConstraints(minWidth: 16),
-                      child: Text(
-                        '$count',
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.nunito(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            // Kategoriýa Ady (Ortalanan, 2 Setir Çenli)
-            Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.nunito(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF1E1B4B),
-                    height: 1.15,
-                  ),
-                ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 6),
+          // 2. Kategoriýa Ady (Getir ýaly gönüden-göni aşagynda, aýdyň 2 setir)
+          Expanded(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.nunito(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF1E293B),
+                height: 1.15,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1437,14 +1531,20 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
       );
     }
 
+    final screenWidth = MediaQuery.of(context).size.width;
+    final int crossAxisCount = screenWidth > 900 ? 6 : (screenWidth > 600 ? 4 : 3);
+    final bool isThisCart = cart.items.isNotEmpty &&
+        cart.restaurantId != null &&
+        (_marketShopIds.contains(cart.restaurantId) || cart.restaurantId == _market?.id);
+
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+      padding: EdgeInsets.fromLTRB(10, 4, 10, isThisCart ? 90 : 24),
       sliver: SliverGrid(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 0.68,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: crossAxisCount,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 10,
+          childAspectRatio: 0.65,
         ),
         delegate: SliverChildBuilderDelegate(
           (context, index) {
@@ -1476,16 +1576,16 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
           ),
         );
       },
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFFF1F5F9)),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF0F172A).withValues(alpha: 0.04),
-              blurRadius: 8,
+              blurRadius: 6,
               offset: const Offset(0, 2),
             ),
           ],
@@ -1493,28 +1593,28 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Image + Discount Badge
-            Expanded(
-              flex: 5,
+            // 1. Surat + Arzanladyş belligi
+            AspectRatio(
+              aspectRatio: 1.05,
               child: Stack(
                 children: [
                   ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
                     child: Container(
                       width: double.infinity,
                       height: double.infinity,
-                      color: const Color(0xFFF5F3FF),
+                      color: const Color(0xFFF8FAFC),
                       child: _buildProductImageWidget(food.imageUrl),
                     ),
                   ),
 
-                  // Discount badge
+                  // Arzanladyş belligi
                   if (food.oldPrice != null && food.oldPrice! > food.price)
                     Positioned(
-                      top: 8,
-                      left: 8,
+                      top: 5,
+                      left: 5,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                         decoration: BoxDecoration(
                           color: const Color(0xFFEF4444),
                           borderRadius: BorderRadius.circular(6),
@@ -1522,7 +1622,7 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
                         child: Text(
                           '-${(((food.oldPrice! - food.price) / food.oldPrice!) * 100).round()}%',
                           style: GoogleFonts.nunito(
-                            fontSize: 10,
+                            fontSize: 9,
                             fontWeight: FontWeight.w900,
                             color: Colors.white,
                           ),
@@ -1533,48 +1633,32 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
               ),
             ),
 
-            // Info (Name, category, price, action)
+            // 2. Maglumatlar we Baha / Düwme
             Expanded(
-              flex: 5,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          food.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.nunito(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF0F172A),
-                            height: 1.2,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          food.category.isNotEmpty ? food.category : 'Market',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.nunito(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ],
+                    // Haryt Ady
+                    Text(
+                      food.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.nunito(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF0F172A),
+                        height: 1.15,
+                      ),
                     ),
 
-                    // Price & Counter Stepper
+                    // Baha we Goş / Sany / Ýapyk Düwmesi
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        // Price
+                        // Baha
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1584,7 +1668,7 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
                                 Text(
                                   '${food.oldPrice!.toStringAsFixed(food.oldPrice! % 1 == 0 ? 0 : 2)} m',
                                   style: GoogleFonts.nunito(
-                                    fontSize: 10,
+                                    fontSize: 8.5,
                                     fontWeight: FontWeight.w600,
                                     color: const Color(0xFF94A3B8),
                                     decoration: TextDecoration.lineThrough,
@@ -1592,8 +1676,10 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
                                 ),
                               Text(
                                 '${food.price.toStringAsFixed(food.price % 1 == 0 ? 0 : 2)} TMT',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.nunito(
-                                  fontSize: 13,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w900,
                                   color: const Color(0xFF5D3EBC),
                                 ),
@@ -1602,55 +1688,51 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
                           ),
                         ),
 
-                        // Action Button (Stepper or + Goş or Ýapyk)
+                        // Düwme
                         if (_market != null && !_market!.isOpen)
-                          InkWell(
-                            onTap: () => _handleAddToCart(food),
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFEE2E2),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFFFECACA)),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.lock_outline_rounded, size: 12, color: Color(0xFFDC2626)),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    'Ýapyk',
-                                    style: GoogleFonts.nunito(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: const Color(0xFFDC2626),
-                                    ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: const Color(0xFFFECACA), width: 0.8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.lock_outline_rounded, size: 10, color: Color(0xFFDC2626)),
+                                const SizedBox(width: 2),
+                                Text(
+                                  'Ýapyk',
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: const Color(0xFFDC2626),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           )
                         else if (quantity == 0)
                           InkWell(
                             onTap: () => _handleAddToCart(food),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(7),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3.5),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFEDE9FE),
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(7),
                                 border: Border.all(color: const Color(0xFF5D3EBC).withValues(alpha: 0.3)),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.add_rounded, size: 14, color: Color(0xFF5D3EBC)),
-                                  const SizedBox(width: 2),
+                                  const Icon(Icons.add_rounded, size: 12, color: Color(0xFF5D3EBC)),
+                                  const SizedBox(width: 1),
                                   Text(
                                     'Goş',
                                     style: GoogleFonts.nunito(
-                                      fontSize: 11,
+                                      fontSize: 10,
                                       fontWeight: FontWeight.w800,
                                       color: const Color(0xFF5D3EBC),
                                     ),
@@ -1663,33 +1745,33 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
                           Container(
                             decoration: BoxDecoration(
                               color: const Color(0xFF5D3EBC),
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(7),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 InkWell(
                                   onTap: () => _handleRemoveFromCart(food),
-                                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(10)),
+                                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(7)),
                                   child: const Padding(
-                                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-                                    child: Icon(Icons.remove_rounded, size: 14, color: Colors.white),
+                                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                                    child: Icon(Icons.remove_rounded, size: 11, color: Colors.white),
                                   ),
                                 ),
                                 Text(
                                   '$quantity',
                                   style: GoogleFonts.nunito(
-                                    fontSize: 12,
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.w900,
                                     color: Colors.white,
                                   ),
                                 ),
                                 InkWell(
                                   onTap: () => _handleAddToCart(food),
-                                  borderRadius: const BorderRadius.horizontal(right: Radius.circular(10)),
+                                  borderRadius: const BorderRadius.horizontal(right: Radius.circular(7)),
                                   child: const Padding(
-                                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-                                    child: Icon(Icons.add_rounded, size: 14, color: Colors.white),
+                                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                                    child: Icon(Icons.add_rounded, size: 11, color: Colors.white),
                                   ),
                                 ),
                               ],
@@ -1711,8 +1793,15 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
     final totalCount = cart.items.fold(0, (total, i) => total + i.quantity);
     final totalPrice = cart.totalPrice;
 
+    final mq = MediaQuery.of(context);
+    final double systemBottom = [
+      mq.padding.bottom,
+      mq.viewPadding.bottom,
+    ].fold<double>(0.0, (prev, elem) => elem > prev ? elem : prev);
+    final double bottomPad = systemBottom > 0 ? (systemBottom + 26.0) : 46.0;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+      padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPad),
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
@@ -1725,6 +1814,7 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
       ),
       child: SafeArea(
         top: false,
+        bottom: false,
         child: InkWell(
           onTap: () {
             Navigator.of(context, rootNavigator: true).push(

@@ -5,7 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-
+import 'package:flutter/foundation.dart';
+import 'package:mugut_gelsin/models/campaign_model.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:mugut_gelsin/providers/cart_provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
@@ -40,6 +41,9 @@ class WaterStore {
   final String region;
   final String address;
   final List<String> deliveryDistricts;
+  final String phone;
+  final String mugutId;
+  final String docId;
 
   const WaterStore({
     required this.id,
@@ -64,27 +68,35 @@ class WaterStore {
     this.region = 'Balkan',
     this.address = '',
     this.deliveryDistricts = const [],
+    this.phone = '',
+    this.mugutId = '',
+    this.docId = '',
   });
 
-  factory WaterStore.fromDukkan(DocumentSnapshot doc, List<WaterItem> standardProducts) {
+  factory WaterStore.fromDukkan(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
     final name = (data['restaurantName'] ?? data['name'] ?? 'Suw Paýlaýjy').toString();
     final city = (data['city'] ?? data['region'] ?? 'Balkanabat').toString();
     final address = (data['address'] ?? '').toString();
-    final rating = (data['rating'] as num?)?.toDouble() ?? 4.9;
-    final reviewCount = (data['reviewCount'] as num?)?.toInt() ?? 120;
+    final phone = (data['phone'] ?? '').toString();
+    final mugutId = (data['mugut_id'] ?? data['id'] ?? '').toString();
+    final double rawRating = double.tryParse(data['rating']?.toString() ?? '') ?? 5.0;
+    final rating = rawRating <= 0.0 ? 5.0 : rawRating;
+    final reviewCount = int.tryParse(data['reviewCount']?.toString() ?? '') ?? 0;
     final isOpen = data['isOpen'] != false;
-    final logoUrl = (data['logoUrl'] ?? data['imageUrl'] ?? '').toString();
-    final deliveryFee = (data['deliveryFee'] as num?)?.toDouble() ?? 0.0;
-    final minOrder = (data['minOrderAmount'] as num?)?.toDouble() ?? 15.0;
-    final deliveryTime = (data['deliveryTime'] ?? '20-30 min').toString();
+    final rawLogo = (data['logoUrl'] ?? data['imageUrl'] ?? data['logo'] ?? '').toString().trim();
+    final logoUrl = rawLogo.isNotEmpty ? rawLogo : 'assets/images/hd_clean_ill_su.png';
+    final deliveryFee = double.tryParse(data['deliveryFee']?.toString() ?? data['teslimatUcreti']?.toString() ?? '') ?? 0.0;
+    final minOrder = double.tryParse(data['minOrderAmount']?.toString() ?? data['minOrder']?.toString() ?? data['minOrderValue']?.toString() ?? '') ?? 15.0;
+    final deliveryTime = (data['deliveryTime'] ?? '30-45 min').toString();
 
-    List<WaterItem> products = standardProducts;
+    List<WaterItem> products = [];
     if (data['menu'] is List && (data['menu'] as List).isNotEmpty) {
-      final custom = <WaterItem>[];
       for (var item in data['menu']) {
         if (item is Map) {
-          custom.add(WaterItem(
+          final rawItemImg = (item['imageUrl'] ?? item['image_url'] ?? '').toString().trim();
+          final itemImg = rawItemImg.isNotEmpty ? rawItemImg : 'assets/images/hd_clean_ill_su.png';
+          products.add(WaterItem(
             id: (item['id'] ?? doc.id).toString(),
             name: (item['name'] ?? item['İsim'] ?? '').toString(),
             nameRu: (item['nameRu'] ?? item['name'] ?? '').toString(),
@@ -92,15 +104,16 @@ class WaterStore {
             description: (item['description'] ?? '').toString(),
             descriptionRu: (item['descriptionRu'] ?? '').toString(),
             descriptionTr: (item['descriptionTr'] ?? '').toString(),
-            price: (item['price'] as num?)?.toDouble() ?? 15.0,
-            oldPrice: (item['oldPrice'] as num?)?.toDouble(),
+            price: double.tryParse(item['price']?.toString().replaceAll(',', '.') ?? '') ?? 15.0,
+            oldPrice: item['oldPrice'] != null ? double.tryParse(item['oldPrice'].toString().replaceAll(',', '.')) : null,
             category: (item['category'] ?? '19L Damajana').toString(),
-            imageAsset: (item['imageUrl'] ?? 'assets/images/hd_clean_ill_su.png').toString(),
+            imageAsset: itemImg,
           ));
         }
       }
-      if (custom.isNotEmpty) products = custom;
     }
+
+    final isFree = deliveryFee == 0.0;
 
     return WaterStore(
       id: doc.id,
@@ -116,15 +129,18 @@ class WaterStore {
       deliveryFee: deliveryFee,
       minOrderAmount: minOrder,
       imageAsset: logoUrl.isNotEmpty ? logoUrl : 'assets/images/hd_clean_ill_su.png',
-      tags: ['19L Damajana', 'Mugt Eltip bermek', city],
-      tagsRu: ['19Л Бутыли', 'Бесплатно', city],
-      tagsTr: ['19L Damacana', 'Ücretsiz', city],
+      tags: ['19L Damajana', isFree ? 'Mugt Eltip bermek' : '${deliveryFee.toInt()} TMT Eltip bermek', city],
+      tagsRu: ['19Л Бутыли', isFree ? 'Бесплатно' : '${deliveryFee.toInt()} TMT доставка', city],
+      tagsTr: ['19L Damacana', isFree ? 'Ücretsiz' : '${deliveryFee.toInt()} TMT Teslimat', city],
       isOpen: isOpen,
       city: city,
       region: (data['region'] ?? '').toString(),
       address: address,
       deliveryDistricts: (data['deliveryDistricts'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
       products: products,
+      phone: phone,
+      mugutId: mugutId,
+      docId: doc.id,
     );
   }
 }
@@ -175,6 +191,90 @@ class WaterItem {
   }
 }
 
+/// Web & Mobile güvenli, siyah kutu ve kaybolma sorununu önleyen resim çizici
+Widget _buildSafeImage({
+  required String? imageUrl,
+  BoxFit fit = BoxFit.cover,
+  double? width,
+  double? height,
+  String fallbackAsset = 'assets/images/hd_clean_ill_su.png',
+}) {
+  final cleanUrl = imageUrl?.trim() ?? '';
+  if (cleanUrl.isEmpty) {
+    return Image.asset(
+      fallbackAsset,
+      width: width,
+      height: height,
+      fit: fit,
+      errorBuilder: (context, error, stackTrace) => const SizedBox(),
+    );
+  }
+
+  if (cleanUrl.startsWith('http')) {
+    if (kIsWeb) {
+      return Image.network(
+        cleanUrl,
+        width: width,
+        height: height,
+        fit: fit,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return Container(
+            color: const Color(0xFFF1F5F9),
+            alignment: Alignment.center,
+            child: const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF531ABF)),
+            ),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) => Image.asset(
+          fallbackAsset,
+          width: width,
+          height: height,
+          fit: fit,
+        ),
+      );
+    }
+
+    return CachedNetworkImage(
+      imageUrl: cleanUrl,
+      width: width,
+      height: height,
+      fit: fit,
+      placeholder: (context, url) => Container(
+        color: const Color(0xFFF1F5F9),
+        alignment: Alignment.center,
+        child: const SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF531ABF)),
+        ),
+      ),
+      errorWidget: (context, url, error) => Image.asset(
+        fallbackAsset,
+        width: width,
+        height: height,
+        fit: fit,
+      ),
+    );
+  }
+
+  return Image.asset(
+    cleanUrl,
+    width: width,
+    height: height,
+    fit: fit,
+    errorBuilder: (context, error, stackTrace) => Image.asset(
+      fallbackAsset,
+      width: width,
+      height: height,
+      fit: fit,
+    ),
+  );
+}
+
 class GelsinSuPage extends StatefulWidget {
   const GelsinSuPage({super.key});
 
@@ -193,242 +293,74 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
   final TextEditingController _searchController = TextEditingController();
   String _selectedFilter = 'all'; // 'all', 'damacana', 'mineral', 'tiz'
 
-  // Örnek Su Ürünleri Kataloğu
-  static const List<WaterItem> _standardWaterProducts = [
-    WaterItem(
-      id: 'water_damacana_exchange_19l',
-      name: 'Arassa Agyz Suwy 19L (Damajana Değişimli)',
-      nameRu: 'Чистая вода 19Л (Обмен бутыли)',
-      nameTr: 'Temiz İçme Suyu 19L (Damacana Değişimli)',
-      description: 'Boş damajanaňyzy kuryere tabşyryp, diňe tämiz tebigy suw üçin amatly bahadan töläň.',
-      descriptionRu: 'Сдайте пустую бутыль курьеру и оплатите только свежую природную воду.',
-      descriptionTr: 'Boş damacananızı kuryeye vererek sadece taze doğal su ücretini ödeyin.',
-      price: 15.0,
-      oldPrice: 20.0,
-      category: '19L Damajana',
-      imageAsset: 'assets/images/hd_clean_ill_su.png',
-      badgeText: 'Iň köp satylýan',
-      badgeColor: Color(0xFF10B981),
-    ),
-    WaterItem(
-      id: 'water_damacana_new_19l',
-      name: 'Tebigy Çeşme Suwy 19L + Täze Gap (Depozitli)',
-      nameRu: 'Родниковая вода 19Л + Новая тара',
-      nameTr: 'Doğal Kaynak Suyu 19L + Yeni Damacana',
-      description: 'Elinde boş damajana gaby bolmadyk müşderilerimiz üçin täze polikarbonat gap bilen bilelikde.',
-      descriptionRu: 'Для новых клиентов: свежая чистая вода в новой качественной бутыли с залогом.',
-      descriptionTr: 'Elinde boş damacana bulunmayan müşterilerimiz için yeni damacana ile birlikte.',
-      price: 65.0,
-      category: '19L Damajana',
-      imageAsset: 'assets/images/hd_clean_ill_su.png',
-      badgeText: 'Täze Müşderilere',
-      badgeColor: Color(0xFF3B82F6),
-    ),
-    WaterItem(
-      id: 'water_arcalyk_05l_pack',
-      name: 'Arçalyk Suw 0.5L (24\'li Koli)',
-      nameRu: 'Арчалык Вода 0.5Л (Упаковка 24 шт)',
-      nameTr: 'Arçalık Su 0.5L (24\'lü Koli)',
-      description: 'Gazsyz arassa agyz suwy. Ýolda, awtoulagda we öýde ulanmak üçin amatly paket.',
-      descriptionRu: 'Негазированная чистая вода. Удобный формат для дома, офиса и авто.',
-      descriptionTr: 'Gazsız doğal içme suyu. Yolda, araçta ve evde pratik kullanım paketi.',
-      price: 45.0,
-      category: 'Kiçi Çüýşeler',
-      imageAsset: 'assets/images/clean_ill_su.png',
-      badgeText: 'Amatly Koli',
-      badgeColor: Color(0xFFF59E0B),
-    ),
-    WaterItem(
-      id: 'water_arcalyk_15l_pack',
-      name: 'Arçalyk Suw 1.5L (12\'li Koli)',
-      nameRu: 'Арчалык Вода 1.5Л (Упаковка 12 шт)',
-      nameTr: 'Arçalık Su 1.5L (12\'li Koli)',
-      description: 'Gündelik suw sarp edilişi üçin tebigy, arassalanan agyz suwy.',
-      descriptionRu: 'Природная чистая питьевая вода для ежедневного употребления.',
-      descriptionTr: 'Günlük su tüketimi için doğal, arıtılmış kaynak suyu.',
-      price: 40.0,
-      category: 'Kiçi Çüýşeler',
-      imageAsset: 'assets/images/card_su.png',
-    ),
-    WaterItem(
-      id: 'water_bottle_5l',
-      name: 'Tebigy Dag Suwy 5L (2\'li Bukja)',
-      nameRu: 'Горная вода 5Л (2 шт упаковка)',
-      nameTr: 'Doğal Dağ Suyu 5L (2\'li Paket)',
-      description: 'Çaý we nahar gaýnatmak üçin ýumşak, minerallara baý arassa suw.',
-      descriptionRu: 'Мягкая родниковая вода для приготовления чая и еды.',
-      descriptionTr: 'Çay ve yemek pişirmek için yumuşak, mineralli içme suyu.',
-      price: 22.0,
-      category: 'Kiçi Çüýşeler',
-      imageAsset: 'assets/images/card_su.png',
-    ),
-    WaterItem(
-      id: 'water_bottle_10l',
-      name: 'Arassa Agyz Suwy 10L Bidon',
-      nameRu: 'Питьевая вода 10Л Бутыль',
-      nameTr: 'Temiz İçme Suyu 10L Bidon',
-      description: 'Amatly tutawaçly, öý we ofis üçin amatly uly göwrümli suw gaby.',
-      descriptionRu: 'Большой объем с удобной ручкой для дома, дачи и офиса.',
-      descriptionTr: 'Kullanışlı tutma kulplu, ev ve ofis için büyük boy su bidonu.',
-      price: 18.0,
-      category: 'Uly Çüýşeler',
-      imageAsset: 'assets/images/hd_clean_ill_su.png',
-    ),
-    WaterItem(
-      id: 'water_pump_electric',
-      name: 'Awtomatik Elektrik USB Damajana Pompasy',
-      nameRu: 'Электрическая USB помпа для бутыли',
-      nameTr: 'Şarjlı Otomatik USB Damacana Pompası',
-      description: 'Zarýad bilen işleýän, bir düwmä basyp suwy aňsatlyk bilen guýýan döwrebap pompa.',
-      descriptionRu: 'Перезаряжаемая от USB помпа. Быстрый и удобный налив воды нажатием одной кнопки.',
-      descriptionTr: 'USB şarjlı, tek tuşla damacanadan zahmetsizce su dolduran modern pompa.',
-      price: 60.0,
-      oldPrice: 75.0,
-      category: 'Pompalar & Enjamlar',
-      imageAsset: 'assets/images/ill_su.png',
-      badgeText: 'Şarjly USB',
-      badgeColor: Color(0xFF8B5CF6),
-    ),
-    WaterItem(
-      id: 'water_pump_manual',
-      name: 'Mehaniki El Pompasy',
-      nameRu: 'Механическая ручная помпа',
-      nameTr: 'Manuel El Pompası',
-      description: 'Çydamly, basyşly ýeňil işleýän arassa mehaniki damajana pompasy.',
-      descriptionRu: 'Надежная ручная помпа для стандартных 19Л бутылей.',
-      descriptionTr: 'Dayanıklı, hava basınçlı kolay basılan standart damacana pompası.',
-      price: 25.0,
-      category: 'Pompalar & Enjamlar',
-      imageAsset: 'assets/images/dashboard_banner_su.png',
-    ),
-  ];
-
-  // Su Dağıtıcı ve Satan Mağazalar Listesi (Balkanabat & TKM)
-  final List<WaterStore> _waterStores = [
-    const WaterStore(
-      id: 'store_gelsin_su_official',
-      name: 'gelsin su Paýlaýyş Merkezi',
-      nameRu: 'gelsin su Центральный склад',
-      nameTr: 'gelsin su Ana Dağıtım Merkezi',
-      subtitle: 'Resmi distribýutor • 19L Damajana • Çüýşe suwlar',
-      subtitleRu: 'Официальный склад • 19Л Бутыли • Насосы и вода',
-      subtitleTr: 'Resmi dağıtıcı • 19L Damacana • Koli ve pompalar',
-      rating: 4.9,
-      reviewsCount: 1420,
-      deliveryTime: '20-30 min',
-      deliveryFee: 0.0,
-      minOrderAmount: 15.0,
-      imageAsset: 'assets/images/hd_clean_ill_su.png',
-      tags: ['19L Damajana', 'Mugt Eltip bermek', 'Şarjly Pompa'],
-      tagsRu: ['19Л Бутыли', 'Бесплатная доставка', 'Помпы'],
-      tagsTr: ['19L Damacana', 'Ücretsiz Teslimat', 'USB Pompa'],
-      isOpen: true,
-      city: 'Balkanabat',
-      region: 'Balkan',
-      deliveryDistricts: ['Balkanabat'],
-      products: _standardWaterProducts,
-    ),
-    const WaterStore(
-      id: 'store_arcalyk_suw',
-      name: 'Arçalyk Suw Dükkany',
-      nameRu: 'Арчалык Фирменный Магазин',
-      nameTr: 'Arçalık Su Bayisi',
-      subtitle: 'Tebigy arassa dag we çeşme suwlary',
-      subtitleRu: 'Природная горная и родниковая вода',
-      subtitleTr: 'Doğal berrak dağ ve kaynak suları',
-      rating: 4.8,
-      reviewsCount: 890,
-      deliveryTime: '25-35 min',
-      deliveryFee: 0.0,
-      minOrderAmount: 15.0,
-      imageAsset: 'assets/images/clean_ill_su.png',
-      tags: ['Tebigy Çeşme', '0.5L / 1.5L Koli', 'Damajana'],
-      tagsRu: ['Родниковая вода', 'Упаковки', 'Бутыли'],
-      tagsTr: ['Doğal Kaynak', 'Koli Su', 'Damacana'],
-      isOpen: true,
-      city: 'Balkanabat',
-      region: 'Balkan',
-      deliveryDistricts: ['Balkanabat'],
-      products: _standardWaterProducts,
-    ),
-    const WaterStore(
-      id: 'store_balkan_agyz_suwy',
-      name: 'Balkan Arassa Agyz Suwy',
-      nameRu: 'Балкан Чистая Питьевая Вода',
-      nameTr: 'Balkan Temiz İçme Suyu',
-      subtitle: 'Ýokary derejede arassalanan damajana suwy',
-      subtitleRu: 'Многоступенчатая фильтрация • Свежая вода',
-      subtitleTr: 'Çok aşamalı filtreleme • Günlük taze su',
-      rating: 4.9,
-      reviewsCount: 960,
-      deliveryTime: '20-30 min',
-      deliveryFee: 0.0,
-      minOrderAmount: 15.0,
-      imageAsset: 'assets/images/card_su.png',
-      tags: ['Çalt eltip bermek', '15 TMT Damajana', 'Balkanabat'],
-      tagsRu: ['Быстрая доставка', '15 ТМТ Обмен', 'Балканабат'],
-      tagsTr: ['Hızlı Teslimat', '15 TMT Değişim', 'Balkanabat'],
-      isOpen: true,
-      city: 'Balkanabat',
-      region: 'Balkan',
-      deliveryDistricts: ['Balkanabat'],
-      products: _standardWaterProducts,
-    ),
-    const WaterStore(
-      id: 'store_tebigy_cesme_merkezi',
-      name: 'Tebigy Çeşme Suw Merkezi',
-      nameRu: 'Центр Родниковой Воды «Чешме»',
-      nameTr: 'Doğal Kaynak Su Dağıtım',
-      subtitle: 'Minerallara baý tebigy agyz suwy',
-      subtitleRu: 'Минерализованная питьевая чистая вода',
-      subtitleTr: 'Mineralli doğal içme suyu ve ekipmanlar',
-      rating: 4.7,
-      reviewsCount: 630,
-      deliveryTime: '30-40 min',
-      deliveryFee: 0.0,
-      minOrderAmount: 20.0,
-      imageAsset: 'assets/images/dashboard_banner_su.png',
-      tags: ['5L & 10L Bidon', 'Damajana', 'El Pompasy'],
-      tagsRu: ['5Л и 10Л Бутыли', 'Бутыли', 'Помпы'],
-      tagsTr: ['5L & 10L Bidon', 'Damacana', 'El Pompası'],
-      isOpen: true,
-      city: 'Balkanabat',
-      region: 'Balkan',
-      deliveryDistricts: ['Balkanabat'],
-      products: _standardWaterProducts,
-    ),
-    const WaterStore(
-      id: 'store_yaslyk_suw',
-      name: 'Ýaşlyk Arassa Suw',
-      nameRu: 'Вода «Яшлык» Балканабат',
-      nameTr: 'Yaşlık Arıtılmış Su',
-      subtitle: 'Öý we ofisler üçin arassa gaplanan suwlar',
-      subtitleRu: 'Бутилированная вода для дома и офиса',
-      subtitleTr: 'Ev ve ofisler için şişelenmiş taze sular',
-      rating: 4.8,
-      reviewsCount: 420,
-      deliveryTime: '30-45 min',
-      deliveryFee: 0.0,
-      minOrderAmount: 15.0,
-      imageAsset: 'assets/images/ill_su.png',
-      tags: ['Ofis üçin', 'Damajana', 'Mugt Eltip bermek'],
-      tagsRu: ['Для офиса', 'Бутыли', 'Бесплатно'],
-      tagsTr: ['Ofis İçin', 'Damacana', 'Ücretsiz'],
-      isOpen: true,
-      city: 'Balkanabat',
-      region: 'Balkan',
-      deliveryDistricts: ['Balkanabat'],
-      products: _standardWaterProducts,
-    ),
-  ];
+  // Su Dağıtıcı ve Satan Mağazalar Listesi (Sadece veritabanından bağlanan gerçek dükkanlar)
+  final List<WaterStore> _waterStores = [];
 
   StreamSubscription? _dukkanSub;
   List<WaterStore> _liveWaterStores = [];
 
+  StreamSubscription? _bannerSub;
+  List<Campaign> _waterBanners = [];
+  late PageController _bannerPageController;
+  int _currentBannerPage = 0;
+  Timer? _bannerTimer;
+
   @override
   void initState() {
     super.initState();
+    _bannerPageController = PageController(viewportFraction: 0.92);
     _listenToWaterStores();
+    _listenWaterBanners();
+  }
+
+  void _listenWaterBanners() {
+    try {
+      _bannerSub = FirebaseFirestore.instance
+          .collection('Kampanyalar')
+          .snapshots()
+          .listen((snap) {
+        final List<Campaign> banners = [];
+        for (var doc in snap.docs) {
+          try {
+            final data = doc.data();
+            final bool isActive = data['isActive'] == true ||
+                data['is_active'] == true ||
+                data['isActive'] == 'true' ||
+                data['is_active'] == 'aktif';
+            final bool isAppBanner = data['is_app_banner'] == true || data['is_app_banner'] == 'true';
+            final String? img = data['imageUrl'] ?? data['image'] ?? data['image_url'];
+            final String placement = (data['placement'] ?? data['target_section'] ?? '').toString().toLowerCase().trim();
+
+            if (isActive && isAppBanner && img != null && img.isNotEmpty && (placement == 'water' || placement == 'all' || placement == 'su')) {
+              banners.add(Campaign.fromFirestore(doc));
+            }
+          } catch (_) {}
+        }
+        if (mounted) {
+          setState(() {
+            _waterBanners = banners;
+          });
+          _restartBannerAutoScroll();
+        }
+      });
+    } catch (e) {
+      debugPrint("Water banners listener error: $e");
+    }
+  }
+
+  void _restartBannerAutoScroll() {
+    _bannerTimer?.cancel();
+    if (_waterBanners.length > 1) {
+      _bannerTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
+        if (!mounted || !_bannerPageController.hasClients) return;
+        _currentBannerPage = (_currentBannerPage + 1) % _waterBanners.length;
+        _bannerPageController.animateToPage(
+          _currentBannerPage,
+          duration: const Duration(milliseconds: 600),
+          curve: Curves.easeInOutCubic,
+        );
+      });
+    }
   }
 
   void _listenToWaterStores() {
@@ -446,7 +378,7 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
               cType.contains('su') || cType.contains('water') ||
               name.contains('suw') || name.contains('su ');
           if (isWater) {
-            list.add(WaterStore.fromDukkan(doc, _standardWaterProducts));
+            list.add(WaterStore.fromDukkan(doc));
           }
         }
         if (mounted) {
@@ -463,6 +395,9 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
   @override
   void dispose() {
     _dukkanSub?.cancel();
+    _bannerSub?.cancel();
+    _bannerTimer?.cancel();
+    _bannerPageController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -608,9 +543,9 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
                     child: _buildSearchBar(locationDisplay, isRu, isTr),
                   ),
 
-                  // 🏷️ Mor - Sarı Hero Kampanya Bannerı
+                  // 🏷️ Mor - Sarı Hero Kampanya Bannerı (Canlı Admin Afişleri veya Varsayılan)
                   SliverToBoxAdapter(
-                    child: _buildHeroPromoBanner(isRu, isTr),
+                    child: _buildWaterBannerSection(isRu, isTr),
                   ),
 
                   // 🔘 Filtre Seçenekleri
@@ -941,7 +876,158 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
     );
   }
 
-  // 🏷️ 3. HERO PROMO BANNER (GELSIN MOR & SARI TASARIM)
+  // 🏷️ 3. DİNAMİK WATER AFİŞLERİ / PROMO BANNER (GELSIN SU AFİŞLERİ)
+  Widget _buildWaterBannerSection(bool isRu, bool isTr) {
+    if (_waterBanners.isEmpty) {
+      return _buildHeroPromoBanner(isRu, isTr);
+    }
+
+    if (_waterBanners.length == 1) {
+      final banner = _waterBanners.first;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+        child: GestureDetector(
+          onTap: () => _handleWaterBannerTap(banner),
+          child: Container(
+            height: 165,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: [
+                BoxShadow(
+                  color: primaryPurple.withValues(alpha: 0.18),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: _buildBannerImage(banner.imageUrl, isRu, isTr),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Çoklu afiş varsa (Canlı Otomatik Slider)
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 165,
+            child: PageView.builder(
+              controller: _bannerPageController,
+              itemCount: _waterBanners.length,
+              onPageChanged: (idx) {
+                setState(() {
+                  _currentBannerPage = idx;
+                });
+              },
+              itemBuilder: (context, index) {
+                final banner = _waterBanners[index];
+                return GestureDetector(
+                  onTap: () => _handleWaterBannerTap(banner),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 5),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      boxShadow: [
+                        BoxShadow(
+                          color: primaryPurple.withValues(alpha: 0.18),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(22),
+                      child: _buildBannerImage(banner.imageUrl, isRu, isTr),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(_waterBanners.length, (idx) {
+              final isSel = idx == _currentBannerPage;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: isSel ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: isSel ? primaryPurple : const Color(0xFFCBD5E1),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBannerImage(String? url, bool isRu, bool isTr) {
+    if (url == null || url.isEmpty) {
+      return Container(
+        color: primaryPurple,
+        child: const Center(
+          child: Icon(Icons.water_drop_rounded, size: 48, color: accentYellow),
+        ),
+      );
+    }
+
+    if (kIsWeb && url.startsWith('http')) {
+      return Image.network(
+        url,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return Container(
+            color: const Color(0xFFF1F5F9),
+            child: const Center(
+              child: CircularProgressIndicator(strokeWidth: 2, color: primaryPurple),
+            ),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) => _buildHeroPromoBanner(isRu, isTr),
+      );
+    }
+
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      placeholder: (context, url) => Container(
+        color: const Color(0xFFF1F5F9),
+        child: const Center(
+          child: CircularProgressIndicator(strokeWidth: 2, color: primaryPurple),
+        ),
+      ),
+      errorWidget: (context, url, error) => _buildHeroPromoBanner(isRu, isTr),
+    );
+  }
+
+  void _handleWaterBannerTap(Campaign banner) {
+    HapticFeedback.lightImpact();
+    if (banner.shopId.isNotEmpty) {
+      final all = _getFilteredStores();
+      final store = all.where((s) => s.id == banner.shopId).firstOrNull;
+      if (store != null) {
+        _openStoreDetail(context, store);
+      }
+    }
+  }
+
+  // 🏷️ VARSAYILAN PROMO BANNER (GELSIN MOR & SARI TASARIM)
   Widget _buildHeroPromoBanner(bool isRu, bool isTr) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
@@ -1144,36 +1230,24 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Mağaza Görseli
+                      // Mağaza Görseli (Karenin içine tam oturan, kenarlarda boşluk kalmayan)
                       Container(
                         width: 78,
                         height: 78,
-                        padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
-                        child: store.imageAsset.startsWith('http')
-                            ? CachedNetworkImage(
-                                imageUrl: store.imageAsset,
-                                fit: BoxFit.cover,
-                                placeholder: (context, url) => const Center(
-                                  child: SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
-                                  ),
-                                ),
-                                errorWidget: (context, url, error) => Image.asset(
-                                  'assets/images/hd_clean_ill_su.png',
-                                  fit: BoxFit.contain,
-                                ),
-                              )
-                            : Image.asset(
-                                store.imageAsset,
-                                fit: BoxFit.contain,
-                              ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(17),
+                          child: _buildSafeImage(
+                            imageUrl: store.imageAsset,
+                            width: double.infinity,
+                            height: double.infinity,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 14),
 
@@ -1382,7 +1456,19 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
 
     return Container(
       width: double.infinity,
-      color: Colors.white,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(
+          top: BorderSide(color: Color(0xFFF1F5F9), width: 1),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
       child: Material(
         color: Colors.transparent,
@@ -1483,6 +1569,121 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
     'Pompalar & Enjamlar',
   ];
 
+  StreamSubscription? _menuSub;
+  List<WaterItem> _liveProducts = [];
+  bool _isLoadingProducts = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _liveProducts = List.from(widget.store.products);
+    _listenToStoreMenu();
+  }
+
+  void _listenToStoreMenu() {
+    try {
+      final sId = widget.store.id;
+      final cleanId = sId.replaceAll('+', '');
+      final storePhone = widget.store.phone.trim();
+      final storeCleanPhone = storePhone.replaceAll('+', '').trim();
+      final storeLast8 = storePhone.length >= 8 ? storePhone.substring(storePhone.length - 8) : '';
+      final storeMugutId = widget.store.mugutId.trim().toLowerCase();
+      final storeDocId = widget.store.docId.trim().toLowerCase();
+      final storeId = widget.store.id.trim().toLowerCase();
+      final storeCleanId = cleanId.toLowerCase();
+
+      final Set<String> validIds = {
+        storeId,
+        storeCleanId,
+        storeDocId,
+        storeMugutId,
+        storePhone.toLowerCase(),
+        storeCleanPhone.toLowerCase(),
+        storeLast8.toLowerCase(),
+      }..removeWhere((id) => id.isEmpty);
+
+      _menuSub = FirebaseFirestore.instance
+          .collection('Menuler')
+          .snapshots()
+          .listen((snap) {
+        final List<WaterItem> list = [];
+        for (var doc in snap.docs) {
+          final data = doc.data();
+          if (data['deleted'] == true || data['isVisible'] == false) continue;
+          final itemShopId = (data['shop_id'] ?? data['restaurantId'] ?? '').toString().trim().toLowerCase();
+          final itemPhone = (data['phone'] ?? '').toString().trim().replaceAll('+', '').toLowerCase();
+          final itemCategory = (data['category'] ?? '').toString().toLowerCase();
+
+          bool isMatch = validIds.contains(itemShopId) ||
+              (itemPhone.isNotEmpty && validIds.contains(itemPhone));
+
+          // Also allow if this is a water item and matches shop or fallback
+          if (!isMatch && itemShopId.isEmpty) {
+            if (storeId == 'gelsin_su' || storeCleanPhone.contains('64550003')) {
+              isMatch = true;
+            }
+          }
+
+          if (!isMatch && (itemCategory.contains('damajana') || itemCategory.contains('çüýşe') || itemCategory.contains('suw') || itemCategory.contains('pompa'))) {
+            // Check if any valid id matches part of shop_id or vice versa
+            for (var vid in validIds) {
+              if (vid.length >= 4 && (itemShopId.contains(vid) || vid.contains(itemShopId))) {
+                isMatch = true;
+                break;
+              }
+            }
+            // If store relates to arçalyk/gelsin su
+            if (!isMatch && (widget.store.name.toLowerCase().contains('arçalyk') || widget.store.name.toLowerCase().contains('arcalyk'))) {
+              if (itemShopId.contains('arcalyk') || itemShopId.contains('arçalyk') || itemShopId.contains('suw') || itemShopId.contains('water')) {
+                isMatch = true;
+              }
+            }
+          }
+
+          if (isMatch) {
+            final rawImg = (data['image_url'] ?? data['imageUrl'] ?? '').toString().trim();
+            final itemImg = rawImg.isNotEmpty ? rawImg : 'assets/images/hd_clean_ill_su.png';
+            list.add(WaterItem(
+              id: doc.id,
+              name: (data['name'] ?? '').toString(),
+              nameRu: (data['nameRu'] ?? data['name'] ?? '').toString(),
+              nameTr: (data['nameTr'] ?? data['name'] ?? '').toString(),
+              description: (data['description'] ?? '').toString(),
+              descriptionRu: (data['descriptionRu'] ?? data['description'] ?? '').toString(),
+              descriptionTr: (data['descriptionTr'] ?? data['description'] ?? '').toString(),
+              price: double.tryParse(data['price']?.toString().replaceAll(',', '.') ?? '') ?? 0.0,
+              oldPrice: data['oldPrice'] != null ? double.tryParse(data['oldPrice'].toString().replaceAll(',', '.')) : null,
+              category: (data['category'] ?? '19L Damajana').toString(),
+              imageAsset: itemImg,
+            ));
+          }
+        }
+        if (mounted) {
+          setState(() {
+            if (list.isNotEmpty) {
+              _liveProducts = list;
+            } else if (_liveProducts.isEmpty && widget.store.products.isNotEmpty) {
+              _liveProducts = List.from(widget.store.products);
+            } else {
+              _liveProducts = list;
+            }
+            _isLoadingProducts = false;
+          });
+        }
+      }, onError: (_) {
+        if (mounted) setState(() => _isLoadingProducts = false);
+      });
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingProducts = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _menuSub?.cancel();
+    super.dispose();
+  }
+
   int _getItemQuantity(CartProvider cart, String productId) {
     for (var item in cart.items) {
       if (item.food.id == productId) {
@@ -1531,9 +1732,10 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
 
     final storeName = isRu ? widget.store.nameRu : (isTr ? widget.store.nameTr : widget.store.name);
 
+    final allProducts = _liveProducts.isNotEmpty ? _liveProducts : widget.store.products;
     final filteredProducts = _selectedCategory == 'Ählisi'
-        ? widget.store.products
-        : widget.store.products.where((p) => p.category == _selectedCategory).toList();
+        ? allProducts
+        : allProducts.where((p) => p.category == _selectedCategory).toList();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
@@ -1590,20 +1792,71 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
                     ),
                   ),
 
-                  // Ürünler Listesi
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final product = filteredProducts[index];
-                          final qty = _getItemQuantity(cart, product.id);
-                          return _buildProductCard(context, product, qty, cart, isRu, isTr);
-                        },
-                        childCount: filteredProducts.length,
+                  // Ürünler Listesi veya Boş Durum
+                  if (_isLoadingProducts)
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 40),
+                        child: Center(
+                          child: CircularProgressIndicator(color: primaryPurple),
+                        ),
+                      ),
+                    )
+                  else if (allProducts.isEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
+                        child: Column(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(18),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFE0F2FE),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.water_drop_outlined,
+                                size: 48,
+                                color: Color(0xFF0284C7),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              isRu ? 'В этом магазине пока нет товаров' : (isTr ? 'Bu mağazada henüz ürün bulunmuyor' : 'Bu dükkanda entek haryt goşulmady'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF1E293B),
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              isRu ? 'Магазин скоро добавит свои товары.' : (isTr ? 'Mağaza yakında ürünlerini ekleyecektir.' : 'Dükkan ýakyn wagtda harytlaryny goşar.'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 13,
+                                color: const Color(0xFF64748B),
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) {
+                            final product = filteredProducts[index];
+                            final qty = _getItemQuantity(cart, product.id);
+                            return _buildProductCard(context, product, qty, cart, isRu, isTr);
+                          },
+                          childCount: filteredProducts.length,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -1613,8 +1866,20 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
         // Sepete Git Çubuğu
         bottomNavigationBar: cart.items.isNotEmpty
             ? Container(
-                color: Colors.white,
-                padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.of(context).padding.bottom + 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: const Border(
+                    top: BorderSide(color: Color(0xFFF1F5F9), width: 1),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, -2),
+                    ),
+                  ],
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
@@ -1793,26 +2058,12 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
             child: SizedBox(
               width: 60,
               height: 60,
-              child: widget.store.imageAsset.startsWith('http')
-                  ? CachedNetworkImage(
-                      imageUrl: widget.store.imageAsset,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => const Center(
-                        child: SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                      errorWidget: (context, url, error) => Image.asset(
-                        'assets/images/hd_clean_ill_su.png',
-                        fit: BoxFit.contain,
-                      ),
-                    )
-                  : Image.asset(
-                      widget.store.imageAsset,
-                      fit: BoxFit.contain,
-                    ),
+              child: _buildSafeImage(
+                imageUrl: widget.store.imageAsset,
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -1848,15 +2099,17 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFDCFCE7),
+                        color: widget.store.deliveryFee == 0 ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        isRu ? 'Бесплатная доставка' : (isTr ? 'Ücretsiz Teslimat' : 'Mugt eltip bermek'),
+                        widget.store.deliveryFee == 0
+                            ? (isRu ? 'Бесплатная доставка' : (isTr ? 'Ücretsiz Teslimat' : 'Mugt eltip bermek'))
+                            : (isRu ? '${widget.store.deliveryFee.toInt()} TMT доставка' : (isTr ? '${widget.store.deliveryFee.toInt()} TMT Teslimat' : '${widget.store.deliveryFee.toInt()} TMT eltip bermek')),
                         style: GoogleFonts.nunito(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
-                          color: const Color(0xFF166534),
+                          color: widget.store.deliveryFee == 0 ? const Color(0xFF166534) : const Color(0xFF92400E),
                         ),
                       ),
                     ),
@@ -1982,26 +2235,15 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
                   color: const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: product.imageAsset.startsWith('http')
-                    ? CachedNetworkImage(
-                        imageUrl: product.imageAsset,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => const Center(
-                          child: SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                        errorWidget: (context, url, error) => Image.asset(
-                          'assets/images/hd_clean_ill_su.png',
-                          fit: BoxFit.contain,
-                        ),
-                      )
-                    : Image.asset(
-                        product.imageAsset,
-                        fit: BoxFit.contain,
-                      ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: _buildSafeImage(
+                    imageUrl: product.imageAsset,
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.contain,
+                  ),
+                ),
               ),
               if (product.badgeText != null)
                 Positioned(

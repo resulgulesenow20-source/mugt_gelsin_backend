@@ -99,7 +99,9 @@ class GelsinNearbyRestaurants extends StatelessWidget {
   }
 
   Widget _buildRestaurantCard(BuildContext context, Restaurant res, bool isRu) {
-    final rating = res.rating.isNotEmpty ? res.rating : "4.8";
+    final rating = (res.reviewCount > 0 && res.rating.isNotEmpty && res.rating != '0' && res.rating != '0.0')
+        ? res.rating
+        : "0.0";
     final deliveryTime = Restaurant.formatDeliveryTime(res.deliveryTime, isRu ? 'RU' : 'TM');
     final deliveryFeeText = res.deliveryFee <= 0
         ? (isRu ? "Бесплатно" : "Mugt")
@@ -240,6 +242,7 @@ class GelsinNearbyRestaurants extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
                   // Closed Badge
                   if (!res.isOpen)
                     Positioned.fill(

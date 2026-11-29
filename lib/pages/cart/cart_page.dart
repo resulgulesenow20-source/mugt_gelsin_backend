@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -11,10 +12,13 @@ import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/providers/lucky_reward_provider.dart';
 import 'package:mugut_gelsin/pages/cart/checkout_page.dart';
 import 'package:mugut_gelsin/pages/auth/register_page.dart';
+import 'package:mugut_gelsin/providers/address_provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/pages/cart/widgets/animated_cart_mascot.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
+import 'package:mugut_gelsin/models/delivery_zone_model.dart';
+import 'package:mugut_gelsin/providers/region_provider.dart';
 import 'package:mugut_gelsin/services/api_service.dart';
 import 'package:mugut_gelsin/utils/dummy_data.dart';
 import 'package:mugut_gelsin/presentation/common/cards/compact_food_card.dart';
@@ -135,6 +139,70 @@ class _CartPageState extends State<CartPage> {
     ),
   ];
 
+  static final List<Food> _fallbackWaterFoods = [
+    Food(
+      id: 'water_damacana_exchange_19l',
+      name: 'Arassa Agyz Suwy 19L (Damajana Değişimli)',
+      description: 'Boş damajana çalşygy bilen arassa agyz suwy',
+      price: 15.0,
+      oldPrice: 20.0,
+      isCampaign: true,
+      imageUrl: 'assets/images/hd_clean_ill_su.png',
+      category: '19L Damajana',
+    ),
+    Food(
+      id: 'water_pump_electric',
+      name: 'Elektrik USB Damajana Pompasy',
+      description: 'Zarýadly awtomatik elektrik suw pompasy',
+      price: 60.0,
+      oldPrice: 75.0,
+      isCampaign: true,
+      imageUrl: 'assets/images/ill_su.png',
+      category: 'Pompalar & Enjamlar',
+    ),
+    Food(
+      id: 'water_bottle_5l',
+      name: 'Tebigy Dag Suwy 5L (2\'li Bukja)',
+      description: 'Çaý we nahar üçin minerally arassa suw',
+      price: 22.0,
+      imageUrl: 'assets/images/card_su.png',
+      category: 'Kiçi Çüýşeler',
+    ),
+    Food(
+      id: 'water_arcalyk_05l_pack',
+      name: 'Arçalyk Suw 0.5L (24\'li Koli)',
+      description: 'Gazsyz arassa agyz suwy amatly paket',
+      price: 45.0,
+      imageUrl: 'assets/images/clean_ill_su.png',
+      category: 'Kiçi Çüýşeler',
+    ),
+    Food(
+      id: 'water_arcalyk_15l_pack',
+      name: 'Arçalyk Suw 1.5L (12\'li Koli)',
+      description: 'Gündelik suw sarp edilişi üçin tebigy suw',
+      price: 40.0,
+      imageUrl: 'assets/images/card_su.png',
+      category: 'Kiçi Çüýşeler',
+    ),
+    Food(
+      id: 'water_bottle_10l',
+      name: 'Arassa Agyz Suwy 10L Bidon',
+      description: 'Amatly tutawaçly uly göwrümli suw gaby',
+      price: 18.0,
+      imageUrl: 'assets/images/hd_clean_ill_su.png',
+      category: 'Uly Çüýşeler',
+    ),
+    Food(
+      id: 'water_pump_manual',
+      name: 'Mehaniki El Pompasy',
+      description: 'Çydamly basyşly standart damajana el pompasy',
+      price: 25.0,
+      imageUrl: 'assets/images/dashboard_banner_su.png',
+      category: 'Pompalar & Enjamlar',
+    ),
+  ];
+
+
   @override
   void initState() {
     super.initState();
@@ -207,7 +275,23 @@ class _CartPageState extends State<CartPage> {
     try {
       final apiService = ApiService();
       final restaurants = await apiService.fetchRestaurants();
-      final resList = restaurants.isNotEmpty ? restaurants : dummyRestaurants;
+      final resList = restaurants.isNotEmpty ? List<Restaurant>.from(restaurants) : List<Restaurant>.from(dummyRestaurants);
+
+      final cartProvider = Provider.of<CartProvider>(context, listen: false);
+      if (cartProvider.restaurantId != null || cartProvider.restaurantName != null) {
+        final activeShop = await apiService.fetchShopOrRestaurant(
+          cartProvider.restaurantId,
+          name: cartProvider.restaurantName,
+        );
+        if (activeShop != null) {
+          final idx = resList.indexWhere((r) => r.id == activeShop.id || r.docId == activeShop.docId);
+          if (idx >= 0) {
+            resList[idx] = activeShop;
+          } else {
+            resList.add(activeShop);
+          }
+        }
+      }
 
       if (mounted) {
         setState(() {
@@ -224,56 +308,144 @@ class _CartPageState extends State<CartPage> {
   }
 
   List<FoodWithRestaurant> _getSameRestaurantSuggestions(String? currentResId, String? currentResName, List<dynamic> cartItems) {
+    if (cartItems.isEmpty) return [];
+
     final inCartNames = cartItems.map((e) => e.food.name.toString().toLowerCase().trim()).toSet();
     final inCartIds = cartItems.map((e) => e.food.id.toString()).toSet();
 
-    final Set<String> targetStoreIds = {};
-    if (currentResId != null && currentResId.isNotEmpty) {
-      targetStoreIds.add(currentResId);
-      targetStoreIds.add(currentResId.replaceAll('+', ''));
-    }
+    final safeResId = (currentResId ?? '').trim();
+    final safeResName = (currentResName ?? '').trim();
 
-    final isMarket = (currentResName != null && currentResName.toLowerCase().contains('market')) ||
-        (currentResId != null && (currentResId.contains('64527845') || currentResId.contains('64550001') || currentResId.contains('market')));
-    if (isMarket) {
-      targetStoreIds.addAll(['+99364527845', '64527845', 'mugut_1590', '+99364550001', 'gelsin_market']);
-    }
+    // 1. Is this a WATER store or water order?
+    final bool isWater = (safeResName.isNotEmpty && (
+          safeResName.toLowerCase().contains('suw') ||
+          safeResName.toLowerCase().contains('su ') ||
+          safeResName.toLowerCase().startsWith('su') ||
+          safeResName.toLowerCase().contains('arassa') ||
+          safeResName.toLowerCase().contains('çeşme') ||
+          safeResName.toLowerCase().contains('cesme') ||
+          safeResName.toLowerCase().contains('arçalyk') ||
+          safeResName.toLowerCase().contains('arcalyk')
+        )) ||
+        (safeResId.isNotEmpty && (
+          safeResId.toLowerCase().contains('water') ||
+          safeResId.toLowerCase().contains('su_') ||
+          safeResId.toLowerCase().contains('suw')
+        )) ||
+        cartItems.any((item) {
+          final n = item.food.name.toString().toLowerCase();
+          final c = item.food.category.toString().toLowerCase();
+          final id = item.food.id.toString().toLowerCase();
+          return id.startsWith('water_') || n.contains('suw') || n.contains('damajana') || c.contains('suw');
+        });
+
+    // 2. Is this a MARKET store?
+    final bool isMarket = !isWater && (
+        (safeResName.isNotEmpty && safeResName.toLowerCase().contains('market')) ||
+        (safeResId.isNotEmpty && (safeResId.contains('64527845') || safeResId.contains('64550001') || safeResId.contains('market')))
+    );
 
     final List<FoodWithRestaurant> availableFoods = [];
     final Set<String> addedNames = {};
 
-    // 1. O dükkana / markete ait Firestore'dan gelen gerçek ürünler
-    if (_firestoreMenuFoods.isNotEmpty) {
-      for (var item in _firestoreMenuFoods) {
-        final sId = item.restaurantId;
-        final bool matchesStore = targetStoreIds.isEmpty ||
-            targetStoreIds.contains(sId) ||
-            targetStoreIds.contains(sId.replaceAll('+', ''));
+    // A) SUW MAĞAZASI DURUMU: KESİNLİKLE YEMEK/AYRAN KARIŞTIRMA!
+    if (isWater) {
+      // 1. Firestore Menuler'den varsa sadece bu su mağazasına ait ve su kategorisindeki ürünler
+      if (_firestoreMenuFoods.isNotEmpty && safeResId.isNotEmpty) {
+        for (var item in _firestoreMenuFoods) {
+          final sId = item.restaurantId;
+          final matchStore = sId == safeResId || sId.replaceAll('+', '') == safeResId.replaceAll('+', '');
+          final isWaterItem = item.food.category.toLowerCase().contains('su') ||
+              item.food.name.toLowerCase().contains('suw') ||
+              item.food.name.toLowerCase().contains('damajana') ||
+              item.food.name.toLowerCase().contains('pompa');
 
-        if (matchesStore) {
-          final nameLower = item.food.name.toLowerCase().trim();
-          if (!inCartNames.contains(nameLower) && !inCartIds.contains(item.food.id) && !addedNames.contains(nameLower)) {
+          if (matchStore && isWaterItem) {
+            final nameLower = item.food.name.toLowerCase().trim();
+            if (!inCartNames.contains(nameLower) && !inCartIds.contains(item.food.id) && !addedNames.contains(nameLower)) {
+              addedNames.add(nameLower);
+              availableFoods.add(FoodWithRestaurant(
+                food: item.food,
+                restaurantId: safeResId,
+                restaurantName: safeResName.isNotEmpty ? safeResName : 'Suw Paýlaýjy',
+              ));
+            }
+          }
+        }
+      }
+
+      // 2. Eksik kalanları sadece ve sadece su ürünleri kataloğundan tamamla
+      for (var fallback in _fallbackWaterFoods) {
+        final nameLower = fallback.name.toLowerCase().trim();
+        if (!inCartNames.contains(nameLower) && !inCartIds.contains(fallback.id) && !addedNames.contains(nameLower)) {
+          addedNames.add(nameLower);
+          availableFoods.add(FoodWithRestaurant(
+            food: fallback,
+            restaurantId: safeResId.isNotEmpty ? safeResId : 'water_store',
+            restaurantName: safeResName.isNotEmpty ? safeResName : 'Ýaşlyk Arassa Suw',
+          ));
+        }
+        if (availableFoods.length >= 6) break;
+      }
+
+      availableFoods.sort((a, b) => a.food.price.compareTo(b.food.price));
+      return availableFoods;
+    }
+
+    // B) MARKET DURUMU: Sadece o markete ait ürünler veya taze market ürünleri
+    if (isMarket) {
+      final Set<String> marketIds = {
+        if (safeResId.isNotEmpty) ...[safeResId, safeResId.replaceAll('+', '')],
+        '+99364527845', '64527845', 'mugut_1590', '+99364550001', 'gelsin_market'
+      };
+
+      if (_firestoreMenuFoods.isNotEmpty) {
+        for (var item in _firestoreMenuFoods) {
+          final sId = item.restaurantId;
+          final bool matches = marketIds.contains(sId) || marketIds.contains(sId.replaceAll('+', ''));
+          if (matches) {
+            final nameLower = item.food.name.toLowerCase().trim();
+            if (!inCartNames.contains(nameLower) && !inCartIds.contains(item.food.id) && !addedNames.contains(nameLower)) {
+              addedNames.add(nameLower);
+              availableFoods.add(FoodWithRestaurant(
+                food: item.food,
+                restaurantId: safeResId.isNotEmpty ? safeResId : sId,
+                restaurantName: safeResName.isNotEmpty ? safeResName : (item.restaurantName.isNotEmpty ? item.restaurantName : 'Gelsin Market'),
+              ));
+            }
+          }
+        }
+      }
+
+      if (availableFoods.length < 4) {
+        for (var fallback in _fallbackMarketFoods) {
+          final nameLower = fallback.name.toLowerCase().trim();
+          if (!inCartNames.contains(nameLower) && !inCartIds.contains(fallback.id) && !addedNames.contains(nameLower)) {
             addedNames.add(nameLower);
             availableFoods.add(FoodWithRestaurant(
-              food: item.food,
-              restaurantId: currentResId ?? sId,
-              restaurantName: currentResName ?? (item.restaurantName.isNotEmpty ? item.restaurantName : 'Gelsin Market'),
+              food: fallback,
+              restaurantId: safeResId.isNotEmpty ? safeResId : '+99364527845',
+              restaurantName: safeResName.isNotEmpty ? safeResName : 'Gelsin Market',
             ));
           }
         }
       }
+
+      availableFoods.sort((a, b) => a.food.price.compareTo(b.food.price));
+      return availableFoods;
     }
 
-    // 2. Restoran menüsünden gelen ürünler
+    // C) RESTORAN DURUMU: KESİNLİKLE SADECE O RESTORANIN KENDİ MENÜSÜ!
+    // 1. Önce aktif restoranın kendi menüsünden çek
     Restaurant? restaurant;
-    if (currentResId != null && currentResId.isNotEmpty) {
+    if (safeResId.isNotEmpty) {
       try {
-        restaurant = _allRestaurants.firstWhere((r) => r.id == currentResId || r.docId == currentResId);
+        restaurant = _allRestaurants.firstWhere((r) => r.id == safeResId || r.docId == safeResId);
       } catch (_) {}
     }
-    if (restaurant == null && currentResName != null && currentResName.isNotEmpty) {
+    if (restaurant == null && safeResName.isNotEmpty) {
       try {
-        restaurant = _allRestaurants.firstWhere((r) => r.name.toLowerCase() == currentResName.toLowerCase());
+        restaurant = _allRestaurants.firstWhere((r) => r.name.toLowerCase() == safeResName.toLowerCase());
       } catch (_) {}
     }
 
@@ -284,30 +456,49 @@ class _CartPageState extends State<CartPage> {
           addedNames.add(nameLower);
           availableFoods.add(FoodWithRestaurant(
             food: food,
-            restaurantId: currentResId ?? restaurant.id,
-            restaurantName: currentResName ?? restaurant.name,
+            restaurantId: restaurant.id,
+            restaurantName: restaurant.name,
           ));
         }
       }
     }
 
-    // 3. Eğer 4'ten az ürün varsa fallback ürünlerle zenginleştir
-    if (availableFoods.length < 4) {
-      final fallbackList = isMarket ? _fallbackMarketFoods : _fallbackRestaurantFoods;
-      for (var fallback in fallbackList) {
+    // 2. Firestore'daki o restorana ait menü ürünleri
+    if (_firestoreMenuFoods.isNotEmpty && (safeResId.isNotEmpty || safeResName.isNotEmpty)) {
+      for (var item in _firestoreMenuFoods) {
+        final sId = item.restaurantId;
+        final bool matches = (safeResId.isNotEmpty && (sId == safeResId || sId.replaceAll('+', '') == safeResId.replaceAll('+', ''))) ||
+            (safeResName.isNotEmpty && item.restaurantName.toLowerCase() == safeResName.toLowerCase());
+
+        if (matches) {
+          final nameLower = item.food.name.toLowerCase().trim();
+          if (!inCartNames.contains(nameLower) && !inCartIds.contains(item.food.id) && !addedNames.contains(nameLower)) {
+            addedNames.add(nameLower);
+            availableFoods.add(FoodWithRestaurant(
+              food: item.food,
+              restaurantId: safeResId.isNotEmpty ? safeResId : sId,
+              restaurantName: safeResName.isNotEmpty ? safeResName : item.restaurantName,
+            ));
+          }
+        }
+      }
+    }
+
+    // 3. Eğer restoranın menüsü bomboşsa (0 ürünse), yalnızca o zaman restoran içi içecek/yan ürün fallback ekle
+    if (availableFoods.isEmpty && restaurant != null) {
+      for (var fallback in _fallbackRestaurantFoods) {
         final nameLower = fallback.name.toLowerCase().trim();
         if (!inCartNames.contains(nameLower) && !inCartIds.contains(fallback.id) && !addedNames.contains(nameLower)) {
           addedNames.add(nameLower);
           availableFoods.add(FoodWithRestaurant(
             food: fallback,
-            restaurantId: currentResId ?? (isMarket ? '+99364527845' : 'restaurant'),
-            restaurantName: currentResName ?? (isMarket ? 'Gelsin Market' : 'Restoran'),
+            restaurantId: restaurant.id,
+            restaurantName: restaurant.name,
           ));
         }
       }
     }
 
-    // Ucuzdan pahalıya doğru sırala
     availableFoods.sort((a, b) => a.food.price.compareTo(b.food.price));
     return availableFoods;
   }
@@ -354,33 +545,25 @@ class _CartPageState extends State<CartPage> {
       businessType: 'market',
     );
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF531ABF),
-      bottomNavigationBar: cartItems.isEmpty
-          ? null
-          : _buildOrderSummary(context, cartProvider, langProvider, activeReward, isRu),
-      body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-        ),
-        child: Column(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF531ABF),
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarDividerColor: Colors.white,
+      ),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF531ABF),
+        bottomNavigationBar: cartItems.isEmpty
+            ? null
+            : _buildOrderSummary(context, cartProvider, langProvider, activeReward, isRu),
+        body: Column(
           children: [
-            // 1. Üst Buzlu Hissi Veren Orijinal Gelsin Mor Başlık Alanı
+            // 1. Üst Orijinal Gelsin Mor Başlık Alanı (Kararma olmadan temiz mor)
             Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFF531ABF),
-                    Color(0xFF3B1488),
-                    Color(0xFF240954),
-                  ],
-                  stops: [0.0, 0.55, 1.0],
-                ),
-              ),
+              color: const Color(0xFF531ABF),
               child: SafeArea(
                 bottom: false,
                 child: Padding(
@@ -518,9 +701,8 @@ class _CartPageState extends State<CartPage> {
                             if (activeRes.specialOfferActive && (activeRes.specialOfferText?.isNotEmpty ?? false))
                               _buildSpecialOfferBanner(activeRes, cartProvider.totalPrice, isRu),
 
-                            // 1.6. Cüzdan Kupon Puanı Bilgisi
-                            if (walletBalance > 0)
-                              _buildWalletBanner(walletBalance, langProvider),
+                            // 1.6. Cüzdan & 100 TMT Mugt Gapjyk Gazanç Bilgisi
+                            _buildWalletBanner(walletBalance, cartProvider.totalPrice, langProvider),
 
                             // 2. Yatay Kayan Önüm Sanawy (Ýanyna goşup bilersiňiz)
                             if (sameResSuggestions.isNotEmpty) ...[
@@ -609,7 +791,7 @@ class _CartPageState extends State<CartPage> {
                               ),
                             ],
 
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 120),
                           ],
                         ),
                       ),
@@ -954,7 +1136,7 @@ class _CartPageState extends State<CartPage> {
                   // 1. Ak Sebet Karty (3D Maskot we Tekstler)
                   Container(
                     margin: const EdgeInsets.symmetric(horizontal: 20),
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(32),
@@ -969,48 +1151,45 @@ class _CartPageState extends State<CartPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const AnimatedCartMascot(size: 240),
-                        const SizedBox(height: 28),
+                        const AnimatedCartMascot(size: 190),
+                        const SizedBox(height: 18),
                         Text(
                           lang.translate('empty_cart_msg'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontFamily: 'Nunito', fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF5D3EBC)),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         Text(
                           lang.translate('empty_cart_desc'),
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontFamily: 'Nunito', color: Colors.grey.shade600, fontSize: 14, height: 1.5, fontWeight: FontWeight.w500),
+                          style: TextStyle(fontFamily: 'Nunito', color: Colors.grey.shade600, fontSize: 14, height: 1.45, fontWeight: FontWeight.w500),
                         ),
                       ],
                     ),
                   ),
                   const Spacer(),
                   // 2. Aşak getirilen "Sargyt etmäge başla" düwmesi
-                  SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: ElevatedButton(
-                          onPressed: () {
-                            if (Navigator.of(context).canPop()) {
-                              Navigator.of(context).popUntil((route) => route.isFirst);
-                            }
-                            context.read<NavigationProvider>().switchToHomeWithAllProducts();
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFFFD500),
-                            foregroundColor: const Color(0xFF5D3EBC),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                            elevation: 0,
-                          ),
-                          child: Text(
-                            lang.translate('empty_cart_action'),
-                            style: const TextStyle(fontFamily: 'Nunito', fontSize: 16, fontWeight: FontWeight.w900),
-                          ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          if (Navigator.of(context).canPop()) {
+                            Navigator.of(context).popUntil((route) => route.isFirst);
+                          }
+                          context.read<NavigationProvider>().switchToHomeWithAllProducts();
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFFD500),
+                          foregroundColor: const Color(0xFF5D3EBC),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          elevation: 0,
+                        ),
+                        child: Text(
+                          lang.translate('empty_cart_action'),
+                          style: const TextStyle(fontFamily: 'Nunito', fontSize: 16, fontWeight: FontWeight.w900),
                         ),
                       ),
                     ),
@@ -1070,7 +1249,7 @@ class _CartPageState extends State<CartPage> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        isRu ? "ПОДАРОК" : "MUGT SOWGAT",
+                        isRu ? "АКЦИЯ 1 TMT" : "1 TMT KOLA SOWGAT",
                         style: GoogleFonts.nunito(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w900,
@@ -1109,7 +1288,7 @@ class _CartPageState extends State<CartPage> {
                     Row(
                       children: [
                         Text(
-                          "0.00 TMT",
+                          "1.00 TMT",
                           style: GoogleFonts.nunito(
                             fontWeight: FontWeight.w900,
                             fontSize: 15,
@@ -1204,47 +1383,100 @@ class _CartPageState extends State<CartPage> {
     );
   }
 
-  Widget _buildWalletBanner(double walletBalance, LanguageProvider lang) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 6,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
+  Widget _buildWalletBanner(double walletBalance, double cartTotal, LanguageProvider lang) {
+    final bool isRu = lang.selectedLang == 'RU';
+    final bool isTr = lang.selectedLang == 'TR';
+    final bool reachesHundred = cartTotal >= 100.0;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (walletBalance > 0)
           Container(
-            padding: const EdgeInsets.all(5),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF3F4F6),
-              shape: BoxShape.circle,
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.03),
+                  blurRadius: 6,
+                  offset: const Offset(0, 1),
+                ),
+              ],
             ),
-            child: const Icon(Icons.stars_rounded, color: Color(0xFF5D3EBC), size: 16),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF3F4F6),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.stars_rounded, color: Color(0xFF5D3EBC), size: 16),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    isRu
+                        ? "У вас есть ${walletBalance.toStringAsFixed(2)} TMT в Mugt Gapjyk! Примените их при оформлении."
+                        : (isTr
+                            ? "Mugt Gapjyk'ta ${walletBalance.toStringAsFixed(2)} TMT bakiyeniz var! Siparişte indirim olarak kullanın."
+                            : "Sizde ${walletBalance.toStringAsFixed(2)} TMT Mugt Gapjyk balansy bar! Sargytda ulanyp arzanladyş alyň."),
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF130A2A),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              lang.selectedLang == 'RU'
-                  ? "У вас есть ${walletBalance.toStringAsFixed(2)} TMT баллов! Примените их при оформлении."
-                  : "Sizde ${walletBalance.toStringAsFixed(2)} TMT kupon puany bar! Sargytda ulanyp arzanladyş alyň.",
-              style: GoogleFonts.inter(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFF130A2A),
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: reachesHundred ? const Color(0xFFFEF3C7) : const Color(0xFFF0FDF4),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: reachesHundred ? const Color(0xFFFDE68A) : const Color(0xFFBBF7D0),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                reachesHundred ? Icons.stars_rounded : Icons.savings_outlined,
+                color: reachesHundred ? const Color(0xFFD97706) : const Color(0xFF16A34A),
+                size: 17,
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  reachesHundred
+                      ? (isRu
+                          ? "🎉 Заказ от 100 TMT! Вам будет начислено +2.00 TMT в Mugt Gapjyk!"
+                          : (lang.selectedLang == 'TR'
+                              ? "🎉 100 TMT ve üzeri sipariş! Mugt Gapjyk'a +2.00 TMT hediye bakiye eklenecek!"
+                              : "🎉 100 TMT we ýokary sargyt! Mugt Gapjyk-a +2.00 TMT sowgat balans goşular!"))
+                      : (isRu
+                          ? "💡 Добавьте еще ${(100.0 - cartTotal).toStringAsFixed(2)} TMT и получите +2.00 TMT в Mugt Gapjyk!"
+                          : (lang.selectedLang == 'TR'
+                              ? "💡 ${(100.0 - cartTotal).toStringAsFixed(2)} TMT daha ekleyin, Mugt Gapjyk'a +2 TMT kazanın!"
+                              : "💡 Ýene ${(100.0 - cartTotal).toStringAsFixed(2)} TMT goşuň, Mugt Gapjyk-a +2.00 TMT gazanyň!")),
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    fontWeight: reachesHundred ? FontWeight.w800 : FontWeight.w600,
+                    color: reachesHundred ? const Color(0xFF92400E) : const Color(0xFF15803D),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1256,8 +1488,6 @@ class _CartPageState extends State<CartPage> {
     bool isRu = false,
   ]) {
     final double subtotal = cart.totalPrice;
-    final double minOrderAmount = cart.minOrderAmount;
-    final bool isBelowMinOrder = subtotal < minOrderAmount;
 
     Restaurant? activeRes;
     try {
@@ -1273,26 +1503,83 @@ class _CartPageState extends State<CartPage> {
       } catch (_) {}
     }
 
+    final addressProvider = Provider.of<AddressProvider>(context, listen: false);
+    final defAddr = addressProvider.defaultAddress;
+
+    double minOrderAmount = cart.minOrderAmount;
+    if (activeRes != null) {
+      final regProv = Provider.of<RegionProvider>(context, listen: false);
+      final zone = activeRes.getActiveZone(
+        defAddr?.latitude,
+        defAddr?.longitude,
+        userRegion: defAddr?.city ?? regProv.selectedGuestRegion,
+        userDistrict: defAddr?.district ?? regProv.selectedGuestDistrict,
+      ) ?? (activeRes.deliveryZones.isNotEmpty ? activeRes.deliveryZones.first : null);
+
+      if (zone != null && zone.minOrder > 0) {
+        minOrderAmount = zone.minOrder;
+      } else if (activeRes.minOrderAmount > 0) {
+        minOrderAmount = activeRes.minOrderAmount;
+      } else {
+        minOrderAmount = 0.0;
+      }
+
+      final double effectiveFee = (zone != null && zone.fee > 0)
+          ? zone.fee
+          : activeRes.deliveryFee;
+
+      if (cart.minOrderAmount != minOrderAmount || cart.deliveryFee != effectiveFee) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          cart.setMinOrderAmount(minOrderAmount);
+          cart.setDeliveryFee(effectiveFee);
+        });
+      }
+    }
+    final bool isBelowMinOrder = subtotal < minOrderAmount;
+
     double offerDiscount = 0.0;
     if (activeRes != null) {
       offerDiscount = activeRes.calculateOfferDiscount(subtotal);
     }
 
-    final double luckyDiscount = luckyReward?.discountAmount ?? 0.0;
+    final double pepsiAddon = (luckyReward != null && luckyReward.type == 'pepsi') ? 1.0 : 0.0;
+    final double luckyDiscount = luckyReward != null ? luckyReward.calculateDiscount(subtotal) : 0.0;
     final double totalDiscount = luckyDiscount + offerDiscount;
-    final double finalPayable = (subtotal - totalDiscount).clamp(0.0, double.infinity);
+    final double finalPayable = (subtotal + pepsiAddon - totalDiscount).clamp(0.0, double.infinity);
     final String buttonText = isRu
         ? "Оформить заказ"
         : (lang.selectedLang == 'TR' ? "Sipariş Ver" : "Sargyt et");
 
     final bool isClosed = activeRes != null && !activeRes.isOpen;
-    final bool canProceed = !isBelowMinOrder && !isClosed;
+    final bool canDeliver = activeRes == null || defAddr == null || activeRes.canDeliverTo(
+      userLat: defAddr.latitude,
+      userLng: defAddr.longitude,
+      userRegion: defAddr.city,
+      userDistrict: defAddr.district,
+      userAddress: defAddr.fullAddress,
+    );
+    final bool canProceed = !isBelowMinOrder && !isClosed && canDeliver;
     final String displayButtonText = isClosed
         ? (isRu ? "Магазин закрыт" : (lang.selectedLang == 'TR' ? "Market Kapalı" : "Market ýapyk"))
-        : buttonText;
+        : (!canDeliver
+            ? (isRu ? "Вне зоны доставки" : "Eltip berme zolagyndan daşarda")
+            : buttonText);
 
-    final double safeBottom = MediaQuery.of(context).padding.bottom;
-    final double bottomPad = safeBottom > 0 ? (safeBottom * 0.8).clamp(14.0, 28.0) : 14.0;
+    final bool isInsideTab = !Navigator.of(context).canPop();
+    final mq = MediaQuery.of(context);
+    // On Android / iOS, the physical navigation bar height is in viewPadding.bottom or padding.bottom
+    final double systemBottom = [
+      mq.padding.bottom,
+      mq.viewPadding.bottom,
+    ].reduce(math.max);
+
+    // If inside tab, MainScreen's bottom bar is underneath, so use clean base padding (12dp).
+    // If full screen (pushed), we must sit well above the Android 3-button bar / gesture bar / iOS home bar.
+    // If systemBottom is reported (e.g. ~48dp on Android 3-button, 24dp on gesture, 34dp on iOS), add 16dp above it.
+    // If systemBottom is 0 on an Android ROM where insets aren't propagated, guarantee at least 36dp.
+    final double bottomPad = isInsideTab
+        ? 14.0
+        : (systemBottom > 0 ? (systemBottom + 26.0) : 48.0);
 
     return Container(
       width: double.infinity,
@@ -1303,7 +1590,7 @@ class _CartPageState extends State<CartPage> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, -3),
           ),
@@ -1311,11 +1598,43 @@ class _CartPageState extends State<CartPage> {
       ),
       child: SafeArea(
         top: false,
+        bottom: false,
         child: Padding(
           padding: EdgeInsets.fromLTRB(18, 10, 18, bottomPad),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (pepsiAddon > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.local_drink_rounded, color: Color(0xFFE52535), size: 16),
+                        const SizedBox(width: 6),
+                        Text(
+                          isRu ? "0.5L Pepsi (Акция)" : "0.5L Pepsi (1 TMT Kola)",
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFFE52535),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      "+1.00 TMT",
+                      style: GoogleFonts.inter(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFFE52535),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (totalDiscount > 0 || (luckyReward != null && luckyReward.type == 'free_delivery'))
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
@@ -1327,7 +1646,13 @@ class _CartPageState extends State<CartPage> {
                         const Icon(Icons.card_giftcard_rounded, color: Color(0xFF10B981), size: 16),
                         const SizedBox(width: 6),
                         Text(
-                          isRu ? "Скидка" : (offerDiscount > 0 ? "Ýörite aksiýa arzanladyşy" : "Arzanladyş"),
+                          isRu
+                              ? (luckyReward?.isPercentage == true
+                                  ? "Скидка (${luckyReward?.percentageValue}%)"
+                                  : "Скидка")
+                              : (luckyReward?.isPercentage == true
+                                  ? "Arzanladyş (${luckyReward?.percentageValue}%)"
+                                  : (offerDiscount > 0 ? "Ýörite aksiýa arzanladyşy" : "Arzanladyş")),
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -1405,6 +1730,35 @@ class _CartPageState extends State<CartPage> {
                         isRu
                             ? 'Этот магазин/ресторан сейчас закрыт. Заказы не принимаются.'
                             : 'Bu market/restoran häzir ýapyk. Sargyt kabul edilmeýär.',
+                        style: GoogleFonts.nunito(
+                          color: const Color(0xFFB91C1C),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (!canDeliver) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEE2E2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFECACA), width: 1.2),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.location_off_rounded, color: Color(0xFFDC2626), size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isRu
+                            ? 'Ресторан не доставляет по вашему адресу.'
+                            : 'Bu restoranyň saýlanan salga eltip berme hyzmaty ýok.',
                         style: GoogleFonts.nunito(
                           color: const Color(0xFFB91C1C),
                           fontSize: 12,

@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/pages/profile/live_support_page.dart';
 
@@ -35,23 +34,12 @@ class HelpSupportPage extends StatelessWidget {
         statusBarBrightness: Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: const Color(0xFF531ABF),
         body: Column(
           children: [
-            // Modern Gelsin Header (Buzlu Hissi Veren Orijinal Gelsin Mor Gradyanı)
+            // Modern Gelsin Header (Kararma olmadan temiz mor)
             Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFF531ABF),
-                    Color(0xFF3B1488),
-                    Color(0xFF240954),
-                  ],
-                  stops: [0.0, 0.55, 1.0],
-                ),
-              ),
+              color: const Color(0xFF531ABF),
               child: SafeArea(
                 bottom: false,
                 child: Padding(
@@ -62,12 +50,12 @@ class HelpSupportPage extends StatelessWidget {
                         onTap: () => Navigator.pop(context),
                         borderRadius: BorderRadius.circular(20),
                         child: Container(
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.15),
+                            color: Colors.white.withValues(alpha: 0.15),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
+                          child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -102,10 +90,13 @@ class HelpSupportPage extends StatelessWidget {
 
             // Content
             Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                child: Column(
+              child: Container(
+                width: double.infinity,
+                color: const Color(0xFFF8FAFC),
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  child: Column(
                   children: [
                     // Habarlaşyň / İletişim Kartı
                     Container(
@@ -276,6 +267,7 @@ class HelpSupportPage extends StatelessWidget {
                 ),
               ),
             ),
+          ),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 
@@ -64,10 +65,18 @@ class AppTheme {
 
     // 📱 APP BAR THEME
     appBarTheme: AppBarTheme(
-      backgroundColor: AppColors.background,
+      backgroundColor: const Color(0xFF531ABF),
       elevation: 0,
       centerTitle: true,
       scrolledUnderElevation: 0,
+      systemOverlayStyle: const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF531ABF),
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarDividerColor: Colors.white,
+      ),
       titleTextStyle: GoogleFonts.nunito(
         color: AppColors.textTitle,
         fontSize: 20,

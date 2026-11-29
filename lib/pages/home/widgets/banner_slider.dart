@@ -2,12 +2,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/models/campaign_model.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/providers/navigation_provider.dart';
+import '../../market/market_directory_page.dart';
+import '../../taxi/gelsin_taxi_page.dart';
+import '../../water/gelsin_su_page.dart';
+import '../../dashboard/widgets/lucky_wheel_dialog.dart';
 
 class BannerSlider extends StatefulWidget {
   final List<Campaign>? campaigns;
@@ -32,10 +35,120 @@ class _BannerSliderState extends State<BannerSlider> {
   late int _currentPage;
   Timer? _timer;
 
+  static final List<Campaign> _defaultCampaigns = [
+    Campaign(
+      id: 'default_1',
+      shopId: '',
+      title: 'Gelsin Taksi',
+      description: 'Ynamly Sürüjiler & Çalt Şäher Taksisi',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/01_gelsin_taksi.png',
+    ),
+    Campaign(
+      id: 'default_2',
+      shopId: '',
+      title: 'Gelsin Suw',
+      description: '19L Arassa Suw / Mugt Eltip Bermek',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/02_gelsin_suw.png',
+    ),
+    Campaign(
+      id: 'default_3',
+      shopId: '',
+      title: 'Gelsin Market',
+      description: 'Täze Ertirlik & Her Günki Önümler',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/03_gelsin_market.png',
+    ),
+    Campaign(
+      id: 'default_4',
+      shopId: '',
+      title: 'Gelsin Restoran',
+      description: 'Gyzgyn Naharlar & Milli Tagamlar',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/04_gelsin_restoran.png',
+    ),
+    Campaign(
+      id: 'default_5',
+      shopId: '',
+      title: 'İtalyan Pizza',
+      description: 'Gyzgyn & Hakyky İtalýan Pizzalary',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/05_italyan_pizza.png',
+    ),
+    Campaign(
+      id: 'default_6',
+      shopId: '',
+      title: 'Gurme Burger',
+      description: 'Çirkin Tagamly Gurme Burgerler',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/06_gurme_burger.png',
+    ),
+    Campaign(
+      id: 'default_7',
+      shopId: '',
+      title: 'Hatay Döner',
+      description: 'Özel Döner Menýulary',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/07_hatay_doner.png',
+    ),
+    Campaign(
+      id: 'default_8',
+      shopId: '',
+      title: 'Milli Kebap',
+      description: 'Közde Bişen Şireli Kebaplar',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/08_milli_kebap.png',
+    ),
+    Campaign(
+      id: 'default_9',
+      shopId: '',
+      title: 'Bagt Çarhy',
+      description: 'Çarhyny Aýla & Sowgatlar Ut',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/09_bagt_carhy.png',
+    ),
+  ];
+
+  List<Campaign> get _effectiveCampaigns {
+    final active = (widget.campaigns ?? []).where((c) => c.isActive).toList();
+    if (active.isNotEmpty) {
+      return active;
+    }
+    return _defaultCampaigns;
+  }
+
   @override
   void initState() {
     super.initState();
-    final campaigns = widget.campaigns ?? [];
+    final campaigns = _effectiveCampaigns;
     final totalCount = campaigns.length;
     
     int initialPage = totalCount > 0 ? totalCount * 100 : 0;
@@ -46,6 +159,7 @@ class _BannerSliderState extends State<BannerSlider> {
   }
 
   void _startAutoScroll() {
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 4), (timer) {
       if (!mounted) return;
       try {
@@ -53,7 +167,7 @@ class _BannerSliderState extends State<BannerSlider> {
         if (nav.selectedIndex != 2) return; // Only run when on Home tab
       } catch (_) {}
 
-      final campaigns = widget.campaigns ?? [];
+      final campaigns = _effectiveCampaigns;
       int totalItems = campaigns.length;
       if (totalItems <= 1) return;
 
@@ -70,6 +184,17 @@ class _BannerSliderState extends State<BannerSlider> {
   }
 
   @override
+  void didUpdateWidget(covariant BannerSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.campaigns != oldWidget.campaigns) {
+      final currentList = _effectiveCampaigns;
+      if (currentList.length > 1 && (_timer == null || !_timer!.isActive)) {
+        _startAutoScroll();
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     _pageController.dispose();
@@ -78,11 +203,11 @@ class _BannerSliderState extends State<BannerSlider> {
 
   @override
   Widget build(BuildContext context) {
-    final campaigns = widget.campaigns ?? [];
-    if (campaigns.isEmpty) {
+    final campaigns = _effectiveCampaigns;
+    final totalCount = campaigns.length;
+    if (totalCount == 0) {
       return const SizedBox.shrink();
     }
-    final totalCount = campaigns.length;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -135,25 +260,54 @@ class _BannerSliderState extends State<BannerSlider> {
     );
   }
 
+  void _handleBannerTap(BuildContext context, Campaign camp) {
+    if (camp.shopId.isNotEmpty) {
+      widget.onRestaurantSelected(camp.shopId);
+      return;
+    }
+
+    if (camp.id == 'default_1') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const GelsinTaxiPage()));
+    } else if (camp.id == 'default_2') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const GelsinSuPage()));
+    } else if (camp.id == 'default_3') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const MarketDirectoryPage()));
+    } else if (camp.id == 'default_5') {
+      widget.onCategorySelected('Pizza');
+    } else if (camp.id == 'default_6') {
+      widget.onCategorySelected('Burger');
+    } else if (camp.id == 'default_7') {
+      widget.onCategorySelected('Döner');
+    } else if (camp.id == 'default_8') {
+      widget.onCategorySelected('Kebap');
+    } else if (camp.id == 'default_9') {
+      LuckyWheelDialog.show(context);
+    }
+  }
+
   Widget _buildCampaignItem(Campaign camp, int itemIndex, int totalCount) {
     final bool hasImage = camp.imageUrl != null && camp.imageUrl!.isNotEmpty;
     
     return Consumer<LanguageProvider>(
         builder: (context, lang, child) => GestureDetector(
-          onTap: () {
-            if (camp.shopId.isNotEmpty) {
-              widget.onRestaurantSelected(camp.shopId);
-            }
-          },
+          onTap: () => _handleBannerTap(context, camp),
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              color: const Color(0xFF2B0F6B),
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
               child: Stack(
+                fit: StackFit.expand,
                 children: [
                   if (hasImage) ...[
                     Positioned.fill(
@@ -163,37 +317,59 @@ class _BannerSliderState extends State<BannerSlider> {
                               fit: BoxFit.cover,
                               loadingBuilder: (context, child, progress) {
                                 if (progress == null) return child;
-                                return const Center(
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                return Container(
+                                  color: const Color(0xFFF8FAFC),
+                                  child: const Center(
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF6D28D9)),
+                                  ),
                                 );
                               },
-                              errorBuilder: (context, error, stackTrace) => const Center(
-                                child: Icon(Icons.broken_image, size: 50, color: Colors.grey),
+                              errorBuilder: (context, error, stackTrace) => Container(
+                                color: const Color(0xFFF8FAFC),
+                                child: const Center(
+                                  child: Icon(Icons.broken_image_rounded, size: 40, color: Color(0xFF94A3B8)),
+                                ),
                               ),
                             )
                           : camp.imageUrl!.startsWith('http')
                               ? CachedNetworkImage(
                                   imageUrl: camp.imageUrl!,
                                   fit: BoxFit.cover,
-                                  memCacheWidth: 600,
-                                  placeholder: (context, url) => const Center(
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  memCacheWidth: 800,
+                                  placeholder: (context, url) => Container(
+                                    color: const Color(0xFFF8FAFC),
+                                    child: const Center(
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF6D28D9)),
+                                    ),
                                   ),
-                                  errorWidget: (context, url, error) => const Center(
-                                    child: Icon(Icons.broken_image, size: 50, color: Colors.grey),
+                                  errorWidget: (context, url, error) => Container(
+                                    color: const Color(0xFFF8FAFC),
+                                    child: const Center(
+                                      child: Icon(Icons.broken_image_rounded, size: 40, color: Color(0xFF94A3B8)),
+                                    ),
                                   ),
                                 )
                               : Image.asset(
                                   camp.imageUrl!,
                                   fit: BoxFit.cover,
-                                  cacheWidth: kIsWeb ? null : 600,
-                                  errorBuilder: (context, error, stackTrace) => const Center(
-                                    child: Icon(Icons.broken_image, size: 50, color: Colors.grey),
+                                  cacheWidth: kIsWeb ? null : 800,
+                                  errorBuilder: (context, error, stackTrace) => Container(
+                                    color: const Color(0xFFF8FAFC),
+                                    child: const Center(
+                                      child: Icon(Icons.broken_image_rounded, size: 40, color: Color(0xFF94A3B8)),
+                                    ),
                                   ),
                                 ),
                     ),
-                  ] else
-                    Padding(
+                  ] else ...[
+                    Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
                       padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
                       child: Row(
                         children: [
@@ -204,80 +380,30 @@ class _BannerSliderState extends State<BannerSlider> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  lang.isRu ? "ВКУСНЫЕ БЛЮДА" : "TAGAMLY NAHARLAR",
+                                  camp.title.isNotEmpty ? camp.title : (lang.isRu ? "ВКУСНЫЕ БЛЮДА" : "TAGAMLY NAHARLAR"),
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: Color(0xFF1E293B),
                                     fontSize: 16,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: -0.5,
                                   ),
                                 ),
+                                const SizedBox(height: 6),
                                 Text(
-                                  lang.isRu ? "У ВАС ДОМА!" : "GAPA ÇENLI!",
+                                  camp.description.isNotEmpty ? camp.description : (lang.isRu ? "Быстрая доставка" : "Çalt eltip bermek"),
                                   style: const TextStyle(
-                                    color: Color(0xFFFFD700),
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.5,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  lang.isRu
-                                      ? "Быстрая и надежная доставка\nиз ваших любимых ресторанов."
-                                      : "Halaýan restoranlaryňyzdan\nçalt we ygtybarly eltip bermek.",
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 12,
+                                    color: Color(0xFF64748B),
+                                    fontSize: 13,
                                     height: 1.2,
-                                  ),
-                                ),
-                                const Spacer(),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.16),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.28),
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.delivery_dining, color: Colors.white, size: 16),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        lang.isRu ? "БЕСПЛАТНАЯ ДОСТАВКА" : "MUGT ELTIP BERMEK",
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 10.5,
-                                        ),
-                                      ),
-                                    ],
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          Expanded(
-                            flex: 4,
-                            child: Image.asset(
-                              'assets/images/hamburger.png',
-                              fit: BoxFit.contain,
-                              alignment: Alignment.centerRight,
-                              errorBuilder: (context, error, stackTrace) => const Icon(
-                                Icons.fastfood,
-                                color: Colors.white24,
-                                size: 80,
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ),
+                  ],
                 ],
               ),
             ),

@@ -21,6 +21,10 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
   final Map<String, TextEditingController> _replyControllers = {};
   bool _isSavingReply = false;
 
+  // Kategoriýalar boýunça tertipleme & filtrler
+  String _approvalCategoryFilter = 'all'; // 'all', 'market', 'su', 'taxi', 'restaurant'
+  String _adCategoryFilter = 'all'; // 'all', 'market', 'su', 'taxi', 'restaurant'
+
   bool get isRu => Provider.of<LanguageProvider>(context, listen: false).isRu;
 
   @override
@@ -38,24 +42,157 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     super.dispose();
   }
 
-  // Approved dükkanları çekerek reklam formu için dropdown oluşturmakta kullanacağız
-  Future<List<Map<String, dynamic>>> _fetchApprovedRestaurants() async {
+  // Kategoriýa maglumatlary
+  final List<Map<String, String>> _categories = [
+    {'id': 'all', 'tk': 'Ählisi', 'ru': 'Все', 'icon': '🌐'},
+    {'id': 'market', 'tk': 'Market', 'ru': 'Маркет', 'icon': '🛒'},
+    {'id': 'su', 'tk': 'Suw', 'ru': 'Вода', 'icon': '💧'},
+    {'id': 'taxi', 'tk': 'Taksi', 'ru': 'Такси', 'icon': '🚕'},
+    {'id': 'restaurant', 'tk': 'Restoran', 'ru': 'Ресторан', 'icon': '🍔'},
+  ];
+
+  String _getServiceLabel(String serviceType, bool isRu) {
+    switch (serviceType) {
+      case 'market':
+        return isRu ? '🛒 Маркет' : '🛒 Market';
+      case 'su':
+        return isRu ? '💧 Вода' : '💧 Suw';
+      case 'taxi':
+        return isRu ? '🚕 Такси' : '🚕 Taksi';
+      case 'restaurant':
+        return isRu ? '🍔 Ресторан' : '🍔 Restoran';
+      default:
+        return isRu ? '🌐 Общий' : '🌐 Ählisi';
+    }
+  }
+
+  Color _getServiceColor(String serviceType) {
+    switch (serviceType) {
+      case 'market':
+        return const Color(0xFF10B981);
+      case 'su':
+        return const Color(0xFF0284C7);
+      case 'taxi':
+        return const Color(0xFFF59E0B);
+      case 'restaurant':
+        return const Color(0xFFEF4444);
+      default:
+        return AppColors.primary;
+    }
+  }
+
+  // Kategoriýa saýlaýjy gorizontal çip lentasy
+  Widget _buildCategorySelector({
+    required String selectedId,
+    required Function(String) onSelected,
+    required bool isRu,
+  }) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: _categories.map((cat) {
+            final isSelected = selectedId == cat['id'];
+            final label = isRu ? cat['ru']! : cat['tk']!;
+            final icon = cat['icon']!;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: InkWell(
+                onTap: () => onSelected(cat['id']!),
+                borderRadius: BorderRadius.circular(20),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isSelected ? AppColors.primary : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isSelected ? AppColors.primary : Colors.transparent,
+                    ),
+                    boxShadow: isSelected
+                        ? [
+                            BoxShadow(
+                              color: AppColors.primary.withOpacity(0.3),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(icon, style: const TextStyle(fontSize: 13)),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                          color: isSelected ? Colors.white : AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  // İşletmäniň hyzmat görnüşini anyklaýjy (Market, Suw, Taksi, Restoran)
+  String _detectBusinessService(Map<String, dynamic> data) {
+    final bType = (data['businessType'] ?? '').toString().toLowerCase();
+    final cType = (data['cuisineType'] ?? '').toString().toLowerCase();
+    final name = (data['restaurantName'] ?? data['name'] ?? '').toString().toLowerCase();
+
+    if (bType == 'market' || bType == 'bakkal' || cType.contains('market') || name.contains('market') || name.contains('bakkal')) {
+      return 'market';
+    } else if (bType == 'water' || bType == 'su' || cType.contains('su') || name.contains('suw') || name.contains('su')) {
+      return 'su';
+    } else if (bType == 'taxi' || bType == 'taksi' || cType.contains('taxi') || name.contains('taxi') || name.contains('taksi')) {
+      return 'taxi';
+    }
+    return 'restaurant';
+  }
+
+  // Tassyklanan ähli işletmeleri bölümine görä çekiji
+  Future<List<Map<String, dynamic>>> _fetchApprovedBusinesses([String? filterService]) async {
     try {
       QuerySnapshot snapshot = await _firestore
           .collection('Dukkanlar')
           .where('isApproved', isEqualTo: true)
           .get();
-      return snapshot.docs.map((doc) {
+      final list = snapshot.docs.map((doc) {
         final data = doc.data() as Map<String, dynamic>;
         return {
           'id': doc.id,
-          'name': data['restaurantName'] ?? data['name'] ?? 'İsimsiz Restoran',
+          'name': data['restaurantName'] ?? data['name'] ?? 'İsimsiz İşletme',
+          'serviceType': _detectBusinessService(data),
+          'phone': (data['phone'] ?? '').toString(),
+          'address': (data['address'] ?? '').toString(),
         };
       }).toList();
+
+      if (filterService != null && filterService != 'all') {
+        return list.where((b) => b['serviceType'] == filterService).toList();
+      }
+      return list;
     } catch (e) {
-      debugPrint("Restoranları çekme hatası: $e");
+      debugPrint("İşletmeleri çekme hatası: $e");
       return [];
     }
+  }
+
+  // Köne funksiýa bilen gabat gelmek üçin
+  Future<List<Map<String, dynamic>>> _fetchApprovedRestaurants() async {
+    return _fetchApprovedBusinesses();
   }
 
   @override
@@ -99,51 +236,87 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     );
   }
 
-  // --- RESTORAN ONAYLARI TABI ---
+  // --- RESTORAN & IŞLETME ONAYLARI TABI ---
   Widget _buildRestaurantApprovalsTab(bool isRu) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: _firestore
-          .collection('Dukkanlar')
-          .where('isApproved', isEqualTo: false)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
+    return Column(
+      children: [
+        _buildCategorySelector(
+          selectedId: _approvalCategoryFilter,
+          onSelected: (id) => setState(() => _approvalCategoryFilter = id),
+          isRu: isRu,
+        ),
+        Expanded(
+          child: StreamBuilder<QuerySnapshot>(
+            stream: _firestore
+                .collection('Dukkanlar')
+                .where('isApproved', isEqualTo: false)
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.storefront_outlined, size: 80, color: Colors.grey.shade300),
-                const SizedBox(height: 16),
-                Text(
-                  isRu ? "Нет ожидающих заявок." : "Garaşylýan arza ýok.",
-                  style: const TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.w500),
-                ),
-              ],
-            ),
-          );
-        }
+              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.storefront_outlined, size: 80, color: Colors.grey.shade300),
+                      const SizedBox(height: 16),
+                      Text(
+                        isRu ? "Нет ожидающих заявок." : "Garaşylýan arza ýok.",
+                        style: const TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                );
+              }
 
-        final docs = snapshot.data!.docs;
+              var docs = snapshot.data!.docs;
+              if (_approvalCategoryFilter != 'all') {
+                docs = docs.where((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  return _detectBusinessService(data) == _approvalCategoryFilter;
+                }).toList();
+              }
 
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: docs.length,
-          itemBuilder: (context, index) {
-            final data = docs[index].data() as Map<String, dynamic>;
-            final String docId = docs[index].id;
-            return _buildRestaurantCard(docId, data, isRu);
-          },
-        );
-      },
+              if (docs.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.filter_list_off, size: 64, color: Colors.grey.shade300),
+                        const SizedBox(height: 12),
+                        Text(
+                          isRu ? "В этой категории нет ожидающих заявок." : "Bu kategoriýada garaşylýan arza ýok.",
+                          style: const TextStyle(color: Colors.grey, fontSize: 15, fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              return ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: docs.length,
+                itemBuilder: (context, index) {
+                  final data = docs[index].data() as Map<String, dynamic>;
+                  final String docId = docs[index].id;
+                  return _buildRestaurantCard(docId, data, isRu);
+                },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildRestaurantCard(String docId, Map<String, dynamic> data, bool isRu) {
-    final String restaurantName = data['restaurantName'] ?? (isRu ? 'Безымянный ресторан' : 'Atlandyrylmadyk restoran');
+    final String restaurantName = data['restaurantName'] ?? data['name'] ?? (isRu ? 'Безымянное заведение' : 'Atlandyrylmadyk işletme');
     final String ownerName = data['ownerName'] ?? (isRu ? 'Не указан' : 'Görkezilmedik');
     final String phone = data['phone'] ?? docId;
     final String address = data['address'] ?? (isRu ? 'Адрес не указан' : 'Salgy görkezilmedik');
@@ -151,6 +324,9 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     final String dateStr = timestamp != null 
         ? DateFormat('dd.MM.yyyy HH:mm').format(timestamp.toDate())
         : (isRu ? 'Нет даты' : 'Sene ýok');
+    final String sType = _detectBusinessService(data);
+    final serviceLabel = _getServiceLabel(sType, isRu);
+    final serviceColor = _getServiceColor(sType);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -177,6 +353,31 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: serviceColor.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              serviceLabel,
+                              style: TextStyle(
+                                color: serviceColor,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            "${isRu ? "Заявка:" : "Arza:"} $dateStr",
+                            style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
                       Text(
                         restaurantName,
                         style: const TextStyle(
@@ -184,11 +385,6 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                           fontWeight: FontWeight.bold,
                           color: AppColors.textPrimary,
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        "${isRu ? "Заявка:" : "Arza:"} $dateStr",
-                        style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
                       ),
                     ],
                   ),
@@ -276,55 +472,457 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     return Scaffold(
       backgroundColor: Colors.transparent,
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddCampaignDialog(isRu),
+        onPressed: () => _showAddCampaignDialog(
+          isRu,
+          defaultServiceType: _adCategoryFilter != 'all' ? _adCategoryFilter : null,
+        ),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
-        label: Text(isRu ? "Добавить рекламу" : "Täze mahabat goş", style: const TextStyle(fontWeight: FontWeight.bold)),
+        label: Text(
+          isRu ? "Добавить рекламу" : "Täze mahabat goş",
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
       body: Column(
         children: [
-          _buildWalletTextEditor(isRu),
+          // 1. Kategoriýa saýlaýjy lentasy (Ählisi, Market, Suw, Taksi, Restoran)
+          _buildCategorySelector(
+            selectedId: _adCategoryFilter,
+            onSelected: (id) => setState(() => _adCategoryFilter = id),
+            isRu: isRu,
+          ),
           Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: _firestore.collection('Kampanyalar').snapshots(),
-              builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+              children: [
+                // 2. BAGLANAN IŞLETMELER BÖLÜMI (Marketler, Suwlar, Taksiler, Restoranlar)
+                _buildConnectedBusinessesSection(isRu),
+                const SizedBox(height: 20),
 
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.campaign_outlined, size: 80, color: Colors.grey.shade300),
-                  const SizedBox(height: 16),
-                  Text(
-                    isRu ? "Пока нет рекламы или акций." : "Heniz mahabat ýa-da aksiýa ýok.",
-                    style: const TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.w500),
-                  ),
-                ],
-              ),
-            );
-          }
+                // 3. ULGAM SAZLAMALARY (GABYLAN GÖRNÜŞDE)
+                _buildSystemConfigAccordion(isRu),
+                const SizedBox(height: 20),
 
-          final docs = snapshot.data!.docs;
-
-          return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 80), // Fab kapanmasın diye bottom padding
-            itemCount: docs.length,
-            itemBuilder: (context, index) {
-              final data = docs[index].data() as Map<String, dynamic>;
-              final String docId = docs[index].id;
-              return _buildCampaignCard(docId, data, isRu);
-            },
-          );
-          },
-        ),
+                // 4. KAMPANYALAR WE MAHABATLAR SANAWY
+                _buildCampaignsListSection(isRu),
+              ],
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  // --- BAGLANAN IŞLETMELER BÖLÜMI ---
+  Widget _buildConnectedBusinessesSection(bool isRu) {
+    final String currentCategoryLabel = _getServiceLabel(_adCategoryFilter, isRu);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.storefront, color: AppColors.primary, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isRu ? "Подключенные заведения" : "Baglanan işletmeler",
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        isRu ? "Раздел: $currentCategoryLabel" : "Bölüm: $currentCategoryLabel",
+                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              TextButton.icon(
+                onPressed: () => _showAddCampaignDialog(
+                  isRu,
+                  defaultServiceType: _adCategoryFilter != 'all' ? _adCategoryFilter : null,
+                ),
+                icon: const Icon(Icons.add, size: 16),
+                label: Text(isRu ? "+ Реклама" : "+ Mahabat", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          StreamBuilder<QuerySnapshot>(
+            stream: _firestore
+                .collection('Dukkanlar')
+                .where('isApproved', isEqualTo: true)
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: Padding(
+                  padding: EdgeInsets.all(20.0),
+                  child: CircularProgressIndicator(),
+                ));
+              }
+
+              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16.0),
+                  child: Center(
+                    child: Text(
+                      isRu ? "Нет подключенных заведений." : "Entek baglanan işletme ýok.",
+                      style: TextStyle(color: Colors.grey.shade500),
+                    ),
+                  ),
+                );
+              }
+
+              var docs = snapshot.data!.docs;
+
+              // Kategoriýa süzgüji
+              if (_adCategoryFilter != 'all') {
+                docs = docs.where((doc) {
+                  final data = doc.data() as Map<String, dynamic>;
+                  return _detectBusinessService(data) == _adCategoryFilter;
+                }).toList();
+              }
+
+              if (docs.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20.0),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Icon(Icons.store_mall_directory_outlined, size: 40, color: Colors.grey.shade300),
+                        const SizedBox(height: 8),
+                        Text(
+                          isRu
+                              ? "В категории $currentCategoryLabel пока нет заведений."
+                              : "$currentCategoryLabel bölüminde entek işletme ýok.",
+                          style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
+              return SizedBox(
+                height: 145,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: docs.length,
+                  itemBuilder: (context, index) {
+                    final data = docs[index].data() as Map<String, dynamic>;
+                    final String docId = docs[index].id;
+                    final String name = data['restaurantName'] ?? data['name'] ?? (isRu ? 'Безымянный' : 'Atlandyrylmadyk');
+                    final String sType = _detectBusinessService(data);
+                    final String phone = (data['phone'] ?? '').toString();
+                    final serviceLabel = _getServiceLabel(sType, isRu);
+                    final serviceColor = _getServiceColor(sType);
+
+                    return Container(
+                      width: 220,
+                      margin: const EdgeInsets.only(right: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.grey.shade200),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: serviceColor.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  serviceLabel,
+                                  style: TextStyle(
+                                    color: serviceColor,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                "#${index + 1}",
+                                style: TextStyle(
+                                  color: Colors.grey.shade400,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            name,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            phone.isNotEmpty ? phone : (isRu ? "Тел. нет" : "Tel ýok"),
+                            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const Spacer(),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 32,
+                            child: ElevatedButton(
+                              onPressed: () => _showAddCampaignDialog(
+                                isRu,
+                                defaultShopId: docId,
+                                defaultShopName: name,
+                                defaultServiceType: sType,
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                padding: EdgeInsets.zero,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(Icons.add, size: 14),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    isRu ? "Реклама" : "Mahabat goş",
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- SISTEMA SAZLAMALARY ACCORDION ---
+  Widget _buildSystemConfigAccordion(bool isRu) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Colors.blueGrey.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Icon(Icons.tune, color: Colors.blueGrey, size: 20),
+        ),
+        title: Text(
+          isRu ? "Настройки текстов приложения" : "Ulgam teksti we gözleg sazlamasy",
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+        ),
+        subtitle: Text(
+          isRu ? "Сообщение кошелька и подсказка поиска" : "Gapjyk habary we gözleg görkezmesi",
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+        ),
+        children: [
+          const Divider(height: 1),
+          _buildWalletTextEditor(isRu),
+          _buildSearchTextEditor(isRu),
+          const SizedBox(height: 12),
+        ],
+      ),
+    );
+  }
+
+  // --- KAMPANYALAR SANAWY BÖLÜMI ---
+  Widget _buildCampaignsListSection(bool isRu) {
+    final String currentCategoryLabel = _getServiceLabel(_adCategoryFilter, isRu);
+
+    return StreamBuilder<QuerySnapshot>(
+      stream: _firestore.collection('Kampanyalar').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: Padding(
+            padding: EdgeInsets.all(32.0),
+            child: CircularProgressIndicator(),
+          ));
+        }
+
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return Container(
+            padding: const EdgeInsets.all(32),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.campaign_outlined, size: 64, color: Colors.grey.shade300),
+                  const SizedBox(height: 12),
+                  Text(
+                    isRu ? "Пока нет рекламы или акций." : "Heniz mahabat ýa-da aksiýa ýok.",
+                    style: const TextStyle(color: Colors.grey, fontSize: 15, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        var docs = snapshot.data!.docs;
+
+        // Kategoriýa süzgüji
+        if (_adCategoryFilter != 'all') {
+          docs = docs.where((doc) {
+            final data = doc.data() as Map<String, dynamic>;
+            final String sType = data['serviceType'] ?? 'all';
+            return sType == _adCategoryFilter || sType == 'all';
+          }).toList();
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 12),
+              child: Row(
+                children: [
+                  Text(
+                    isRu ? "Реклама и Акции" : "Mahabatlar we Aksiýalar",
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      "${docs.length}",
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    currentCategoryLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (docs.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Center(
+                  child: Column(
+                    children: [
+                      Icon(Icons.campaign_outlined, size: 48, color: Colors.grey.shade300),
+                      const SizedBox(height: 8),
+                      Text(
+                        isRu
+                            ? "В категории $currentCategoryLabel пока нет рекламы."
+                            : "$currentCategoryLabel kategoriýasynda entek mahabat ýok.",
+                        style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: docs.length,
+                itemBuilder: (context, index) {
+                  final data = docs[index].data() as Map<String, dynamic>;
+                  final String docId = docs[index].id;
+                  return _buildCampaignCard(docId, data, isRu);
+                },
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -341,26 +939,19 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
         final TextEditingController _walletTextController = TextEditingController(text: currentText);
         
         return Container(
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.all(16),
+          margin: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.primary.withOpacity(0.3)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.grey.shade200),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 isRu ? "Временное сообщение кошелька (Gazanan TMT)" : "Gapjyk wagtlaýyn habary (Gazanan TMT)",
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
               ),
               const SizedBox(height: 8),
               Row(
@@ -371,8 +962,10 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                       decoration: InputDecoration(
                         hintText: isRu ? "Напр: Действительно до конца месяца!" : "Meselem: Aýyň ahyryna çenli güýçli!",
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        isDense: true,
                       ),
+                      style: const TextStyle(fontSize: 13),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -388,9 +981,9 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
                     ),
-                    child: Text(isRu ? "Сохранить" : "Ýatda sakla", style: const TextStyle(color: Colors.white)),
+                    child: Text(isRu ? "Сохранить" : "Ýatda sakla", style: const TextStyle(color: Colors.white, fontSize: 12)),
                   ),
                 ],
               ),
@@ -414,26 +1007,19 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
         final TextEditingController _searchTextController = TextEditingController(text: currentText);
         
         return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          padding: const EdgeInsets.all(16),
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.primary.withOpacity(0.3)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.grey.shade200),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 isRu ? "Текст строки поиска (Главная)" : "Gözleg setiriniň teksti (Baş sahypa)",
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
               ),
               const SizedBox(height: 8),
               Row(
@@ -444,8 +1030,10 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                       decoration: InputDecoration(
                         hintText: isRu ? "Напр: Ищите заведение или блюдо..." : "Meselem: Restoran ýa-da tagam gözläň...",
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        isDense: true,
                       ),
+                      style: const TextStyle(fontSize: 13),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -461,9 +1049,9 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
                     ),
-                    child: Text(isRu ? "Сохранить" : "Ýatda sakla", style: const TextStyle(color: Colors.white)),
+                    child: Text(isRu ? "Сохранить" : "Ýatda sakla", style: const TextStyle(color: Colors.white, fontSize: 12)),
                   ),
                 ],
               ),
@@ -483,6 +1071,10 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     final double value = (data['value'] as num?)?.toDouble() ?? 0.0;
     final String? code = data['code'];
     final String shopId = data['shop_id'] ?? data['shopId'] ?? '';
+    final String savedShopName = data['shop_name'] ?? '';
+    final String serviceType = data['serviceType'] ?? 'all';
+    final serviceLabel = _getServiceLabel(serviceType, isRu);
+    final serviceColor = _getServiceColor(serviceType);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -517,16 +1109,32 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                   color: Colors.black.withOpacity(0.3),
                   alignment: Alignment.topLeft,
                   padding: const EdgeInsets.all(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.secondary,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      type.toUpperCase(),
-                      style: const TextStyle(color: AppColors.textPrimary, fontSize: 10, fontWeight: FontWeight.bold),
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: serviceColor,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          serviceLabel,
+                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.secondary,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          type.toUpperCase(),
+                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -542,6 +1150,25 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            if (imageUrl == null || imageUrl.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 6.0),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: serviceColor.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    serviceLabel,
+                                    style: TextStyle(
+                                      color: serviceColor,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             Text(
                               title,
                               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
@@ -567,42 +1194,50 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (code != null && code.isNotEmpty)
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (code != null && code.isNotEmpty)
+                              Text(
+                                "${isRu ? "Промокод:" : "Kupon kody:"} $code",
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.blueGrey),
+                              ),
                             Text(
-                              "${isRu ? "Промокод:" : "Kupon kody:"} $code",
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.blueGrey),
+                              "${isRu ? "Скидка:" : "Arzanladyş:"} ${type == 'percentage' ? '%$value' : '$value TMT'}",
+                              style: const TextStyle(fontSize: 12, color: Colors.grey),
                             ),
-                          Text(
-                            "${isRu ? "Скидка:" : "Arzanladyş:"} ${type == 'percentage' ? '%$value' : '$value TMT'}",
-                            style: const TextStyle(fontSize: 12, color: Colors.grey),
-                          ),
-                          if (shopId.isEmpty)
-                            Text(
-                              isRu ? "Заведение: Для всех заведений" : "Dükan: Ähli dükanlar üçin",
-                              style: const TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
-                            )
-                          else
-                            FutureBuilder<DocumentSnapshot>(
-                              future: _firestore.collection('Dukkanlar').doc(shopId).get(),
-                              builder: (context, shopSnapshot) {
-                                if (shopSnapshot.hasData && shopSnapshot.data!.exists) {
-                                  final shopData = shopSnapshot.data!.data() as Map<String, dynamic>;
-                                  return Text(
-                                    "${isRu ? "Заведение:" : "Dükan:"} ${shopData['restaurantName'] ?? shopData['name'] ?? (isRu ? 'Неизвестно' : 'Nätanyş')}",
-                                    style: const TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w600),
-                                  );
-                                }
-                                return const SizedBox.shrink();
-                              },
-                            ),
-                        ],
+                            if (shopId.isEmpty)
+                              Text(
+                                isRu ? "Заведение: Для всех заведений" : "Dükan: Ähli dükanlar üçin",
+                                style: const TextStyle(fontSize: 12, color: Colors.blue, fontWeight: FontWeight.w600),
+                              )
+                            else if (savedShopName.isNotEmpty)
+                              Text(
+                                "${isRu ? "Заведение:" : "Dükan:"} $savedShopName",
+                                style: const TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w600),
+                              )
+                            else
+                              FutureBuilder<DocumentSnapshot>(
+                                future: _firestore.collection('Dukkanlar').doc(shopId).get(),
+                                builder: (context, shopSnapshot) {
+                                  if (shopSnapshot.hasData && shopSnapshot.data!.exists) {
+                                    final shopData = shopSnapshot.data!.data() as Map<String, dynamic>;
+                                    return Text(
+                                      "${isRu ? "Заведение:" : "Dükan:"} ${shopData['restaurantName'] ?? shopData['name'] ?? (isRu ? 'Неизвестно' : 'Nätanyş')}",
+                                      style: const TextStyle(fontSize: 12, color: Colors.green, fontWeight: FontWeight.w600),
+                                    );
+                                  }
+                                  return const SizedBox.shrink();
+                                },
+                              ),
+                          ],
+                        ),
                       ),
                       IconButton(
                         onPressed: () => _deleteCampaign(docId, title, isRu),
                         icon: const Icon(Icons.delete_outline, color: Colors.red),
+                        tooltip: isRu ? "Удалить" : "Poz",
                       ),
                     ],
                   ),
@@ -616,8 +1251,13 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
   }
 
   // --- KAMPANYA EKLEME DİYALOĞU ---
-  void _showAddCampaignDialog(bool isRu) async {
-    final List<Map<String, dynamic>> approvedShops = await _fetchApprovedRestaurants();
+  void _showAddCampaignDialog(
+    bool isRu, {
+    String? defaultShopId,
+    String? defaultShopName,
+    String? defaultServiceType,
+  }) async {
+    final List<Map<String, dynamic>> allApprovedShops = await _fetchApprovedBusinesses();
     
     final TextEditingController titleController = TextEditingController();
     final TextEditingController descController = TextEditingController();
@@ -627,149 +1267,221 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     final TextEditingController minAmountController = TextEditingController();
 
     String selectedType = 'percentage';
-    String selectedShopId = ''; // Varsayılan olarak Sistem Genelinde
+    String selectedService = defaultServiceType ?? (_adCategoryFilter != 'all' ? _adCategoryFilter : 'all');
+    String selectedShopId = defaultShopId ?? '';
 
     if (!mounted) return;
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text(isRu ? "Добавить рекламу/акцию" : "Täze mahabat/aksiýa goş", style: const TextStyle(fontWeight: FontWeight.bold)),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleController,
-                  decoration: InputDecoration(labelText: isRu ? "Заголовок *" : "Sözbasy *", hintText: isRu ? "Напр: Бургер акция" : "Meselem: Burger aksiýasy"),
-                ),
-                TextField(
-                  controller: descController,
-                  decoration: InputDecoration(labelText: isRu ? "Описание *" : "Düşündiriş *", hintText: isRu ? "Напр: Скидка 20%" : "Meselem: 20% arzanladyş"),
-                ),
-                TextField(
-                  controller: imageController,
-                  decoration: InputDecoration(
-                    labelText: isRu ? "Ссылка на фото (URL)" : "Surat salgysy (URL)",
-                    hintText: "https://images.unsplash.com/...",
-                  ),
-                ),
-                TextField(
-                  controller: codeController,
-                  decoration: InputDecoration(labelText: isRu ? "Промокод (при наличии)" : "Kupon kody (bar bolsa)", hintText: "BURGER20"),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: selectedType,
-                  decoration: InputDecoration(labelText: isRu ? "Тип акции" : "Aksiýanyň görnüşi"),
-                  items: [
-                    DropdownMenuItem(value: 'percentage', child: Text(isRu ? "Процентная скидка (%)" : "Göterim arzanladyş (%)")),
-                    DropdownMenuItem(value: 'fixed', child: Text(isRu ? "Фиксированная сумма (TMT)" : "Bellenen möçber (TMT)")),
-                    DropdownMenuItem(value: 'coupon', child: Text(isRu ? "Купон" : "Kupon")),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) {
-                      setDialogState(() {
-                        selectedType = val;
-                      });
-                    }
-                  },
-                ),
-                TextField(
-                  controller: valueController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: isRu ? "Размер скидки *" : "Arzanladyş möçberi *", hintText: "20"),
-                ),
-                TextField(
-                  controller: minAmountController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: isRu ? "Минимальная сумма корзины (TMT)" : "Sebediň iň az möçberi (TMT)", hintText: "50"),
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  value: selectedShopId,
-                  decoration: InputDecoration(labelText: isRu ? "Связанное заведение" : "Degişli dükan"),
-                  items: [
-                    DropdownMenuItem<String>(
-                      value: '',
-                      child: Text(isRu ? "Для всех заведений" : "Ähli dükanlar üçin"),
+        builder: (context, setDialogState) {
+          // Saýlanan kategoriýa laýyk dükanlary süzgüçle
+          final filteredShops = selectedService == 'all'
+              ? allApprovedShops
+              : allApprovedShops.where((s) => s['serviceType'] == selectedService).toList();
+
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: Text(
+              isRu ? "Добавить рекламу/акцию" : "Täze mahabat/aksiýa goş",
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Hyzmat görnüşi (Bölüm)
+                  DropdownButtonFormField<String>(
+                    value: selectedService,
+                    decoration: InputDecoration(
+                      labelText: isRu ? "Категория услуги" : "Hyzmat bölümi",
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
-                    ...approvedShops.map((shop) {
-                      return DropdownMenuItem<String>(
-                        value: shop['id'],
-                        child: Text(shop['name']),
-                      );
-                    }),
-                  ],
-                  onChanged: (val) {
-                    setDialogState(() {
-                      selectedShopId = val ?? '';
+                    items: [
+                      DropdownMenuItem(value: 'all', child: Text(isRu ? "🌐 Для всех разделов" : "🌐 Ähli bölümler")),
+                      DropdownMenuItem(value: 'market', child: Text(isRu ? "🛒 Маркет" : "🛒 Market")),
+                      DropdownMenuItem(value: 'su', child: Text(isRu ? "💧 Доставка воды" : "💧 Suw eltmek")),
+                      DropdownMenuItem(value: 'taxi', child: Text(isRu ? "🚕 Такси" : "🚕 Taksi")),
+                      DropdownMenuItem(value: 'restaurant', child: Text(isRu ? "🍔 Ресторан" : "🍔 Restoran")),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        setDialogState(() {
+                          selectedService = val;
+                          // Eger ozalky dükan täze kategoriýa degişli bolmasa arassala
+                          if (selectedShopId.isNotEmpty &&
+                              !filteredShops.any((s) => s['id'] == selectedShopId)) {
+                            selectedShopId = '';
+                          }
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  // Degişli dükan saýlawy
+                  DropdownButtonFormField<String>(
+                    value: selectedShopId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: isRu ? "Связанное заведение" : "Degişli dükan / hyzmat",
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    ),
+                    items: [
+                      DropdownMenuItem<String>(
+                        value: '',
+                        child: Text(
+                          selectedService == 'all'
+                              ? (isRu ? "Для всех заведений" : "Ähli dükanlar üçin")
+                              : (isRu ? "Для всех заведений раздела" : "Bu bölümiň ähli dükanlary üçin"),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      ...filteredShops.map((shop) {
+                        return DropdownMenuItem<String>(
+                          value: shop['id'],
+                          child: Text(
+                            "${_getServiceLabel(shop['serviceType'], isRu).split(' ').first} ${shop['name']}",
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        );
+                      }),
+                    ],
+                    onChanged: (val) {
+                      setDialogState(() {
+                        selectedShopId = val ?? '';
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: titleController,
+                    decoration: InputDecoration(
+                      labelText: isRu ? "Заголовок *" : "Sözbasy *",
+                      hintText: isRu ? "Напр: Бургер акция" : "Meselem: Market arzanladyş",
+                    ),
+                  ),
+                  TextField(
+                    controller: descController,
+                    decoration: InputDecoration(
+                      labelText: isRu ? "Описание *" : "Düşündiriş *",
+                      hintText: isRu ? "Напр: Скидка 20%" : "Meselem: 20% arzanladyş",
+                    ),
+                  ),
+                  TextField(
+                    controller: imageController,
+                    decoration: const InputDecoration(
+                      labelText: "Surat salgysy (URL)",
+                      hintText: "https://images.unsplash.com/...",
+                    ),
+                  ),
+                  TextField(
+                    controller: codeController,
+                    decoration: InputDecoration(
+                      labelText: isRu ? "Промокод (при наличии)" : "Kupon kody (bar bolsa)",
+                      hintText: "GELSIN20",
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: selectedType,
+                    decoration: InputDecoration(labelText: isRu ? "Тип акции" : "Aksiýanyň görnüşi"),
+                    items: [
+                      DropdownMenuItem(value: 'percentage', child: Text(isRu ? "Процентная скидка (%)" : "Göterim arzanladyş (%)")),
+                      DropdownMenuItem(value: 'fixed', child: Text(isRu ? "Фиксированная сумма (TMT)" : "Bellenen möçber (TMT)")),
+                      DropdownMenuItem(value: 'coupon', child: Text(isRu ? "Купон" : "Kupon")),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) {
+                        setDialogState(() {
+                          selectedType = val;
+                        });
+                      }
+                    },
+                  ),
+                  TextField(
+                    controller: valueController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(labelText: isRu ? "Размер скидки *" : "Arzanladyş möçberi *", hintText: "20"),
+                  ),
+                  TextField(
+                    controller: minAmountController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(labelText: isRu ? "Минимальная сумма корзины (TMT)" : "Sebediň iň az möçberi (TMT)", hintText: "50"),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(isRu ? "Отмена" : "Bes et"),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  if (titleController.text.trim().isEmpty ||
+                      descController.text.trim().isEmpty ||
+                      valueController.text.trim().isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(isRu ? "Заполните обязательные (*) поля." : "Hökmany (*) meýdanlary dolduryň."), backgroundColor: Colors.red),
+                    );
+                    return;
+                  }
+
+                  final double? val = double.tryParse(valueController.text);
+                  final double minAmt = double.tryParse(minAmountController.text) ?? 0.0;
+
+                  if (val == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(isRu ? "Сумма скидки должна быть числом." : "Arzanladyş möçberi dogry san bolmaly."), backgroundColor: Colors.red),
+                    );
+                    return;
+                  }
+
+                  String shopName = '';
+                  if (selectedShopId.isNotEmpty) {
+                    final matched = allApprovedShops.firstWhere(
+                      (s) => s['id'] == selectedShopId,
+                      orElse: () => {},
+                    );
+                    shopName = matched['name'] ?? '';
+                  }
+
+                  try {
+                    await _firestore.collection('Kampanyalar').add({
+                      'title': titleController.text.trim(),
+                      'description': descController.text.trim(),
+                      'imageUrl': imageController.text.trim(),
+                      'code': codeController.text.trim().isNotEmpty ? codeController.text.trim().toUpperCase() : null,
+                      'type': selectedType,
+                      'value': val,
+                      'minAmount': minAmt,
+                      'serviceType': selectedService,
+                      'shop_id': selectedShopId,
+                      'shop_name': shopName,
+                      'isActive': true,
+                      'createdAt': FieldValue.serverTimestamp(),
                     });
-                  },
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(isRu ? "Отмена" : "Bes et"),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (titleController.text.trim().isEmpty ||
-                    descController.text.trim().isEmpty ||
-                    valueController.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(isRu ? "Заполните обязательные (*) поля." : "Hökmany (*) meýdanlary dolduryň."), backgroundColor: Colors.red),
-                  );
-                  return;
-                }
-
-                final double? val = double.tryParse(valueController.text);
-                final double minAmt = double.tryParse(minAmountController.text) ?? 0.0;
-
-                if (val == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(isRu ? "Сумма скидки должна быть числом." : "Arzanladyş möçberi dogry san bolmaly."), backgroundColor: Colors.red),
-                  );
-                  return;
-                }
-
-                try {
-                  await _firestore.collection('Kampanyalar').add({
-                    'title': titleController.text.trim(),
-                    'description': descController.text.trim(),
-                    'imageUrl': imageController.text.trim(),
-                    'code': codeController.text.trim().isNotEmpty ? codeController.text.trim().toUpperCase() : null,
-                    'type': selectedType,
-                    'value': val,
-                    'minAmount': minAmt,
-                    'shop_id': selectedShopId,
-                    'isActive': true,
-                    'createdAt': FieldValue.serverTimestamp(),
-                  });
-                  if (context.mounted) {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(isRu ? "Реклама успешно добавлена! 🚀" : "Mahabat üstünlikli goşuldy! 🚀"), backgroundColor: Colors.green),
-                    );
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(isRu ? "Реклама успешно добавлена! 🚀" : "Mahabat üstünlikli goşuldy! 🚀"), backgroundColor: Colors.green),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(isRu ? "Произошла ошибка: $e" : "Ýalňyşlyk ýüze çykdy: $e"), backgroundColor: Colors.red),
+                      );
+                    }
                   }
-                } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(isRu ? "Произошла ошибка: $e" : "Ýalňyşlyk ýüze çykdy: $e"), backgroundColor: Colors.red),
-                    );
-                  }
-                }
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
-              child: Text(isRu ? "Добавить" : "Goş"),
-            ),
-          ],
-        ),
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+                child: Text(isRu ? "Добавить" : "Goş"),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

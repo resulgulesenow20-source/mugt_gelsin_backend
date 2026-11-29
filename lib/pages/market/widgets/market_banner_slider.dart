@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 
 class MarketPromoItem {
@@ -57,10 +58,6 @@ class MarketBannerSlider extends StatefulWidget {
 }
 
 class _MarketBannerSliderState extends State<MarketBannerSlider> {
-  late final PageController _pageController;
-  late int _currentPage;
-  Timer? _timer;
-
   static const List<MarketPromoItem> _defaultItems = [
     // 1. Täze Miwe & Gök Önüm
     MarketPromoItem(
@@ -154,21 +151,86 @@ class _MarketBannerSliderState extends State<MarketBannerSlider> {
     ),
   ];
 
+  late PageController _pageController;
+  late int _currentPage;
+  Timer? _timer;
+  StreamSubscription? _bannersSub;
+  List<MarketPromoItem> _items = List.from(_defaultItems);
+
   @override
   void initState() {
     super.initState();
-    final totalCount = _defaultItems.length;
-    int initialPage = totalCount * 100;
+    _initController();
+    _listenMarketBanners();
+    _startAutoScroll();
+  }
+
+  void _initController() {
+    final totalCount = _items.length;
+    int initialPage = totalCount > 0 ? totalCount * 100 : 0;
     _currentPage = initialPage;
     _pageController = PageController(initialPage: initialPage, viewportFraction: 0.86);
+  }
 
-    _startAutoScroll();
+  void _listenMarketBanners() {
+    _bannersSub = FirebaseFirestore.instance
+        .collection('Kampanyalar')
+        .snapshots()
+        .listen((snapshot) {
+      final List<MarketPromoItem> liveItems = [];
+      for (final doc in snapshot.docs) {
+        try {
+          final data = doc.data();
+          final bool isAppBanner = data['is_app_banner'] == true || data['is_app_banner'] == 'true';
+          final bool isActive = data['isActive'] == true || data['is_active'] == true || data['isActive'] == 'true' || data['is_active'] == 'aktif';
+          final String? img = data['imageUrl'] ?? data['image'] ?? data['image_url'];
+          final String placement = (data['placement'] ?? data['target_section'] ?? '').toString().toLowerCase().trim();
+
+          // Sadece market veya tüm uygulama (all) olan afişleri market vitrinine al
+          if (isActive && isAppBanner && img != null && img.isNotEmpty && (placement == 'market' || placement == 'all')) {
+            liveItems.add(MarketPromoItem(
+              id: doc.id,
+              badgeTextTm: '🛒 GELSIN MARKET',
+              badgeTextRu: '🛒 GELSIN МАРКЕТ',
+              badgeBgColor: const Color(0xFFFFD500),
+              badgeTextColor: const Color(0xFF2B0F6B),
+              titleTm: data['title'] ?? 'Gelsin Market Ýörite Teklip',
+              titleRu: data['title'] ?? 'Специальное предложение маркета',
+              subtitleTm: data['description'] ?? '',
+              subtitleRu: data['description'] ?? '',
+              pillTextTm: 'GELSIN MARKET',
+              pillTextRu: 'GELSIN МАРКЕТ',
+              pillIcon: Icons.shopping_basket_rounded,
+              gradientColors: const [Color(0xFF064E3B), Color(0xFF047857), Color(0xFF0D9488)],
+              networkImageUrl: img,
+              categoryId: data['target_category'] ?? data['category'] ?? 'all',
+            ));
+          }
+        } catch (_) {}
+      }
+
+      if (mounted) {
+        setState(() {
+          if (liveItems.isNotEmpty) {
+            _items = [...liveItems, ..._defaultItems];
+          } else {
+            _items = List.from(_defaultItems);
+          }
+          final totalCount = _items.length;
+          _currentPage = totalCount * 100;
+          if (_pageController.hasClients) {
+            _pageController.jumpToPage(_currentPage);
+          }
+        });
+      }
+    }, onError: (_) {});
   }
 
   void _startAutoScroll() {
     _timer = Timer.periodic(const Duration(seconds: 4), (timer) {
       if (!mounted) return;
       if (!_pageController.hasClients) return;
+      if (_items.length <= 1) return;
 
       _currentPage++;
       _pageController.animateToPage(
@@ -182,13 +244,16 @@ class _MarketBannerSliderState extends State<MarketBannerSlider> {
   @override
   void dispose() {
     _timer?.cancel();
+    _bannersSub?.cancel();
     _pageController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final totalCount = _defaultItems.length;
+    final totalCount = _items.length;
+    if (totalCount == 0) return const SizedBox.shrink();
+
     final lang = context.watch<LanguageProvider>();
     final isRu = lang.selectedLang == 'RU';
 
@@ -203,7 +268,7 @@ class _MarketBannerSliderState extends State<MarketBannerSlider> {
         },
         itemBuilder: (context, index) {
           final realIndex = index % totalCount;
-          final item = _defaultItems[realIndex];
+          final item = _items[realIndex];
 
           return AnimatedBuilder(
             animation: _pageController,
@@ -239,6 +304,49 @@ class _MarketBannerSliderState extends State<MarketBannerSlider> {
   }
 
   Widget _buildBannerCard(MarketPromoItem item, bool isRu) {
+    // Özel yüklenmiş görsel afiş ise tam ekran kart olarak göster
+    if (item.networkImageUrl != null && item.networkImageUrl!.isNotEmpty) {
+      return GestureDetector(
+        onTap: () {
+          if (widget.onCategorySelected != null) {
+            widget.onCategorySelected!(item.categoryId);
+          }
+        },
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            color: const Color(0xFF064E3B),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: kIsWeb
+                ? Image.network(
+                    item.networkImageUrl!,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: double.infinity,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  )
+                : CachedNetworkImage(
+                    imageUrl: item.networkImageUrl!,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: double.infinity,
+                    errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+          ),
+        ),
+      );
+    }
+
     final bool hasImage = (item.imageAsset != null && item.imageAsset!.isNotEmpty) ||
         (item.networkImageUrl != null && item.networkImageUrl!.isNotEmpty);
 

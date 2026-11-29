@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -483,6 +482,231 @@ class _GelsinTaxiPageState extends State<GelsinTaxiPage> {
   void initState() {
     super.initState();
     _listenToTaxis();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showMaintenanceNotice();
+    });
+  }
+
+  void _showMaintenanceNotice() {
+    if (!mounted) return;
+    final lang = context.read<LanguageProvider>();
+    final isRu = lang.selectedLang == 'RU';
+    final isTr = lang.selectedLang == 'TR';
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.transparent,
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 390),
+            padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.15),
+                  blurRadius: 30,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 82,
+                  height: 82,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFFFDE68A), width: 2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Image.asset(
+                      'assets/images/clean_hd_taxi.png',
+                      width: 58,
+                      height: 58,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) => const Icon(
+                        Icons.local_taxi_rounded,
+                        color: Color(0xFFD97706),
+                        size: 42,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  isRu
+                      ? "Уважаемый клиент!"
+                      : (isTr ? "Değerli Müşterimiz!" : "Hormatly müşderimiz!"),
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.nunito(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
+                    color: const Color(0xFF0F172A),
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Text(
+                    isRu
+                        ? "Служба Gelsin Такси временно недоступна в связи с техническими работами и улучшением сервиса.\n\nСовсем скоро мы вернемся к вам с обновленной системой!\n\nБлагодарим за ваше понимание! 💛"
+                        : (isTr
+                            ? "Gelsin Taksi hizmetimiz, sizlere daha kaliteli, hızlı ve konforlu bir deneyim sunabilmek adına şu anda geçici olarak hizmet dışıdır.\n\nÇok yakında tekrar hizmetinizde olacağız.\n\nAnlayışınız için teşekkür ederiz! 💛"
+                            : "Gelsin Taksi hyzmatymyz has amatly, ygtybarly we ýokary hilli hyzmat bermek üçin şu wagt wagtlaýynça hyzmat bermeýär.\n\nÝakyn wagtda täze mümkinçilikler bilen gaýtadan hyzmatyňyzda bolarys.\n\nDüşünşiňiz we bizi saýlanyňyz üçin köp sag boluň! 💛"),
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.nunito(
+                      fontSize: 14,
+                      height: 1.48,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF334155),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 4,
+                      child: OutlinedButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          if (Navigator.canPop(context)) {
+                            Navigator.pop(context);
+                          }
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF64748B),
+                          side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
+                        child: Text(
+                          isRu ? "Назад" : (isTr ? "Geri Dön" : "Yza gaýt"),
+                          style: GoogleFonts.nunito(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 6,
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFFFD500),
+                          foregroundColor: const Color(0xFF1E1B4B),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        ),
+                        child: Text(
+                          isRu ? "Понятно" : (isTr ? "Anlaşıldı" : "Düşnükli"),
+                          style: GoogleFonts.nunito(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMaintenanceInfoCard(bool isRu, bool isTr) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFF59E0B).withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.info_outline_rounded,
+              color: Color(0xFFD97706),
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isRu
+                      ? "Внимание: Служба временно недоступна"
+                      : (isTr ? "Bilgi: Hizmet Geçici Olarak Kapalıdır" : "Wagtlaýynça hyzmat berilmeýär"),
+                  style: GoogleFonts.nunito(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: const Color(0xFF92400E),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  isRu
+                      ? "Уважаемый клиент, служба такси временно недоступна для улучшения сервиса. Скоро вернемся!"
+                      : (isTr
+                          ? "Değerli müşterimiz, taksi hizmetimiz daha kaliteli hizmet sunmak adına geçici olarak hizmet dışıdır. Çok yakında hizmetinizdeyiz!"
+                          : "Hormatly müşderimiz, taksi hyzmatymyz has amatly hyzmat bermek üçin şu wagt wagtlaýynça hyzmat bermeýär. Ýakyn wagtda hyzmatyňyzda bolarys! 💛"),
+                  style: GoogleFonts.nunito(
+                    fontSize: 12.5,
+                    height: 1.38,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFFB45309),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _listenToTaxis() {
@@ -1218,6 +1442,7 @@ class _GelsinTaxiPageState extends State<GelsinTaxiPage> {
     showDialog(
       context: context,
       useRootNavigator: true,
+      barrierColor: Colors.transparent,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -2100,6 +2325,11 @@ class _GelsinTaxiPageState extends State<GelsinTaxiPage> {
                         child: _buildSearchBar(locationDisplay, isRu, isTr),
                       ),
 
+                      // ⚠️ Nazik Bakım / Wagtlaýynça Elýeterli Däl Bilgilendirme Kartı
+                      SliverToBoxAdapter(
+                        child: _buildMaintenanceInfoCard(isRu, isTr),
+                      ),
+
                       // 🏷️ Canlı Durum Özeti
                       SliverToBoxAdapter(
                         child: _buildHeroLiveStatusBanner(context, locationDisplay, availableCount, busyCount, isRu, isTr),
@@ -2724,7 +2954,10 @@ class _GelsinTaxiPageState extends State<GelsinTaxiPage> {
               children: [
                 // Doğrudan Ara Butonu
                 InkWell(
-                  onTap: () => _makePhoneCall(driver.phone),
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    _showMaintenanceNotice();
+                  },
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -2748,12 +2981,12 @@ class _GelsinTaxiPageState extends State<GelsinTaxiPage> {
                 ),
                 const SizedBox(width: 8),
 
-                // Taksi Çağır Butonu (Boşta ise sarı, dolu ise hafif grileşir ama yine de aranabilir)
+                // Taksi Çağır Butonu
                 Expanded(
                   child: InkWell(
                     onTap: () {
                       HapticFeedback.lightImpact();
-                      _showBookTaxiModal(context, driver, defaultAddress, isRu, isTr);
+                      _showMaintenanceNotice();
                     },
                     borderRadius: BorderRadius.circular(12),
                     child: Container(

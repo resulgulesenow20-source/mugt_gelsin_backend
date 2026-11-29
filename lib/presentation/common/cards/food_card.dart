@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -23,6 +22,7 @@ class FoodCard extends StatelessWidget {
   final String? deliveryTime;
   final VoidCallback? onTap;
   final bool showRestaurantName;
+  final double imageSize;
 
   final GlobalKey _imageKey = GlobalKey();
 
@@ -37,6 +37,7 @@ class FoodCard extends StatelessWidget {
     this.deliveryTime,
     this.onTap,
     this.showRestaurantName = false,
+    this.imageSize = 94,
   });
 
   Widget _buildSmartImage(String url) {
@@ -48,15 +49,15 @@ class FoodCard extends StatelessWidget {
         ? (kIsWeb
             ? Image.network(
                 cleanUrl,
-                width: 78,
-                height: 78,
+                width: imageSize,
+                height: imageSize,
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
                 loadingBuilder: (context, child, progress) {
                   if (progress == null) return child;
                   return Container(
-                    width: 78,
-                    height: 78,
+                    width: imageSize,
+                    height: imageSize,
                     color: Colors.white,
                     child: const Center(
                       child: SizedBox(
@@ -71,16 +72,16 @@ class FoodCard extends StatelessWidget {
               )
             : CachedNetworkImage(
                 imageUrl: cleanUrl,
-                width: 78,
-                height: 78,
+                width: imageSize,
+                height: imageSize,
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
-                memCacheWidth: 160,
-                memCacheHeight: 160,
+                memCacheWidth: 200,
+                memCacheHeight: 200,
                 errorWidget: (context, u, error) => _errorWidget(),
                 placeholder: (context, u) => Container(
-                  width: 78,
-                  height: 78,
+                  width: imageSize,
+                  height: imageSize,
                   color: Colors.white,
                   child: const Center(
                     child: SizedBox(
@@ -93,20 +94,21 @@ class FoodCard extends StatelessWidget {
               ))
         : Image.asset(
             isAsset ? cleanUrl : 'assets/images/mugt_restoran_logo.png',
-            width: 78,
-            height: 78,
+            width: imageSize,
+            height: imageSize,
             fit: BoxFit.cover,
             alignment: Alignment.center,
-            cacheWidth: kIsWeb ? null : 160,
-            cacheHeight: kIsWeb ? null : 160,
+            cacheWidth: kIsWeb ? null : 200,
+            cacheHeight: kIsWeb ? null : 200,
             errorBuilder: (context, error, stackTrace) => _errorWidget(),
           );
 
-    if (restaurantIsOpen) {
+    final bool canDisplayActive = restaurantIsOpen && food.isAvailable && food.inStock;
+    if (canDisplayActive) {
       return imageWidget;
     } else {
       return Opacity(
-        opacity: 0.55,
+        opacity: 0.50,
         child: imageWidget,
       );
     }
@@ -114,10 +116,10 @@ class FoodCard extends StatelessWidget {
 
   Widget _errorWidget() {
     return Container(
-      width: 78,
-      height: 78,
+      width: imageSize,
+      height: imageSize,
       color: Colors.white,
-      child: const Icon(Icons.fastfood_rounded, color: Color(0xFFE2E8F0), size: 24),
+      child: const Icon(Icons.fastfood_rounded, color: Color(0xFFE2E8F0), size: 28),
     );
   }
 
@@ -137,7 +139,7 @@ class FoodCard extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),
@@ -167,19 +169,19 @@ class FoodCard extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    // Image (78x78 px, 12px corner radius)
+                    // Image (94x94 px, 13px corner radius)
                     Hero(
                       tag: 'food_${food.id}_$restaurantId',
                       child: Container(
                         key: _imageKey,
-                        width: 78,
-                        height: 78,
+                        width: imageSize,
+                        height: imageSize,
                         decoration: BoxDecoration(
                           color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(13),
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(13),
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
@@ -207,6 +209,38 @@ class FoodCard extends StatelessWidget {
                                         color: Colors.white,
                                         fontWeight: FontWeight.w800,
                                         fontSize: 9,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              if (!food.isAvailable || !food.inStock)
+                                Positioned.fill(
+                                  child: Container(
+                                    color: Colors.black.withValues(alpha: 0.40),
+                                    alignment: Alignment.center,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFDC2626),
+                                        borderRadius: BorderRadius.circular(6),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(alpha: 0.3),
+                                            blurRadius: 4,
+                                            offset: const Offset(0, 1),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Text(
+                                        langProvider.selectedLang == 'RU'
+                                            ? 'НЕТ'
+                                            : (langProvider.selectedLang == 'TR' ? 'TÜKENDİ' : 'ÝOK'),
+                                        style: GoogleFonts.nunito(
+                                          color: Colors.white,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 0.4,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -332,6 +366,24 @@ class FoodCard extends StatelessWidget {
                                     return;
                                   }
 
+                                  if (!food.isAvailable || !food.inStock) {
+                                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          langProvider.selectedLang == 'RU'
+                                              ? "Этот товар временно закончился."
+                                              : (langProvider.selectedLang == 'TR'
+                                                  ? "Bu ürün stokta tükenmiştir."
+                                                  : "Bu haryt wagtlaýynça gutardy."),
+                                        ),
+                                        backgroundColor: AppColors.error,
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                    return;
+                                  }
+
                                   final cartProvider = context.read<CartProvider>();
                                   
                                   if (cartProvider.canAddToCart(restaurantId)) {
@@ -385,18 +437,24 @@ class FoodCard extends StatelessWidget {
                                 child: Container(
                                   padding: const EdgeInsets.all(4.5),
                                   decoration: BoxDecoration(
-                                    color: restaurantIsOpen ? const Color(0xFF5D3EBC) : Colors.grey.shade400,
+                                    color: (restaurantIsOpen && food.isAvailable && food.inStock)
+                                        ? const Color(0xFF5D3EBC)
+                                        : Colors.grey.shade400,
                                     borderRadius: BorderRadius.circular(7),
-                                    boxShadow: restaurantIsOpen ? [
-                                      BoxShadow(
-                                        color: const Color(0xFF5D3EBC).withValues(alpha: 0.28),
-                                        blurRadius: 5,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ] : null,
+                                    boxShadow: (restaurantIsOpen && food.isAvailable && food.inStock)
+                                        ? [
+                                            BoxShadow(
+                                              color: const Color(0xFF5D3EBC).withValues(alpha: 0.28),
+                                              blurRadius: 5,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ]
+                                        : null,
                                   ),
                                   child: Icon(
-                                    restaurantIsOpen ? Icons.add_rounded : Icons.lock_outline,
+                                    (!restaurantIsOpen)
+                                        ? Icons.lock_outline
+                                        : ((food.isAvailable && food.inStock) ? Icons.add_rounded : Icons.block_rounded),
                                     color: Colors.white,
                                     size: 15,
                                   ),

@@ -53,20 +53,9 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
             ? const Center(child: CircularProgressIndicator(color: Color(0xFFFFD500)))
             : Column(
                 children: [
-                  // Top Purple Brand Bar (Buzlu Hissi Veren Orijinal Gelsin Mor Gradyanı)
+                  // Top Purple Brand Bar (Kararma olmadan temiz mor)
                   Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0xFF531ABF),
-                          Color(0xFF3B1488),
-                          Color(0xFF240954),
-                        ],
-                        stops: [0.0, 0.55, 1.0],
-                      ),
-                    ),
+                    color: const Color(0xFF531ABF),
                     child: SafeArea(
                       bottom: false,
                       child: Padding(
@@ -87,7 +76,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                                       color: Colors.white.withOpacity(0.15),
                                       shape: BoxShape.circle,
                                     ),
-                                    child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
+                                    child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
                                   ),
                                 ),
                               ),

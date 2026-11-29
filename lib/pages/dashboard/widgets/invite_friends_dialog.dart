@@ -13,6 +13,7 @@ class InviteFriendsDialog extends StatefulWidget {
     return showDialog(
       context: context,
       barrierDismissible: true,
+      barrierColor: Colors.transparent,
       builder: (context) => const InviteFriendsDialog(),
     );
   }

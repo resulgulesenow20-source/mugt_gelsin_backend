@@ -132,9 +132,14 @@ class _MainScreenState extends State<MainScreen> {
     // ✅ Navigasyon sinyallerini dinle
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final navProvider = context.read<NavigationProvider>();
+      int lastHomeReset = navProvider.resetHomeCounter;
       // Navigasyon bildirimlerini dinle
       navProvider.addListener(() {
         if (!mounted) return;
+        if (navProvider.resetHomeCounter > lastHomeReset) {
+          lastHomeReset = navProvider.resetHomeCounter;
+          _homeNavKey.currentState?.popUntil((route) => route.isFirst);
+        }
         final orderId = navProvider.orderToTrack;
         if (orderId != null) {
           // Takip sinyalini hemen temizleyelim (tekrar tetiklenmesin)
@@ -192,13 +197,16 @@ class _MainScreenState extends State<MainScreen> {
         },
         child: AnnotatedRegion<SystemUiOverlayStyle>(
           value: const SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
+            statusBarColor: Color(0xFF531ABF),
             statusBarIconBrightness: Brightness.light,
             statusBarBrightness: Brightness.dark,
+            systemNavigationBarColor: Colors.white,
+            systemNavigationBarIconBrightness: Brightness.dark,
+            systemNavigationBarDividerColor: Colors.white,
           ),
           child: Scaffold(
-            backgroundColor: AppColors.background,
-            extendBody: true, // Allow body to scroll behind floating nav bar
+            backgroundColor: const Color(0xFF531ABF),
+            extendBody: false,
         body: Stack(
           children: [
             IndexedStack(
@@ -424,30 +432,35 @@ class _MainScreenState extends State<MainScreen> {
               ),
           ],
         ),
-        bottomNavigationBar: selectedIndex == 3
-            ? null
-            : Consumer<LuckyRewardProvider>(
+        bottomNavigationBar: Consumer<LuckyRewardProvider>(
           builder: (context, luckyProv, child) {
             final activeReward = luckyProv.reward;
             final isRu = langProvider.selectedLang == 'RU';
-            final safeBottom = MediaQuery.of(context).padding.bottom;
-            final double bottomSpacing = safeBottom > 0 ? (safeBottom > 20 ? 12.0 : safeBottom) : 6.0;
+
+            final mq = MediaQuery.of(context);
+            final double systemBottom = [
+              mq.padding.bottom,
+              mq.viewPadding.bottom,
+            ].fold<double>(0.0, (prev, elem) => elem > prev ? elem : prev);
+            // Getir / Esnaf Kurye tarzı: alt butonların altında rahat, ferah ve güvenli boşluk
+            final double bottomPad = systemBottom > 0 ? (systemBottom + 14.0) : 30.0;
 
             return Container(
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 color: Colors.white,
+                border: Border(
+                  top: BorderSide(color: Color(0xFFEEEEEE), width: 1.0),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.06),
-                    blurRadius: 12,
-                    offset: const Offset(0, -4),
+                    color: Color(0x0C000000),
+                    blurRadius: 10,
+                    offset: Offset(0, -2),
                   ),
                 ],
               ),
               child: SafeArea(
                 top: false,
-                left: true,
-                right: true,
                 bottom: false,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -455,18 +468,15 @@ class _MainScreenState extends State<MainScreen> {
                     if (activeReward != null && selectedIndex == 2)
                       _buildBottomNavLuckyRewardBar(activeReward, isRu, navProvider),
                     Padding(
-                      padding: EdgeInsets.only(bottom: bottomSpacing, top: 2),
-                      child: SizedBox(
-                        height: 50,
-                        child: Row(
-                          children: [
-                            _buildNavItem(0, Icons.dashboard_rounded, Icons.dashboard_rounded, langProvider.translate('nav_deals'), selectedIndex, navProvider),
-                            _buildNavItem(1, Icons.receipt_long_rounded, Icons.receipt_long_rounded, langProvider.translate('nav_orders'), selectedIndex, navProvider),
-                            _buildCenterNavItem(2, selectedIndex, navProvider, langProvider),
-                            _buildNavItem(3, Icons.shopping_cart_rounded, Icons.shopping_cart_rounded, langProvider.translate('nav_cart'), selectedIndex, navProvider),
-                            _buildNavItem(4, Icons.person_rounded, Icons.person_rounded, langProvider.translate('nav_profile'), selectedIndex, navProvider),
-                          ],
-                        ),
+                      padding: EdgeInsets.only(top: 3, bottom: bottomPad + 5),
+                      child: Row(
+                        children: [
+                          _buildNavItem(0, Icons.grid_view_rounded, Icons.grid_view_outlined, langProvider.translate('nav_deals'), selectedIndex, navProvider),
+                          _buildNavItem(1, Icons.receipt_long_rounded, Icons.receipt_long_outlined, langProvider.translate('nav_orders'), selectedIndex, navProvider),
+                          _buildCenterNavItem(2, selectedIndex, navProvider, langProvider),
+                          _buildNavItem(3, Icons.shopping_cart_rounded, Icons.shopping_cart_outlined, langProvider.translate('nav_cart'), selectedIndex, navProvider),
+                          _buildNavItem(4, Icons.person_rounded, Icons.person_outline_rounded, langProvider.translate('nav_profile'), selectedIndex, navProvider),
+                        ],
                       ),
                     ),
                   ],
@@ -540,7 +550,7 @@ class _MainScreenState extends State<MainScreen> {
       curve: Curves.easeInOutCubic,
       child: _isLuckyRewardExpanded
           ? Container(
-              margin: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+              margin: const EdgeInsets.fromLTRB(12, 0, 12, 0),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -750,7 +760,7 @@ class _MainScreenState extends State<MainScreen> {
                 });
               },
               child: Container(
-                margin: const EdgeInsets.fromLTRB(14, 6, 14, 4),
+                margin: const EdgeInsets.fromLTRB(12, 0, 12, 0),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -903,6 +913,15 @@ class _MainScreenState extends State<MainScreen> {
               AnalyticsService.trackScreen("Ana Sayfa", detail: "Ana vitrin & Restoranları geziyor");
             }
           } else {
+            SystemChrome.setSystemUIOverlayStyle(
+              const SystemUiOverlayStyle(
+                statusBarColor: Color(0xFF531ABF),
+                statusBarIconBrightness: Brightness.light,
+                statusBarBrightness: Brightness.dark,
+                systemNavigationBarColor: Colors.white,
+                systemNavigationBarIconBrightness: Brightness.dark,
+              ),
+            );
             navProvider.setIndex(index);
             final titles = [
               "Fırsatlar & Kampanyalar",
@@ -930,55 +949,58 @@ class _MainScreenState extends State<MainScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-              SizedBox(
-                height: 26,
-                child: Center(
-                  child: index == 3
-                      ? Consumer<CartProvider>(
-                          builder: (context, cart, child) {
-                            final int itemCount = cart.items.fold(0, (sum, item) => sum + item.quantity);
-                            return Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                AddToCartIcon(
-                                  key: cartKey,
-                                  icon: Icon(
-                                    isSelected ? activeIcon : inactiveIcon,
-                                    color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFF0F172A),
-                                    size: 24,
+            children: [
+              Transform.translate(
+                offset: const Offset(0, -4),
+                child: SizedBox(
+                  height: 46,
+                  child: Center(
+                    child: index == 3
+                        ? Consumer<CartProvider>(
+                            builder: (context, cart, child) {
+                              final int itemCount = cart.items.fold(0, (sum, item) => sum + item.quantity);
+                              return Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  AddToCartIcon(
+                                    key: cartKey,
+                                    icon: Icon(
+                                      isSelected ? activeIcon : inactiveIcon,
+                                      color: isSelected ? const Color(0xFF531ABF) : Colors.black,
+                                      size: 30,
+                                    ),
+                                    badgeOptions: const BadgeOptions(active: false),
                                   ),
-                                  badgeOptions: const BadgeOptions(active: false),
-                                ),
-                                if (itemCount > 0)
-                                  Positioned(
-                                    right: -6,
-                                    top: -4,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.accent,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Text(
-                                        itemCount.toString(),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
+                                  if (itemCount > 0)
+                                    Positioned(
+                                      right: -9,
+                                      top: -4,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.accent,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Text(
+                                          itemCount.toString(),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                              ],
-                            );
-                          },
-                        )
-                      : Icon(
-                          isSelected ? activeIcon : inactiveIcon,
-                          color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFF0F172A),
-                          size: 24,
-                        ),
+                                ],
+                              );
+                            },
+                          )
+                        : Icon(
+                            isSelected ? activeIcon : inactiveIcon,
+                            color: isSelected ? const Color(0xFF531ABF) : Colors.black,
+                            size: 30,
+                          ),
+                  ),
                 ),
               ),
               const SizedBox(height: 2),
@@ -987,17 +1009,18 @@ class _MainScreenState extends State<MainScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.nunito(
-                  fontSize: 11,
-                  fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                  color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFF0F172A),
+                  fontSize: 11.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? const Color(0xFF531ABF) : Colors.black,
+                  letterSpacing: -0.2,
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   GlobalKey<NavigatorState> _getSelectedNavigatorKey(int index) {
     switch (index) {
@@ -1011,6 +1034,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Widget _buildCenterNavItem(int index, int selectedIndex, NavigationProvider navProvider, LanguageProvider langProvider) {
+    bool isSelected = selectedIndex == 2;
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -1024,6 +1048,15 @@ class _MainScreenState extends State<MainScreen> {
             }
             AnalyticsService.trackScreen("Ana Sayfa", detail: "Ana vitrin & Restoranları geziyor");
           } else {
+            SystemChrome.setSystemUIOverlayStyle(
+              const SystemUiOverlayStyle(
+                statusBarColor: Color(0xFF531ABF),
+                statusBarIconBrightness: Brightness.light,
+                statusBarBrightness: Brightness.dark,
+                systemNavigationBarColor: Colors.white,
+                systemNavigationBarIconBrightness: Brightness.dark,
+              ),
+            );
             navProvider.setIndex(2);
             AnalyticsService.trackScreen("Ana Sayfa", detail: "Ana vitrin & Restoranları geziyor");
           }
@@ -1036,97 +1069,48 @@ class _MainScreenState extends State<MainScreen> {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(
-                height: 36,
-                child: OverflowBox(
-                  maxHeight: 74,
-                  maxWidth: 74,
-                  alignment: Alignment.topCenter,
-                  child: Stack(
-                    alignment: Alignment.topCenter,
-                    clipBehavior: Clip.none,
-                    children: [
-                      // 1. Arkadan geçen düz beyazlığın butonun üstüne kadar kaplanması (Beyaz kavisli zemin - çizgisiz)
-                      Transform.translate(
-                        offset: const Offset(0, -15),
-                        child: Container(
-                          width: 58,
-                          height: 35,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(29),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.04),
-                                blurRadius: 6,
-                                offset: const Offset(0, -2),
-                              ),
-                            ],
+              Transform.translate(
+                offset: const Offset(0, -6),
+                child: SizedBox(
+                  height: 52,
+                  child: Center(
+                    child: Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF521BC2).withValues(alpha: 0.45),
+                            blurRadius: 14,
+                            spreadRadius: 1.0,
+                            offset: const Offset(0, 3),
                           ),
-                        ),
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.12),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                      // 2. Buz gibi ışıltılı kompakt sarı buton
-                      Transform.translate(
-                        offset: const Offset(0, -11),
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Color(0xFFFFF380), // Buz gibi kristal sarı parlaklığı
-                                Color(0xFFFFD500), // Canlı altın sarısı
-                                Color(0xFFFFB800), // Zengin amber alt ton
-                              ],
-                            ),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFFFD500).withValues(alpha: 0.45),
-                                blurRadius: 14,
-                                spreadRadius: 1,
-                                offset: const Offset(0, 3),
-                              ),
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(4.0),
-                              child: Image.asset(
-                                'assets/images/nav_courier_3d.png',
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                          ),
-                        ),
+                      child: Image.asset(
+                        'assets/images/nav_g_purple_button.png',
+                        fit: BoxFit.contain,
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 langProvider.translate('nav_order_now'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
+                  fontSize: 11.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   letterSpacing: -0.2,
-                  color: const Color(0xFF0F172A),
+                  color: isSelected ? const Color(0xFF531ABF) : Colors.black,
                 ),
               ),
             ],
@@ -1138,7 +1122,7 @@ class _MainScreenState extends State<MainScreen> {
 
   Widget _buildTabNavigator(GlobalKey<NavigatorState> key, Widget page) {
     return Container(
-      color: AppColors.background,
+      color: const Color(0xFF531ABF),
       child: Navigator(
         key: key,
         observers: [
@@ -1184,5 +1168,93 @@ class _HomeNavigatorObserver extends NavigatorObserver {
     super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
     onRouteChanged(_routeCount <= 1);
   }
+}
+
+class FloatingNavBarPainter extends CustomPainter {
+  final Color shadowColor;
+  final Color fillColor;
+
+  const FloatingNavBarPainter({
+    this.shadowColor = const Color(0x18000000),
+    this.fillColor = Colors.white,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height;
+    final double domeH = 16.0;
+    final double pillTop = domeH;
+    final double cx = w / 2;
+
+    final Path path = Path();
+    // 1. Sol ýokarky gyradan başla
+    path.moveTo(0, pillTop);
+
+    // 2. Ortadaky güberçek günbäze çenli düz çyzyk
+    final double domeSpread = 46.0;
+    final double domePeakR = 26.0;
+
+    path.lineTo(cx - domeSpread, pillTop);
+
+    // 3. 'g' sary düwmesi üçin ýumşak günbäz
+    path.cubicTo(
+      cx - domeSpread * 0.52, pillTop,
+      cx - domePeakR * 0.92, 0,
+      cx, 0,
+    );
+    path.cubicTo(
+      cx + domePeakR * 0.92, 0,
+      cx + domeSpread * 0.52, pillTop,
+      cx + domeSpread, pillTop,
+    );
+
+    // 4. Sag ýokarky gyra çenli düz çyzyk
+    path.lineTo(w, pillTop);
+
+    // 5. Sag aşaky burça (ekranyň iň düybüne) çenli dik in
+    path.lineTo(w, h);
+
+    // 6. Sol aşaky burça çenli (aşaky giňişligi 100% ak reňk bilen doldur, aşakdan hiç zat görünmesin)
+    path.lineTo(0, h);
+
+    // 7. Sol ýokarky gyra birikdir
+    path.close();
+
+    // Ýokary tarap ýumşak kölege
+    canvas.drawShadow(path, shadowColor, 12.0, true);
+    canvas.drawShadow(path, const Color(0x0C0B132B), 4.0, true);
+
+    // Arassa ak reňk bilen doldur (aşakdaky kontentler asla görünmez)
+    final Paint fillPaint = Paint()
+      ..color = fillColor
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(path, fillPaint);
+
+    // Ýokarky çyzyk üçin inçe we arassa gyra
+    final Path topBorderPath = Path()
+      ..moveTo(0, pillTop)
+      ..lineTo(cx - domeSpread, pillTop)
+      ..cubicTo(
+        cx - domeSpread * 0.52, pillTop,
+        cx - domePeakR * 0.92, 0,
+        cx, 0,
+      )
+      ..cubicTo(
+        cx + domePeakR * 0.92, 0,
+        cx + domeSpread * 0.52, pillTop,
+        cx + domeSpread, pillTop,
+      )
+      ..lineTo(w, pillTop);
+
+    final Paint borderPaint = Paint()
+      ..color = const Color(0xFFF1F1F4)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    canvas.drawPath(topBorderPath, borderPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 

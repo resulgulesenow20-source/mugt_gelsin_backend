@@ -32,6 +32,10 @@ class RestaurantGrid extends StatelessWidget {
         return 0;
       });
 
+    final screenWidth = MediaQuery.of(context).size.width;
+    // Görsel 3 tık büyük (90 -> 105), küçük ekranlarda taşmayı önlemek için dinamik
+    final double imgHeight = screenWidth < 380 ? 99 : 105;
+
     return GridView.builder(
       shrinkWrap: shrinkWrap,
       physics: physics,
@@ -48,7 +52,9 @@ class RestaurantGrid extends StatelessWidget {
           res: sortedRestaurants[index],
           campaigns: campaigns,
           isCompact: true,
-          imageHeight: 90,
+          imageHeight: imgHeight,
+          detailsPadding: const EdgeInsets.fromLTRB(6, 4, 6, 2),
+          detailsSpacing: 2.5,
         );
       },
     );

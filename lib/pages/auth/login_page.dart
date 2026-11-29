@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mugut_gelsin/pages/auth/register_page.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,7 +22,83 @@ class _LoginPageState extends State<LoginPage> {
   final _codeController = TextEditingController();
   bool _isLoading = false;
   bool _codeSent = false;
-  String _countryCode = "+993"; 
+  final String _countryCode = "+993"; 
+  Timer? _resendTimer;
+  int _resendCountdown = 120;
+  bool _canResend = false;
+
+  @override
+  void dispose() {
+    _resendTimer?.cancel();
+    _phoneController.dispose();
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  void _startResendTimer() {
+    _resendTimer?.cancel();
+    setState(() {
+      _resendCountdown = 120;
+      _canResend = false;
+    });
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_resendCountdown > 1) {
+        if (mounted) {
+          setState(() {
+            _resendCountdown--;
+          });
+        }
+      } else {
+        timer.cancel();
+        if (mounted) {
+          setState(() {
+            _resendCountdown = 0;
+            _canResend = true;
+          });
+        }
+      }
+    });
+  }
+
+  void _resendCode() async {
+    final langProvider = Provider.of<LanguageProvider>(context, listen: false);
+    final authProvider = Provider.of<app_auth.AuthProvider>(context, listen: false);
+
+    setState(() {
+      _isLoading = true;
+      _codeController.clear();
+    });
+
+    String fullPhone = "$_countryCode${_phoneController.text.trim().replaceAll(' ', '')}";
+    await authProvider.verifyPhoneNumber(
+      phoneNumber: fullPhone,
+      onCodeSent: (verificationId) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+          });
+          _startResendTimer();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: const Color(0xFF16A34A),
+              content: Text(langProvider.get('code_sent_msg')),
+            ),
+          );
+        }
+      },
+      onError: (error) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _canResend = true;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(error), backgroundColor: Colors.red),
+          );
+        }
+      },
+    );
+  }
 
   void _login() async {
     final langProvider = Provider.of<LanguageProvider>(context, listen: false);
@@ -41,19 +120,24 @@ class _LoginPageState extends State<LoginPage> {
         await authProvider.verifyPhoneNumber(
           phoneNumber: fullPhone,
           onCodeSent: (verificationId) {
-            setState(() {
-              _codeSent = true;
-              _isLoading = false;
-            });
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(langProvider.get('code_sent_msg'))),
-            );
+            if (mounted) {
+              setState(() {
+                _codeSent = true;
+                _isLoading = false;
+              });
+              _startResendTimer();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(langProvider.get('code_sent_msg'))),
+              );
+            }
           },
           onError: (error) {
-            setState(() => _isLoading = false);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(error), backgroundColor: Colors.red),
-            );
+            if (mounted) {
+              setState(() => _isLoading = false);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(error), backgroundColor: Colors.red),
+              );
+            }
           },
         );
       } else {
@@ -68,16 +152,34 @@ class _LoginPageState extends State<LoginPage> {
             await prefs.setBool('show_notification_prompt_after_auth', true);
           }
         } catch (_) {}
+        SystemChrome.setSystemUIOverlayStyle(
+          const SystemUiOverlayStyle(
+            statusBarColor: Color(0xFF531ABF),
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+            systemNavigationBarColor: Colors.white,
+            systemNavigationBarIconBrightness: Brightness.dark,
+          ),
+        );
         if (mounted) {
+          try {
+            Provider.of<NavigationProvider>(context, listen: false).triggerHomeReset();
+          } catch (_) {}
+
           if (widget.isFromCheckout) {
             Navigator.of(context).pop(true);
           } else {
-            Navigator.of(context).popUntil((route) => route.isFirst);
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            }
           }
         }
       }
     } catch (e) {
       if (mounted) {
+        setState(() {
+          _canResend = true;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
         );
@@ -96,29 +198,52 @@ class _LoginPageState extends State<LoginPage> {
     final langProvider = Provider.of<LanguageProvider>(context);
     
     return Scaffold(
-      backgroundColor: const Color(0xFF1F113D),
-      body: Stack(
-        children: [
-          // Brand Logo Header (Top Half)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: MediaQuery.of(context).size.height * 0.50,
-            child: Container(
-              color: const Color(0xFF2B0F6B),
+      backgroundColor: const Color(0xFF531ABF),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Color(0xFF531ABF),
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+          systemNavigationBarColor: Colors.white,
+          systemNavigationBarIconBrightness: Brightness.dark,
+          systemNavigationBarDividerColor: Colors.white,
+        ),
+        child: Stack(
+          children: [
+            // Brand Logo Header (Top Half)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.of(context).size.height * 0.50,
+              child: Container(
+                color: const Color(0xFF531ABF),
               alignment: const Alignment(0, -0.3),
-              child: RichText(
-                text: TextSpan(
-                  style: GoogleFonts.nunito(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 40,
-                    letterSpacing: -0.8,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    "gelsin",
+                    style: GoogleFonts.nunito(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 42,
+                      letterSpacing: -0.8,
+                      color: const Color(0xFFFFD500),
+                      height: 1.0,
+                    ),
                   ),
-                  children: const [
-                    TextSpan(text: "gelsin", style: TextStyle(color: Color(0xFFFFD500))),
-                  ],
-                ),
+                  const SizedBox(height: 5),
+                  Text(
+                    "seniň üçin",
+                    style: GoogleFonts.plusJakartaSans(
+                      color: Colors.white,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                      height: 1.0,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -322,56 +447,53 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
 
-                    // Demo / Test Girişi Rozeti
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _countryCode = "+993";
-                          _phoneController.text = "62752609";
-                          if (_codeSent) {
-                            _codeController.text = "121212";
-                          }
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        margin: const EdgeInsets.only(top: 14),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2B0F6B).withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFF2B0F6B).withValues(alpha: 0.15)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+
+                    
+                    if (_codeSent) ...[
+                      const SizedBox(height: 16),
+                      if (_canResend)
+                        TextButton.icon(
+                          onPressed: _isLoading ? null : _resendCode,
+                          icon: const Icon(Icons.refresh_rounded, size: 18, color: Color(0xFF531ABF)),
+                          label: Text(
+                            langProvider.selectedLang == 'RU' ? "Отправить код повторно" : "Kody gaýtadan iber",
+                            style: const TextStyle(
+                              fontFamily: 'Nunito',
+                              color: Color(0xFF531ABF),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
+                          ),
+                        )
+                      else
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.touch_app_rounded, size: 14, color: Color(0xFF2B0F6B)),
+                            const Icon(Icons.timer_outlined, size: 16, color: Colors.grey),
                             const SizedBox(width: 6),
-                            RichText(
-                              text: TextSpan(
-                                style: TextStyle(fontFamily: 'Nunito', fontSize: 11.5, color: Colors.grey[700]),
-                                children: [
-                                  TextSpan(
-                                    text: langProvider.selectedLang == 'RU' ? "Тестовый вход: " : "Synag üçin: ",
-                                    style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2B0F6B)),
-                                  ),
-                                  const TextSpan(text: "+993 62 752609 "),
-                                  TextSpan(
-                                    text: langProvider.selectedLang == 'RU' ? "• Код: 121212" : "• Kod: 121212",
-                                    style: const TextStyle(fontWeight: FontWeight.w600),
-                                  ),
-                                ],
+                            Text(
+                              langProvider.selectedLang == 'RU'
+                                  ? "Повторить через: ${(_resendCountdown ~/ 60).toString().padLeft(2, '0')}:${(_resendCountdown % 60).toString().padLeft(2, '0')}"
+                                  : "Gaýtadan ibermek: ${(_resendCountdown ~/ 60).toString().padLeft(2, '0')}:${(_resendCountdown % 60).toString().padLeft(2, '0')}",
+                              style: TextStyle(
+                                fontFamily: 'Nunito',
+                                color: Colors.grey[600],
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ),
-                    
-                    if (_codeSent) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 8),
                       TextButton(
-                        onPressed: () => setState(() => _codeSent = false),
+                        onPressed: () {
+                          _resendTimer?.cancel();
+                          setState(() {
+                            _codeSent = false;
+                            _canResend = false;
+                            _codeController.clear();
+                          });
+                        },
                         child: Text(
                           langProvider.selectedLang == 'RU' ? "Изменить номер телефона" : "Telefon belgisini üýtget", 
                           style: TextStyle(
@@ -430,7 +552,7 @@ class _LoginPageState extends State<LoginPage> {
                               TextSpan(text: langProvider.selectedLang == 'RU' ? "Нет аккаунта? " : "Hasabyňyz ýokmy? "),
                               TextSpan(
                                 text: langProvider.selectedLang == 'RU' ? "Зарегистрироваться" : "Hasap açyň",
-                                style: const TextStyle(color: Color(0xFF2E1A47), fontWeight: FontWeight.bold),
+                                style: const TextStyle(color: Color(0xFF531ABF), fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
@@ -444,6 +566,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

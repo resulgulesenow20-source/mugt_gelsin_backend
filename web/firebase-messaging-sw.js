@@ -26,9 +26,9 @@ messaging.onBackgroundMessage(function(payload) {
     badge: 'icons/Icon-192.png',
     tag: notifId,
     renotify: true,
-    requireInteraction: true,
+    requireInteraction: false,
     sound: 'order_ringtone.wav',
-    vibrate: [500, 200, 500, 200, 800, 300, 1000],
+    vibrate: [120, 80, 120],
     data: {
       url: self.location.origin
     }

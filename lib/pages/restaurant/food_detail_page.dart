@@ -132,6 +132,9 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
       for (final doc in menuDocs) {
         final data = doc.data() as Map<String, dynamic>;
         if (data['deleted'] == true) continue;
+        if (data['isAvailable'] == false || data['inStock'] == false || data['stock'] == 0) continue;
+        final statusStr = (data['status'] ?? '').toString().toLowerCase();
+        if (statusStr == 'closed' || statusStr == 'kapali' || statusStr == 'yapyk') continue;
         final foodId = doc.id;
         final foodName = (data['name'] ?? data['İsim'] ?? '').toString();
         if (foodId == widget.food.id || foodName.toLowerCase().trim() == widget.food.name.toLowerCase().trim()) continue;
@@ -301,6 +304,21 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
           content: Text(lang.get('shop_closed_warning').isNotEmpty
               ? lang.get('shop_closed_warning')
               : (isRu ? "Этот ресторан сейчас закрыт." : "Bu restoran häzir ýapyk.")),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (!widget.food.isAvailable || !widget.food.inStock) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isRu
+                ? "Этот товар временно закончился."
+                : (lang.selectedLang == 'TR' ? "Bu ürün stokta tükenmiştir." : "Bu haryt wagtlaýynça gutardy."),
+          ),
           backgroundColor: AppColors.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -956,23 +974,30 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
       ),
 
       // 🛒 5. Modern Sticky Bottom Bar (Stepper + Sepete Ekle Butonu)
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 10,
-              offset: const Offset(0, -3),
+      bottomNavigationBar: Builder(
+        builder: (context) {
+          final mq = MediaQuery.of(context);
+          final double systemBottom = [
+            mq.padding.bottom,
+            mq.viewPadding.bottom,
+          ].fold<double>(0.0, (prev, elem) => elem > prev ? elem : prev);
+          final double bottomPad = systemBottom > 0 ? (systemBottom + 26.0) : 44.0;
+
+          return Container(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPad),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 10,
+                  offset: const Offset(0, -3),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            children: [
-              // Sol: Adet Seçici [- 1 +]
+            child: Row(
+              children: [
+                // Sol: Adet Seçici [- 1 +]
               Container(
                 height: 48,
                 decoration: BoxDecoration(
@@ -1025,7 +1050,9 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                   child: ElevatedButton(
                     onPressed: () => _onAddToCart(quickOrder: false),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.restaurantIsOpen ? const Color(0xFF531ABF) : Colors.grey[400],
+                      backgroundColor: (widget.restaurantIsOpen && widget.food.isAvailable && widget.food.inStock)
+                          ? const Color(0xFF531ABF)
+                          : Colors.grey[400],
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       elevation: 2,
@@ -1034,9 +1061,11 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          widget.restaurantIsOpen
-                              ? (isRu ? "В корзину" : "Sebede goş")
-                              : (isRu ? "Закрыто" : "Ýapyk"),
+                          !widget.restaurantIsOpen
+                              ? (isRu ? "Закрыто" : (lang.selectedLang == 'TR' ? "Kapalı" : "Ýapyk"))
+                              : ((!widget.food.isAvailable || !widget.food.inStock)
+                                  ? (isRu ? "Нет в наличии" : (lang.selectedLang == 'TR' ? "Tükendi" : "Wagtlaýyn ýok"))
+                                  : (isRu ? "В корзину" : (lang.selectedLang == 'TR' ? "Sepete Ekle" : "Sebede goş"))),
                           style: GoogleFonts.nunito(
                             color: Colors.white,
                             fontWeight: FontWeight.w900,
@@ -1066,8 +1095,9 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
               ),
             ],
           ),
-        ),
-      ),
-    );
+        );
+      },
+    ),
+  );
   }
 }

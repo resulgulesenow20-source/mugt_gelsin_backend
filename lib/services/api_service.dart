@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -449,22 +450,40 @@ class ApiService {
              data['rating'] = avg.toStringAsFixed(1);
              data['reviewCount'] = shopRatings.length;
            } else {
-             data['rating'] = (data['rating'] != null && data['rating'].toString() != '0' && data['rating'].toString() != '0.0')
-                 ? data['rating'].toString()
-                 : '0.0';
-             data['reviewCount'] = (data['reviewCount'] as num?)?.toInt() ?? 0;
+             data['rating'] = '0.0';
+             data['reviewCount'] = 0;
            }
 
            return mapFirestoreToRestaurant(data, doc.id);
         }).toList();
 
+        // Tekrarlanan restoranları temizle (aynı isim veya docId çakışmalarını tekilleştir)
+        final Map<String, Restaurant> uniqueRestaurants = {};
+        for (var res in finalRestaurants) {
+          final normName = res.name.toLowerCase().trim();
+          final key = normName.isNotEmpty ? normName : (res.docId ?? res.id);
+          if (!uniqueRestaurants.containsKey(key)) {
+            uniqueRestaurants[key] = res;
+          } else {
+            final bool mergedIsOpen = uniqueRestaurants[key]!.isOpen && res.isOpen;
+            final existingDocId = uniqueRestaurants[key]!.docId ?? uniqueRestaurants[key]!.id;
+            final currentDocId = res.docId ?? res.id;
+            if (existingDocId.startsWith('mugut_') && !currentDocId.startsWith('mugut_')) {
+              uniqueRestaurants[key] = res.copyWith(isOpen: mergedIsOpen);
+            } else {
+              uniqueRestaurants[key] = uniqueRestaurants[key]!.copyWith(isOpen: mergedIsOpen);
+            }
+          }
+        }
+        final deduplicatedRestaurants = uniqueRestaurants.values.toList();
+
         // Açık olan restoranlar önce, kapalı olanlar en altta
-        finalRestaurants.sort((a, b) {
+        deduplicatedRestaurants.sort((a, b) {
           if (a.isOpen && !b.isOpen) return -1;
           if (!a.isOpen && b.isOpen) return 1;
           return 0;
         });
-        return finalRestaurants;
+        return deduplicatedRestaurants;
       }
     } catch (e) {
       debugPrint('ApiService: fetchRestaurants Firestore error: $e');
@@ -473,119 +492,195 @@ class ApiService {
   }
 
   Stream<List<Restaurant>> getRestaurantsStream() {
-    return FirebaseFirestore.instance
-        .collection('Dukkanlar')
-        .snapshots()
-        .asyncMap((shopSnapshot) async {
-          QuerySnapshot menuSnapshot;
-          try {
-            menuSnapshot = await FirebaseFirestore.instance
-                .collection('Menuler')
-                .where('deleted', isEqualTo: false)
-                .get();
-          } catch (e) {
-            menuSnapshot = await FirebaseFirestore.instance
-                .collection('Menuler')
-                .where('deleted', isEqualTo: false)
-                .get(const GetOptions(source: Source.cache));
-          }
+    late StreamController<List<Restaurant>> controller;
+    StreamSubscription? shopsSub;
+    StreamSubscription? menuSub;
+    StreamSubscription? zoneSub;
 
-          QuerySnapshot zoneSnapshot;
-          try {
-            zoneSnapshot = await FirebaseFirestore.instance.collection('Bolgeler').get();
-          } catch (e) {
-            zoneSnapshot = await FirebaseFirestore.instance.collection('Bolgeler').get(const GetOptions(source: Source.cache));
-          }
+    QuerySnapshot? lastShopSnapshot;
+    QuerySnapshot? lastMenuSnapshot;
+    QuerySnapshot? lastZoneSnapshot;
 
-          Map<String, List<Map<String, dynamic>>> menuMap = {};
-          for (var doc in menuSnapshot.docs) {
-            var data = doc.data() as Map<String, dynamic>;
-            String shopId = data['shop_id']?.toString() ?? '';
-            if (shopId.isNotEmpty) {
-              data['id'] = doc.id;
-              if (!menuMap.containsKey(shopId)) {
-                menuMap[shopId] = [];
+    void updateCombined() {
+      if (controller.isClosed) return;
+      if (lastShopSnapshot == null) return;
+
+      try {
+        final shopDocs = lastShopSnapshot!.docs;
+        final menuDocs = lastMenuSnapshot?.docs ?? [];
+        final zoneDocs = lastZoneSnapshot?.docs ?? [];
+
+        // Menüleri shop_id'ye göre grupla
+        final Map<String, List<Map<String, dynamic>>> menuMap = {};
+        for (var doc in menuDocs) {
+          final data = doc.data() as Map<String, dynamic>;
+          if (data['deleted'] == true) continue;
+          final shopId = data['shop_id']?.toString() ?? '';
+          if (shopId.isNotEmpty) {
+            data['id'] = doc.id;
+            menuMap.putIfAbsent(shopId, () => []).add(data);
+          }
+          final phone = data['phone']?.toString() ?? '';
+          if (phone.isNotEmpty && phone != shopId) {
+            data['id'] = doc.id;
+            menuMap.putIfAbsent(phone, () => []).add(data);
+          }
+          final docId = data['doc_id']?.toString() ?? '';
+          if (docId.isNotEmpty && docId != shopId && docId != phone) {
+            data['id'] = doc.id;
+            menuMap.putIfAbsent(docId, () => []).add(data);
+          }
+        }
+
+        // Bölgeleri shop_id'ye göre grupla
+        final Map<String, List<Map<String, dynamic>>> zoneMap = {};
+        for (var doc in zoneDocs) {
+          final data = doc.data() as Map<String, dynamic>;
+          final shopId = data['shop_id']?.toString() ?? '';
+          if (shopId.isNotEmpty) {
+            data['id'] = doc.id;
+            zoneMap.putIfAbsent(shopId, () => []).add(data);
+          }
+        }
+
+        final streamRestaurants = shopDocs.where((doc) {
+          var data = doc.data() as Map<String, dynamic>;
+          if (data['deleted'] == true) return false;
+          final bType = (data['businessType'] ?? '').toString().toLowerCase();
+          final cType = (data['cuisineType'] ?? '').toString().toLowerCase();
+          final name = (data['restaurantName'] ?? data['name'] ?? '').toString().toLowerCase();
+          final isTaxi = data['isTaxi'] == true || bType == 'taxi' || bType == 'taksi' || cType.contains('taxi') || cType.contains('taksi') || name.contains('taxi') || name.contains('taksi');
+          if (isTaxi) return false;
+          final isWater = data['isWater'] == true ||
+              bType == 'su' ||
+              bType == 'water' ||
+              bType == 'gelsin_su' ||
+              cType == 'su' ||
+              cType == 'water' ||
+              cType == 'suw' ||
+              name.contains('gelsin su') ||
+              name.contains('su paýlaýyş') ||
+              name.contains('suw paýlaýjy') ||
+              doc.id == '+99364550003' ||
+              doc.id == 'store_gelsin_su_official' ||
+              doc.id == 'gelsin_su';
+          if (isWater) return false;
+          if (bType == 'market' || bType == 'bakkal') return false;
+          if (cType.contains('market') || cType.contains('bakkal')) return false;
+          if (name.contains('market') || name.contains('bakkal')) return false;
+          if (doc.id == '+99364527845' || doc.id == '+99364550001' || doc.id == '+99364550002' || doc.id == '+99364550003' || doc.id == 'gelsin_market' || doc.id == 'gelsin_taxi' || doc.id == 'gelsin_su') return false;
+          return true;
+        }).map((doc) {
+          var rawData = doc.data() as Map<String, dynamic>;
+          var data = Map<String, dynamic>.from(rawData);
+          String phone = data['phone']?.toString() ?? '';
+          String mugutId = data['mugut_id']?.toString() ?? doc.id;
+
+          List<Map<String, dynamic>> shopMenus = [];
+          if (menuMap.containsKey(phone) && phone.isNotEmpty) shopMenus.addAll(menuMap[phone]!);
+          if (menuMap.containsKey(mugutId) && mugutId != phone && mugutId.isNotEmpty) shopMenus.addAll(menuMap[mugutId]!);
+          if (menuMap.containsKey(doc.id) && doc.id != mugutId && doc.id != phone) shopMenus.addAll(menuMap[doc.id]!);
+
+          final Map<String, Map<String, dynamic>> combinedMenu = {};
+          if (data['menu'] is List) {
+            for (var m in data['menu']) {
+              if (m is Map) {
+                final mKey = (m['id'] ?? m['name'] ?? '').toString().toLowerCase().trim();
+                if (mKey.isNotEmpty) combinedMenu[mKey] = Map<String, dynamic>.from(m);
               }
-              menuMap[shopId]!.add(data);
+            }
+          } else if (data['Menü'] is List) {
+            for (var m in data['Menü']) {
+              if (m is Map) {
+                final mKey = (m['id'] ?? m['name'] ?? '').toString().toLowerCase().trim();
+                if (mKey.isNotEmpty) combinedMenu[mKey] = Map<String, dynamic>.from(m);
+              }
             }
           }
+          for (var m in shopMenus) {
+            final mKey = (m['id'] ?? m['name'] ?? '').toString().toLowerCase().trim();
+            if (mKey.isNotEmpty) combinedMenu[mKey] = m;
+          }
+          data['menu'] = combinedMenu.values.toList();
 
-          Map<String, List<Map<String, dynamic>>> zoneMap = {};
-          for (var doc in zoneSnapshot.docs) {
-            var data = doc.data() as Map<String, dynamic>;
-            String shopId = data['shop_id']?.toString() ?? '';
-            if (shopId.isNotEmpty) {
-              data['id'] = doc.id;
-              if (!zoneMap.containsKey(shopId)) {
-                zoneMap[shopId] = [];
-              }
-              zoneMap[shopId]!.add(data);
+          List<Map<String, dynamic>> shopZones = [];
+          if (zoneMap.containsKey(phone) && phone.isNotEmpty) shopZones.addAll(zoneMap[phone]!);
+          if (zoneMap.containsKey(mugutId) && mugutId != phone && mugutId.isNotEmpty) shopZones.addAll(zoneMap[mugutId]!);
+          if (zoneMap.containsKey(doc.id) && doc.id != mugutId && doc.id != phone) shopZones.addAll(zoneMap[doc.id]!);
+          data['deliveryZones'] = shopZones;
+
+          return mapFirestoreToRestaurant(data, doc.id);
+        }).toList();
+
+        // Tekrarlanan restoranları temizle (aynı isim veya docId çakışmalarını tekilleştir)
+        final Map<String, Restaurant> uniqueRestaurants = {};
+        for (var res in streamRestaurants) {
+          final normName = res.name.toLowerCase().trim();
+          final key = normName.isNotEmpty ? normName : (res.docId ?? res.id);
+          if (!uniqueRestaurants.containsKey(key)) {
+            uniqueRestaurants[key] = res;
+          } else {
+            final bool mergedIsOpen = uniqueRestaurants[key]!.isOpen && res.isOpen;
+            final existingDocId = uniqueRestaurants[key]!.docId ?? uniqueRestaurants[key]!.id;
+            final currentDocId = res.docId ?? res.id;
+            if (existingDocId.startsWith('mugut_') && !currentDocId.startsWith('mugut_')) {
+              uniqueRestaurants[key] = res.copyWith(isOpen: mergedIsOpen);
+            } else {
+              uniqueRestaurants[key] = uniqueRestaurants[key]!.copyWith(isOpen: mergedIsOpen);
             }
           }
+        }
+        final deduplicatedStream = uniqueRestaurants.values.toList();
 
-          final streamRestaurants = shopSnapshot.docs.where((doc) {
-             var data = doc.data();
-             if (data['deleted'] == true) return false;
-             final bType = (data['businessType'] ?? '').toString().toLowerCase();
-             final cType = (data['cuisineType'] ?? '').toString().toLowerCase();
-             final name = (data['restaurantName'] ?? data['name'] ?? '').toString().toLowerCase();
-             final isTaxi = data['isTaxi'] == true || bType == 'taxi' || bType == 'taksi' || cType.contains('taxi') || cType.contains('taksi') || name.contains('taxi') || name.contains('taksi');
-             if (isTaxi) return false;
-             final isWater = data['isWater'] == true ||
-                 bType == 'su' ||
-                 bType == 'water' ||
-                 bType == 'gelsin_su' ||
-                 cType == 'su' ||
-                 cType == 'water' ||
-                 cType == 'suw' ||
-                 name.contains('gelsin su') ||
-                 name.contains('su paýlaýyş') ||
-                 name.contains('suw paýlaýjy') ||
-                 doc.id == '+99364550003' ||
-                 doc.id == 'store_gelsin_su_official' ||
-                 doc.id == 'gelsin_su';
-             if (isWater) return false;
-             if (bType == 'market' || bType == 'bakkal') return false;
-             if (cType.contains('market') || cType.contains('bakkal')) return false;
-             if (name.contains('market') || name.contains('bakkal')) return false;
-             if (doc.id == '+99364527845' || doc.id == '+99364550001' || doc.id == '+99364550002' || doc.id == '+99364550003' || doc.id == 'gelsin_market' || doc.id == 'gelsin_taxi' || doc.id == 'gelsin_su') return false;
-             return true;
-          }).map((doc) {
-             var rawData = doc.data();
-             var data = Map<String, dynamic>.from(rawData);
-             String phone = data['phone']?.toString() ?? '';
-             String mugutId = data['mugut_id']?.toString() ?? doc.id;
-             
-             List<Map<String, dynamic>> shopMenus = [];
-             if (menuMap.containsKey(phone) && phone.isNotEmpty) shopMenus.addAll(menuMap[phone]!);
-             if (menuMap.containsKey(mugutId) && mugutId != phone && mugutId.isNotEmpty) shopMenus.addAll(menuMap[mugutId]!);
-             if (menuMap.containsKey(doc.id) && doc.id != mugutId && doc.id != phone) shopMenus.addAll(menuMap[doc.id]!);
-             
-             List<dynamic> existingList = [];
-             if (data['menu'] is List) {
-               existingList = List.from(data['menu']);
-             } else if (data['Menü'] is List) {
-               existingList = List.from(data['Menü']);
-             }
-             existingList.addAll(shopMenus);
-             data['menu'] = existingList;
-
-             List<Map<String, dynamic>> shopZones = [];
-             if (zoneMap.containsKey(phone) && phone.isNotEmpty) shopZones.addAll(zoneMap[phone]!);
-             if (zoneMap.containsKey(mugutId) && mugutId != phone && mugutId.isNotEmpty) shopZones.addAll(zoneMap[mugutId]!);
-             if (zoneMap.containsKey(doc.id) && doc.id != mugutId && doc.id != phone) shopZones.addAll(zoneMap[doc.id]!);
-             data['deliveryZones'] = shopZones;
-
-             return mapFirestoreToRestaurant(data, doc.id);
-          }).toList();
-
-          streamRestaurants.sort((a, b) {
-            if (a.isOpen && !b.isOpen) return -1;
-            if (!a.isOpen && b.isOpen) return 1;
-            return 0;
-          });
-          return streamRestaurants;
+        deduplicatedStream.sort((a, b) {
+          if (a.isOpen && !b.isOpen) return -1;
+          if (!a.isOpen && b.isOpen) return 1;
+          return 0;
         });
+
+        _cachedRestaurants = deduplicatedStream;
+        _restaurantsCacheTime = DateTime.now();
+        controller.add(deduplicatedStream);
+      } catch (e) {
+        debugPrint('Error combining restaurant stream: $e');
+      }
+    }
+
+    controller = StreamController<List<Restaurant>>.broadcast(
+      onListen: () {
+        if (_cachedRestaurants != null && _cachedRestaurants!.isNotEmpty) {
+          controller.add(_cachedRestaurants!);
+        }
+
+        shopsSub = FirebaseFirestore.instance.collection('Dukkanlar').snapshots().listen((snap) {
+          lastShopSnapshot = snap;
+          updateCombined();
+        }, onError: (e) {
+          if (!controller.isClosed) controller.addError(e);
+        });
+
+        menuSub = FirebaseFirestore.instance.collection('Menuler').snapshots().listen((snap) {
+          lastMenuSnapshot = snap;
+          updateCombined();
+        }, onError: (e) {
+          debugPrint("Menuler stream error: $e");
+        });
+
+        zoneSub = FirebaseFirestore.instance.collection('Bolgeler').snapshots().listen((snap) {
+          lastZoneSnapshot = snap;
+          updateCombined();
+        }, onError: (e) {
+          debugPrint("Bolgeler stream error: $e");
+        });
+      },
+      onCancel: () {
+        shopsSub?.cancel();
+        menuSub?.cancel();
+        zoneSub?.cancel();
+      },
+    );
+
+    return controller.stream;
   }
 
   Future<bool> placeOrder(Map<String, dynamic> orderData) async {
@@ -706,16 +801,26 @@ class ApiService {
         imageUrl = '$baseUrl/$imageUrl';
     }
 
-    double parsedMinOrder = 50.0;
+    double parsedMinOrder = 0.0;
     if (data['minOrderAmount'] != null) {
-      parsedMinOrder = double.tryParse(data['minOrderAmount'].toString()) ?? 50.0;
+      parsedMinOrder = double.tryParse(data['minOrderAmount'].toString()) ?? 0.0;
+    } else if (data['minOrderValue'] != null) {
+      parsedMinOrder = double.tryParse(data['minOrderValue'].toString()) ?? 0.0;
     } else if (data['Minimum Sipariş Tutarı'] != null) {
-      parsedMinOrder = double.tryParse(data['Minimum Sipariş Tutarı'].toString()) ?? 50.0;
+      parsedMinOrder = double.tryParse(data['Minimum Sipariş Tutarı'].toString()) ?? 0.0;
     }
 
     final String? openingTime = data['openingTime']?.toString() ?? data['acilisSaati']?.toString() ?? data['Açılış Saati']?.toString();
     final String? closingTime = data['closingTime']?.toString() ?? data['kapanisSaati']?.toString() ?? data['Kapanış Saati']?.toString();
-    final bool databaseIsOpen = data['isOpen'] != false;
+    final String statusStr = (data['status'] ?? '').toString().toLowerCase().trim();
+    final bool statusClosed = statusStr == 'closed' || statusStr == 'kapali' || statusStr == 'kapalı' || statusStr == 'yapyk' || statusStr == 'ýapyk';
+    final bool databaseIsOpen = (data['isOpen'] != false &&
+        data['isOpen'] != 'false' &&
+        data['isOpen'] != 0 &&
+        data['isOpen'] != '0' &&
+        data['is_open'] != false &&
+        data['is_open'] != 'false' &&
+        !statusClosed);
     final bool isOpen = _checkIsOpen(openingTime, closingTime, databaseIsOpen);
 
     final double? latitude = (data['latitude'] as num?)?.toDouble() ?? (data['lat'] as num?)?.toDouble();
@@ -779,6 +884,8 @@ class ApiService {
     return Restaurant(
       id: data['id']?.toString() ?? data['mugut_id']?.toString() ?? docId,
       docId: docId,
+      phone: data['phone']?.toString(),
+      mugutId: data['mugut_id']?.toString() ?? docId,
       name: data['restaurantName'] ?? data['name'] ?? data['İsim'] ?? 'Bilinmeyen Restoran',
       imageUrl: imageUrl,
       rating: data['rating']?.toString() ?? '0.0',
@@ -872,14 +979,75 @@ class ApiService {
       debugPrint('ApiService: Fetching active campaigns from Kampanyalar collection...');
       final snapshot = await FirebaseFirestore.instance
           .collection('Kampanyalar')
-          .where('is_app_banner', isEqualTo: true)
-          .where('isActive', isEqualTo: true)
           .get();
           
-      return snapshot.docs.map((doc) => Campaign.fromFirestore(doc)).toList();
+      return snapshot.docs
+          .map((doc) => Campaign.fromFirestore(doc))
+          .where((c) => c.isActive && c.imageUrl != null && c.imageUrl!.isNotEmpty)
+          .toList();
     } catch (e) {
       debugPrint('ApiService: fetchCampaigns error: $e');
-      rethrow;
+      return <Campaign>[];
     }
+  }
+
+  /// Restoran veya marketi ID/isim üzerinden harita teslimat bölgeleriyle (Bolgeler) birlikte çeker
+  Future<Restaurant?> fetchShopOrRestaurant(String? id, {String? name}) async {
+    if ((id == null || id.isEmpty) && (name == null || name.isEmpty)) return null;
+
+    // 1. Önce cachedRestaurants'a bak
+    if (cachedRestaurants != null) {
+      for (var r in cachedRestaurants!) {
+        if ((id != null && (r.id == id || r.docId == id)) ||
+            (name != null && r.name.toLowerCase().trim() == name.toLowerCase().trim())) {
+          return r;
+        }
+      }
+    }
+
+    // 2. Dukkanlar koleksiyonundan çek (Restoran veya Market)
+    try {
+      DocumentSnapshot<Map<String, dynamic>>? shopDoc;
+      if (id != null && id.isNotEmpty) {
+        final doc = await FirebaseFirestore.instance.collection('Dukkanlar').doc(id).get();
+        if (doc.exists) shopDoc = doc;
+      }
+      if (shopDoc == null && id != null && id.isNotEmpty) {
+        final q = await FirebaseFirestore.instance.collection('Dukkanlar').where('mugut_id', isEqualTo: id).limit(1).get();
+        if (q.docs.isNotEmpty) shopDoc = q.docs.first;
+      }
+      if (shopDoc == null && id != null && id.isNotEmpty) {
+        final q = await FirebaseFirestore.instance.collection('Dukkanlar').where('phone', isEqualTo: id).limit(1).get();
+        if (q.docs.isNotEmpty) shopDoc = q.docs.first;
+      }
+      if (shopDoc == null && name != null && name.isNotEmpty) {
+        final q = await FirebaseFirestore.instance.collection('Dukkanlar').where('restaurantName', isEqualTo: name).limit(1).get();
+        if (q.docs.isNotEmpty) shopDoc = q.docs.first;
+      }
+
+      if (shopDoc != null && shopDoc.exists && shopDoc.data() != null) {
+        final data = Map<String, dynamic>.from(shopDoc.data()!);
+        final phone = (data['phone'] ?? '').toString().trim();
+        final mugutId = (data['mugut_id'] ?? '').toString().trim();
+        final docId = shopDoc.id;
+
+        // Bolgeler koleksiyonundan bu dükkana ait bölgeleri çek
+        List<Map<String, dynamic>> zones = [];
+        final zoneIds = {phone, mugutId, docId}..removeWhere((k) => k.isEmpty);
+        for (var sid in zoneIds) {
+          final zSnap = await FirebaseFirestore.instance.collection('Bolgeler').where('shop_id', isEqualTo: sid).get();
+          for (var z in zSnap.docs) {
+            final zd = Map<String, dynamic>.from(z.data());
+            zd['id'] = z.id;
+            zones.add(zd);
+          }
+        }
+        data['deliveryZones'] = zones;
+        return mapFirestoreToRestaurant(data, docId);
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchShopOrRestaurant error: $e');
+    }
+    return null;
   }
 }

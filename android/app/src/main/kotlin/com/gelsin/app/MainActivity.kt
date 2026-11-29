@@ -12,32 +12,50 @@ import io.flutter.embedding.android.FlutterActivity
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            window.statusBarColor = android.graphics.Color.parseColor("#531ABF")
+            window.navigationBarColor = android.graphics.Color.WHITE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.insetsController?.setSystemBarsAppearance(
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            }
+        }
         createOrderNotificationChannel()
     }
 
     private fun createOrderNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channelId = "mugt_order_channel"
-            val channelName = "Täze Sargyt Duýduryşlary"
-            val channelDescription = "Täze sargyt gelende 4 sekuntlyk gaty ses çalar"
+            val notificationManager = getSystemService(NotificationManager::class.java)
+            // Delete legacy loud ringtone channel if present
+            try {
+                notificationManager?.deleteNotificationChannel("mugt_order_channel")
+            } catch (_: Exception) {}
+
+            val channelId = "mugt_order_channel_v2"
+            val channelName = "Sargyt we Bildiriş Duýduryşlary"
+            val channelDescription = "Standart bildiriş we habar sesi"
             val importance = NotificationManager.IMPORTANCE_HIGH
 
-            val soundUri = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${packageName}/raw/order_ringtone")
+            val soundUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
             val audioAttributes = AudioAttributes.Builder()
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                 .build()
 
             val channel = NotificationChannel(channelId, channelName, importance).apply {
                 description = channelDescription
                 setSound(soundUri, audioAttributes)
                 enableVibration(true)
-                vibrationPattern = longArrayOf(0, 500, 200, 500, 200, 800)
+                vibrationPattern = longArrayOf(0, 150, 100, 150)
                 enableLights(true)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             }
 
-            val notificationManager = getSystemService(NotificationManager::class.java)
             notificationManager?.createNotificationChannel(channel)
         }
     }

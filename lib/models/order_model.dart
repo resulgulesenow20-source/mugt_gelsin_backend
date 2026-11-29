@@ -56,6 +56,8 @@ class OrderModel {
   final String? buildingNo;
   final String? floor;
   final String? doorNo;
+  final String? deliveryTime;
+  final double? earnedReward;
 
   OrderModel({
     required this.id,
@@ -79,6 +81,8 @@ class OrderModel {
     this.buildingNo,
     this.floor,
     this.doorNo,
+    this.deliveryTime,
+    this.earnedReward,
   });
 
   factory OrderModel.fromFirestore(Map<String, dynamic> data, String id) {
@@ -106,6 +110,11 @@ class OrderModel {
       buildingNo: data['buildingNo']?.toString(),
       floor: data['floor']?.toString(),
       doorNo: data['doorNo']?.toString(),
+      deliveryTime: data['deliveryTime']?.toString() ??
+          data['delivery_time']?.toString() ??
+          data['estimatedDeliveryTime']?.toString() ??
+          data['gowsurysWagty']?.toString(),
+      earnedReward: (data['earnedReward'] ?? data['walletCashback'] ?? data['mugtGapjykEarned'] ?? 0).toDouble(),
     );
   }
 

@@ -305,31 +305,34 @@ class _LiveSupportPageState extends State<LiveSupportPage>
 
   Widget _buildMessageBubble(
       {required String text, required bool isMe, required String time}) {
-    // Both sides white text
-    const textColor = Colors.white;
-    final timeColor = Colors.white.withValues(alpha: 0.65);
+    const textColor = Color(0xFF111827);
+    final timeColor = const Color(0xFF6B7280);
 
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: 10),
         constraints: BoxConstraints(
             maxWidth: MediaQuery.of(context).size.width * 0.75),
         padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         decoration: BoxDecoration(
-          color: isMe ? AppColors.primary : const Color(0xFF4A2F7C),
+          color: Colors.white,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(20),
-            topRight: const Radius.circular(20),
-            bottomLeft: Radius.circular(isMe ? 20 : 4),
-            bottomRight: Radius.circular(isMe ? 4 : 20),
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(isMe ? 18 : 4),
+            bottomRight: Radius.circular(isMe ? 4 : 18),
+          ),
+          border: Border.all(
+            color: const Color(0xFFE5E7EB),
+            width: 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.07),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 6,
-              offset: const Offset(0, 3),
+              offset: const Offset(0, 2),
             ),
           ],
         ),
@@ -341,14 +344,18 @@ class _LiveSupportPageState extends State<LiveSupportPage>
               style: const TextStyle(
                 color: textColor,
                 fontSize: 15,
-                fontFamily: 'Nunito',
+                fontFamily: 'Inter',
                 fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               time,
-              style: TextStyle(color: timeColor, fontSize: 10),
+              style: TextStyle(
+                color: timeColor,
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
@@ -357,19 +364,21 @@ class _LiveSupportPageState extends State<LiveSupportPage>
   }
 
   Widget _buildInputArea(bool isRu) {
-    // If keyboard is open, viewInsets.bottom > 0, so small padding.
-    // If closed, add padding to clear the wavy bottom nav bar.
-    final bottomPadding = MediaQuery.of(context).viewInsets.bottom > 0 ? 16.0 : 100.0;
+    // Sits right above the bottom nav bar with clean, minimal padding
+    final bottomPadding = MediaQuery.of(context).viewInsets.bottom > 0 ? 8.0 : 8.0;
 
     return Container(
-      padding: EdgeInsets.only(left: 16, right: 16, top: 12, bottom: bottomPadding),
+      padding: EdgeInsets.only(left: 12, right: 12, top: 8, bottom: bottomPadding),
       decoration: BoxDecoration(
         color: Colors.white,
+        border: const Border(
+          top: BorderSide(color: Color(0xFFEEEEEE), width: 1.0),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withValues(alpha: 0.04),
             offset: const Offset(0, -2),
-            blurRadius: 10,
+            blurRadius: 8,
           )
         ],
       ),
@@ -382,31 +391,45 @@ class _LiveSupportPageState extends State<LiveSupportPage>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF5F5F7),
-                  borderRadius: BorderRadius.circular(25),
+                  color: const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
                 ),
                 child: TextField(
                   controller: _messageController,
-                  decoration: const InputDecoration(
-                    hintText: "", // Empty string to hide hint
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 14.5,
+                    color: Color(0xFF111827),
+                  ),
+                  decoration: InputDecoration(
+                    hintText: isRu ? "Напишите сообщение..." : "Hat ýazyň...",
+                    hintStyle: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 13.5,
+                      color: Color(0xFF9CA3AF),
+                    ),
                     border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                   onSubmitted: (_) => _sendMessage(),
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             GestureDetector(
               onTap: _sendMessage,
               child: Container(
-                padding: const EdgeInsets.all(12),
+                width: 42,
+                height: 42,
                 decoration: const BoxDecoration(
                   color: AppColors.primary,
                   shape: BoxShape.circle,
                 ),
-                child:
-                    const Icon(Icons.send, color: Colors.white, size: 20),
+                child: const Center(
+                  child: Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                ),
               ),
             ),
           ],

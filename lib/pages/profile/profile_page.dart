@@ -6,12 +6,12 @@ import 'package:mugut_gelsin/pages/profile/my_addresses_page.dart';
 import 'package:mugut_gelsin/pages/profile/help_support_page.dart';
 import 'package:mugut_gelsin/pages/profile/terms_page.dart';
 import 'package:mugut_gelsin/pages/profile/edit_profile_page.dart';
-import 'package:mugut_gelsin/presentation/common/dialogs/confirmation_dialog.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:mugut_gelsin/providers/notification_provider.dart';
 import 'package:mugut_gelsin/pages/home/notifications_page.dart';
+import 'package:mugut_gelsin/pages/auth/login_page.dart';
 import 'payment_methods_page.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -19,55 +19,59 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF531ABF),
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+    );
     final authProvider = context.watch<app_auth.AuthProvider>();
     final langProvider = context.watch<LanguageProvider>();
     final notifProvider = context.watch<NotificationProvider>();
     final isRu = langProvider.selectedLang == 'RU';
+    final isTr = langProvider.selectedLang == 'TR';
     final double balance = authProvider.walletBalance;
 
+    final bool isLoggedIn = authProvider.isLoggedIn;
     final userData = authProvider.userData;
-    final String rawName = userData?['name']?.toString().trim().isNotEmpty == true
-        ? userData!['name'].toString().trim()
-        : "Resul G.";
-    final String fullName = rawName.split(' ').map((word) {
-      if (word.isEmpty) return word;
-      return word[0].toUpperCase() + (word.length > 1 ? word.substring(1) : '');
-    }).join(' ');
 
-    final String rawPhone = userData?['phone']?.toString().trim().isNotEmpty == true
-        ? userData!['phone'].toString().trim()
-        : "+993 61 234 56 78";
+    final String rawName = (userData?['name'] ?? '').toString().trim();
+    final String fullName = isLoggedIn
+        ? (rawName.isNotEmpty
+            ? rawName.split(' ').map((word) => word.isEmpty ? word : word[0].toUpperCase() + (word.length > 1 ? word.substring(1) : '')).join(' ')
+            : (isRu ? "Пользователь" : (isTr ? "Kullanıcı" : "Ulanyjy")))
+        : (isRu ? "Создать аккаунт" : (isTr ? "Hesap Aç" : "Hasap aç"));
+
+    final String rawPhone = (userData?['phone'] ?? userData?['phoneNumber'] ?? authProvider.phone ?? '').toString().trim();
     String phoneNumber = rawPhone;
     if (rawPhone.startsWith('+993') && rawPhone.length == 12) {
       phoneNumber = "+993 ${rawPhone.substring(4, 6)} ${rawPhone.substring(6, 8)} ${rawPhone.substring(8, 10)} ${rawPhone.substring(10, 12)}";
     }
+    if (!isLoggedIn) {
+      phoneNumber = isRu ? "Нажмите для входа или регистрации" : (isTr ? "Giriş yapmak veya kayıt olmak için dokunun" : "Giriş etmek üçin basyň");
+    }
 
-    final String firstLetter = fullName.isNotEmpty ? fullName[0].toUpperCase() : "R";
+    final String firstLetter = fullName.isNotEmpty ? fullName[0].toUpperCase() : "U";
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF531ABF),
-      body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-        ),
-        child: Column(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF531ABF),
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarDividerColor: Colors.white,
+      ),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF531ABF),
+        body: Column(
           children: [
-            // 1. Üst Buzlu Hissi Veren Orijinal Gelsin Mor Başlık Alanı
+            // 1. Üst Orijinal Gelsin Mor Başlık Alanı (Düz Tek Renk)
             Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFF531ABF),
-                    Color(0xFF3B1488),
-                    Color(0xFF240954),
-                  ],
-                  stops: [0.0, 0.55, 1.0],
-                ),
-              ),
+              color: const Color(0xFF531ABF),
               child: SafeArea(
                 bottom: false,
                 child: Padding(
@@ -77,7 +81,7 @@ class ProfilePage extends StatelessWidget {
                   children: [
                     // gelsin Logo (Ortada Halo ile) ve Bildirim Zili (Sağda)
                     SizedBox(
-                      height: 38,
+                      height: 44,
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
@@ -87,9 +91,10 @@ class ProfilePage extends StatelessWidget {
                               "gelsin",
                               style: GoogleFonts.nunito(
                                 color: const Color(0xFFFFD500),
-                                fontSize: 30,
+                                fontSize: 26,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: -0.5,
+                                height: 1.0,
                               ),
                             ),
                           ),
@@ -142,13 +147,20 @@ class ProfilePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
 
-                    // KULLANICI KARTI: Sarı Avatar 'R' + Resul G. + Telefon
+                    // KULLANICI KARTI: Giriş yapılmışsa Kullanıcı Bilgisi, yapılmamışsa Giriş Butonu
                     GestureDetector(
                       onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const EditProfilePage()),
-                        );
+                        if (isLoggedIn) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const EditProfilePage()),
+                          );
+                        } else {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const LoginPage()),
+                          );
+                        }
                       },
                       behavior: HitTestBehavior.opaque,
                       child: Row(
@@ -169,14 +181,20 @@ class ProfilePage extends StatelessWidget {
                               ],
                             ),
                             child: Center(
-                              child: Text(
-                                firstLetter,
-                                style: GoogleFonts.nunito(
-                                  color: const Color(0xFF1E0A45),
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
+                              child: isLoggedIn
+                                  ? Text(
+                                      firstLetter,
+                                      style: GoogleFonts.nunito(
+                                        color: const Color(0xFF1E0A45),
+                                        fontSize: 26,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.person_rounded,
+                                      color: Color(0xFF1E0A45),
+                                      size: 30,
+                                    ),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -188,16 +206,24 @@ class ProfilePage extends StatelessWidget {
                               children: [
                                 Row(
                                   children: [
-                                    Text(
-                                      fullName,
-                                      style: GoogleFonts.nunito(
-                                        color: Colors.white,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w800,
+                                    Flexible(
+                                      child: Text(
+                                        fullName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.nunito(
+                                          color: Colors.white,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 6),
-                                    const Icon(Icons.edit_rounded, color: Colors.white70, size: 14),
+                                    Icon(
+                                      isLoggedIn ? Icons.edit_rounded : Icons.arrow_forward_ios_rounded,
+                                      color: Colors.white70,
+                                      size: 14,
+                                    ),
                                   ],
                                 ),
                                 const SizedBox(height: 4),
@@ -293,11 +319,11 @@ class ProfilePage extends StatelessWidget {
                       },
                     ),
 
-                    // 7. Ayarlar
+                    // 7. Şertnamalar we Düzgünler
                     _buildModernMenuItem(
-                      icon: Icons.settings_outlined,
+                      icon: Icons.policy_outlined,
                       iconColor: const Color(0xFF5D24C6),
-                      title: isRu ? "Настройки" : (langProvider.selectedLang == 'TR' ? "Ayarlar" : "Sazlamalar"),
+                      title: isRu ? "Условия и правила" : (langProvider.selectedLang == 'TR' ? "Şartnameler ve Kurallar" : "Şertnamalar we Düzgünler"),
                       onTap: () {
                         _showSettingsBottomSheet(context, langProvider);
                       },
@@ -316,14 +342,27 @@ class ProfilePage extends StatelessWidget {
                       onTap: () => _showLanguageDialog(context, langProvider),
                     ),
 
-                    // Çıkış Yap Butonu
-                    _buildModernMenuItem(
-                      icon: Icons.logout_rounded,
-                      iconColor: const Color(0xFFDC2626),
-                      title: isRu ? "Выйти" : (langProvider.selectedLang == 'TR' ? "Çıkış Yap" : "Ulgamdan çyk"),
-                      isDestructive: true,
-                      onTap: () => _showLogoutDialog(context, langProvider),
-                    ),
+                    // Çıkış Yap / Giriş Yap Butonu
+                    if (isLoggedIn)
+                      _buildModernMenuItem(
+                        icon: Icons.logout_rounded,
+                        iconColor: const Color(0xFFDC2626),
+                        title: isRu ? "Выйти" : (langProvider.selectedLang == 'TR' ? "Çıkış Yap" : "Hasapdan çyk"),
+                        isDestructive: true,
+                        onTap: () => _showLogoutDialog(context, langProvider),
+                      )
+                    else
+                      _buildModernMenuItem(
+                        icon: Icons.person_add_rounded,
+                        iconColor: const Color(0xFF531ABF),
+                        title: isRu ? "Создать аккаунт" : (langProvider.selectedLang == 'TR' ? "Hesap Aç" : "Hasap aç"),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const LoginPage()),
+                          );
+                        },
+                      ),
                   ],
                 ),
               ),
@@ -430,7 +469,9 @@ class ProfilePage extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               Text(
-                lang.translate('settings'),
+                lang.selectedLang == 'RU'
+                    ? "Условия и правила"
+                    : (lang.selectedLang == 'TR' ? "Şartnameler ve Kurallar" : "Şertnamalar we Düzgünler"),
                 style: GoogleFonts.nunito(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 16),
@@ -536,7 +577,36 @@ class ProfilePage extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF3C7).withOpacity(0.4),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        isRu
+                            ? "💡 Заказывайте от 100 TMT и получайте +2.00 TMT в Mugt Gapjyk за каждый заказ!"
+                            : (lang.selectedLang == 'TR'
+                                ? "💡 100 TMT ve üzeri her siparişinizde Mugt Gapjyk'a +2.00 TMT bakiye kazanın!"
+                                : "💡 100 TMT we ýokary her bir sargydyňyzda Mugt Gapjyk-a +2.00 TMT sowgat balans gazanyň!"),
+                        style: GoogleFonts.nunito(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
                 height: 48,
@@ -564,57 +634,327 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  // Dil Değiştirme
+  // Dil Değiştirme (Görsel 4 - Poz Penceresi Tasarımı ile Birebir)
   void _showLanguageDialog(BuildContext context, LanguageProvider langProvider) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(langProvider.translate('select_language'), style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: const Text("Türkmen dili"),
-              leading: Radio<String>(
-                value: 'TM',
-                groupValue: langProvider.selectedLang,
-                onChanged: (val) {
-                  langProvider.setLanguage('TM');
-                  Navigator.pop(context);
-                },
-              ),
+      barrierColor: Colors.transparent, // Kararma yapmaması için tamamen şeffaf
+      builder: (ctx) {
+        final currentLang = langProvider.selectedLang;
+
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.15),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
             ),
-            ListTile(
-              title: const Text("Русский язык"),
-              leading: Radio<String>(
-                value: 'RU',
-                groupValue: langProvider.selectedLang,
-                onChanged: (val) {
-                  langProvider.setLanguage('RU');
-                  Navigator.pop(context);
-                },
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Dil İkonu (Açık mor yuvarlak içinde)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFEDE9FE),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.language_rounded,
+                    color: Color(0xFF5D3EBC),
+                    size: 34,
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Başlık
+                Text(
+                  langProvider.translate('select_language'),
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.nunito(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: const Color(0xFF0F172A),
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                // Açıklama Metni
+                Text(
+                  langProvider.selectedLang == 'RU'
+                      ? "Выберите язык приложения"
+                      : (langProvider.selectedLang == 'TR' ? "Uygulama dilini seçin" : "Programmanyň dilini saýlaň"),
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.nunito(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF475569),
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // 1. Türkmen dili seçeneği
+                _buildLanguageOption(
+                  context: ctx,
+                  langCode: 'TM',
+                  title: 'Türkmen dili',
+                  isSelected: currentLang == 'TM',
+                  onTap: () {
+                    langProvider.setLanguage('TM');
+                    Navigator.pop(ctx);
+                  },
+                ),
+                const SizedBox(height: 10),
+
+                // 2. Русский язык seçeneği
+                _buildLanguageOption(
+                  context: ctx,
+                  langCode: 'RU',
+                  title: 'Русский язык',
+                  isSelected: currentLang == 'RU',
+                  onTap: () {
+                    langProvider.setLanguage('RU');
+                    Navigator.pop(ctx);
+                  },
+                ),
+                const SizedBox(height: 20),
+
+                // Vazgeç / Bes et Butonu (Görsel 4 tarzı OutlinedButton)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      elevation: 0,
+                    ),
+                    child: Text(
+                      langProvider.translate('cancel'),
+                      style: GoogleFonts.nunito(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF475569),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLanguageOption({
+    required BuildContext context,
+    required String langCode,
+    required String title,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFFFAF8FD) : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFFE5E7EB),
+              width: isSelected ? 1.8 : 1.2,
+            ),
+          ),
+          child: Row(
+            children: [
+              // Dil Başlığı
+              Expanded(
+                child: Text(
+                  title,
+                  style: GoogleFonts.nunito(
+                    fontSize: 15.5,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    color: isSelected ? const Color(0xFF5D3EBC) : Colors.black87,
+                  ),
+                ),
+              ),
+
+              // Seçim Göstergesi
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isSelected ? const Color(0xFF5D3EBC) : Colors.transparent,
+                  border: Border.all(
+                    color: isSelected ? const Color(0xFF5D3EBC) : const Color(0xFFCBD5E1),
+                    width: isSelected ? 0 : 1.5,
+                  ),
+                ),
+                child: isSelected
+                    ? const Icon(Icons.check_rounded, color: Colors.white, size: 15)
+                    : null,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  // Çıkış Onayı
+  // Çıkış Onayı (Görsel 4 - Poz Penceresi Tasarımı ile Birebir)
   void _showLogoutDialog(BuildContext context, LanguageProvider langProvider) {
     showDialog(
       context: context,
-      builder: (ctx) => ConfirmationDialog(
-        title: langProvider.translate('logout_confirmation_title'),
-        content: langProvider.translate('logout_confirmation_message'),
-        confirmText: langProvider.translate('logout'),
-        cancelText: langProvider.translate('cancel'),
-        onConfirm: () async {
-          await context.read<app_auth.AuthProvider>().signOut();
-        },
-      ),
+      barrierColor: Colors.transparent, // Kararma yapmaması için tamamen şeffaf
+      builder: (ctx) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.15),
+                  blurRadius: 24,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Çıkış İkonu (Açık kırmızı yuvarlak içinde)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFEE2E2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.logout_rounded,
+                    color: Color(0xFFDC2626),
+                    size: 34,
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Başlık
+                Text(
+                  langProvider.translate('logout_confirm_title'),
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.nunito(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: const Color(0xFF0F172A),
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                // Açıklama Metni
+                Text(
+                  langProvider.translate('logout_confirm_desc'),
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.nunito(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF334155),
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Butonlar (Bes et: Beyaz, Hasapdan çyk: Kırmızı)
+                Row(
+                  children: [
+                    // Bes et (İptal) Butonu (Görsel 4 tarzı)
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          elevation: 0,
+                        ),
+                        child: Text(
+                          langProvider.translate('cancel'),
+                          style: GoogleFonts.nunito(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF475569),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+
+                    // Hasapdan çyk (Onay) Butonu (Görsel 4 tarzı)
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await context.read<app_auth.AuthProvider>().signOut();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  langProvider.selectedLang == 'RU'
+                                      ? "Вы успешно вышли из аккаунта"
+                                      : (langProvider.selectedLang == 'TR' ? "Hesaptan çıkış yapıldı" : "Hasapdan üstünlikli çykyldy"),
+                                  style: GoogleFonts.nunito(fontWeight: FontWeight.bold),
+                                ),
+                                backgroundColor: const Color(0xFF531ABF),
+                                duration: const Duration(seconds: 2),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          elevation: 0,
+                          backgroundColor: const Color(0xFFDC2626),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: Text(
+                          langProvider.translate('logout'),
+                          style: GoogleFonts.nunito(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

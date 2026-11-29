@@ -99,7 +99,12 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
                 ),
               ],
             ),
-            child: const Icon(Icons.motorcycle, color: Colors.black, size: 28),
+            child: Center(
+              child: Image.asset(
+                'assets/images/nav_gelsin_g.png',
+                fit: BoxFit.contain,
+              ),
+            ),
           ),
           const SizedBox(height: 4),
           Text(

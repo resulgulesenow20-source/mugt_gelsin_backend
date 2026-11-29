@@ -39,20 +39,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
         ),
         child: Column(
           children: [
-            // Üst Buzlu Hissi Veren Orijinal Gelsin Mor Başlık Alanı
+            // Üst Orijinal Gelsin Mor Başlık Alanı (Kararma olmadan temiz mor)
             Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFF531ABF),
-                    Color(0xFF3B1488),
-                    Color(0xFF240954),
-                  ],
-                  stops: [0.0, 0.55, 1.0],
-                ),
-              ),
+              color: const Color(0xFF531ABF),
               child: SafeArea(
                 bottom: false,
                 child: Padding(

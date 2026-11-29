@@ -71,6 +71,7 @@ class _HomePageState extends State<HomePage> {
   String _searchQuery = ""; // ✅ Mevcut arama sorgusu
   bool isLoading = true;
   Timer? _searchDebounce; // ✅ Arama geciktirici (performans için)
+  StreamSubscription<List<Restaurant>>? _restaurantSub; // ✅ Canlı restoran durumu dinleyici
   int _lastResetCounter = 0; // ✅ Sıfırlama takibi için
   int _lastAllProductsCounter = 0; // ✅ Tüm yemekler geçiş takibi için
   final ScrollController _scrollController = ScrollController(); // ✅ Yukarı kaydırmak için
@@ -122,7 +123,9 @@ class _HomePageState extends State<HomePage> {
       _searchQuery = "Tüm Ürünler";
       matchedFoods = [];
       for (var res in allRestaurants) {
+        if (!res.isOpen) continue; // Kapalı restoranların ürünlerini vitrine çıkarma
         for (var food in res.menu) {
+          if (!food.isAvailable || !food.inStock) continue; // Stokta olmayanları vitrine çıkarma
           if (_isDrink(food)) continue; // ❌ İçecekleri (pepsi, lipton vb.) tamamen ele, sadece yemekler kalsın!
           matchedFoods.add(FoodWithRestaurant(
             food: food,
@@ -141,6 +144,16 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF531ABF),
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarDividerColor: Colors.white,
+      ),
+    );
     // ⚡ Instant Cache Hydration: Eger restoranlar öň ýüklenen bolsa, garaşdyrman derrew görkez!
     if (ApiService.cachedRestaurants != null && ApiService.cachedRestaurants!.isNotEmpty) {
       allRestaurants = ApiService.cachedRestaurants!.where((r) => !r.isMarket && !r.isWater && !r.isTaxi).toList();
@@ -177,7 +190,9 @@ class _HomePageState extends State<HomePage> {
     cheapestFoods = [];
     campaignFoods = [];
     for (var res in allRestaurants) {
+      if (!res.isOpen) continue; // Kapalı dükkanların ürünleri vitrine çıkmaz
       for (var food in res.menu) {
+        if (!food.isAvailable || !food.inStock) continue; // Stokta biten ürünler vitrine çıkmaz
         if (_isDrink(food)) continue;
         final item = FoodWithRestaurant(
           food: food,
@@ -216,6 +231,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _restaurantSub?.cancel(); // ✅ Canlı stream dinleyicisini temizle
     _searchDebounce?.cancel(); // ✅ Timer'ı temizle
     _scrollController.dispose(); // ✅ Controller'ı temizle
     super.dispose();
@@ -260,8 +276,13 @@ class _HomePageState extends State<HomePage> {
       final slimBannerData = results[4] as List<SlimBannerItem>;
       final flashData = results[5] as FlashDiscountCampaign;
 
+      final filteredCampaigns = campaignsData.where((c) {
+        final p = c.placement.toLowerCase().trim();
+        return p.isEmpty || p == 'restaurants' || p == 'all' || p == 'restoranlar';
+      }).toList();
+
       setState(() {
-        _campaigns = campaignsData;
+        _campaigns = filteredCampaigns;
         _topCategories = topCategoriesData;
         _tickerAnnouncements = tickerData;
         _slimBanners = slimBannerData;
@@ -277,6 +298,28 @@ class _HomePageState extends State<HomePage> {
         if (context.read<NavigationProvider>().homeMode == HomeMode.allProducts) {
           _showAllFoods();
         }
+      });
+
+      // 📡 Canlı Restoran Durumu Dinleyici (Açık/Kapalı anlık güncellenir)
+      _restaurantSub?.cancel();
+      _restaurantSub = apiService.getRestaurantsStream().listen((streamRestaurants) {
+        if (!mounted) return;
+        final validStream = streamRestaurants.where((r) => !r.isMarket && !r.isWater && !r.isTaxi).toList();
+        if (validStream.isNotEmpty) {
+          setState(() {
+            allRestaurants = validStream;
+            _recalculateFoods();
+            if (_searchQuery.isNotEmpty && _searchQuery != "Tüm Ürünler") {
+              _filterRestaurants(_searchQuery);
+            } else if (context.read<NavigationProvider>().homeMode == HomeMode.allProducts) {
+              _showAllFoods();
+            } else {
+              displayedRestaurants = List.from(allRestaurants);
+            }
+          });
+        }
+      }, onError: (e) {
+        debugPrint("Restaurants live stream error: $e");
       });
     } catch (e) {
       debugPrint("HomePage _loadData error: $e");
@@ -383,8 +426,14 @@ class _HomePageState extends State<HomePage> {
     context.watch<AuthProvider>();
     context.watch<AddressProvider>();
 
-    // 🚀 PERFORMANS: Filtrelemeyi build başına yalnızca bir kez hesapla
-    final filteredDisplayedRestaurants = _getRegionFilteredRestaurants(displayedRestaurants);
+    // 🚀 PERFORMANS: Filtrelemeyi build başına yalnızca bir kez hesapla (Açık olanlar başta, kapalı olanlar en sonda)
+    final rawFiltered = _getRegionFilteredRestaurants(displayedRestaurants);
+    final filteredDisplayedRestaurants = List<Restaurant>.from(rawFiltered)
+      ..sort((a, b) {
+        if (a.isOpen && !b.isOpen) return -1;
+        if (!a.isOpen && b.isOpen) return 1;
+        return 0;
+      });
     final filteredAllRestaurants = _getRegionFilteredRestaurants(allRestaurants);
     final validResIds = filteredDisplayedRestaurants.map((e) => e.id).toSet();
     final currentMatchedFoods = matchedFoods.where((f) {
@@ -481,30 +530,22 @@ class _HomePageState extends State<HomePage> {
       });
     }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF531ABF), // Gelsin Orijinal Moru
-      body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-        ),
-        child: Column(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF531ABF),
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarDividerColor: Colors.white,
+      ),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF531ABF), // Gelsin Orijinal Moru
+        body: Column(
           children: [
-                  // 1. ÜST BİRLEŞİK MOR BAŞLIK ALANI (Buzlu Hissi Veren Orijinal Gelsin Mor Gradyanı)
+                  // 1. ÜST BİRLEŞİK MOR BAŞLIK ALANI (Orijinal Gelsin Moru - Düz Tek Renk)
                   Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0xFF531ABF),
-                          Color(0xFF3B1488),
-                          Color(0xFF240954),
-                        ],
-                        stops: [0.0, 0.55, 1.0],
-                      ),
-                    ),
+                    color: const Color(0xFF531ABF),
                     child: SafeArea(
                       bottom: false,
                       child: Padding(
@@ -515,7 +556,7 @@ class _HomePageState extends State<HomePage> {
                           children: [
                             // 1. En üstte: gelsin Logo (Ortada) ve Bildirim Zili (Sağda)
                             SizedBox(
-                              height: 38,
+                              height: 44,
                               child: Stack(
                                 alignment: Alignment.center,
                                 children: [
@@ -525,9 +566,10 @@ class _HomePageState extends State<HomePage> {
                                       "gelsin",
                                       style: GoogleFonts.nunito(
                                         color: const Color(0xFFFFD500),
-                                        fontSize: 30,
+                                        fontSize: 26,
                                         fontWeight: FontWeight.w900,
                                         letterSpacing: -0.5,
+                                        height: 1.0,
                                       ),
                                     ),
                                   ),

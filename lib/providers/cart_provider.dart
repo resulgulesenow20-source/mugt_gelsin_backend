@@ -30,7 +30,7 @@ class CartProvider with ChangeNotifier {
   
   String? _restaurantId;
   String? _restaurantName;
-  double _minOrderAmount = 50.0;
+  double _minOrderAmount = 0.0;
   double _deliveryFee = 0.0;
 
   String? get restaurantId => _restaurantId;
@@ -38,6 +38,22 @@ class CartProvider with ChangeNotifier {
   double get minOrderAmount => _minOrderAmount;
   double get deliveryFee => _deliveryFee;
   List<CartItem> get items => _items.values.toList();
+
+  void setMinOrderAmount(double amount) {
+    if (_minOrderAmount != amount) {
+      _minOrderAmount = amount;
+      _saveToPrefs();
+      notifyListeners();
+    }
+  }
+
+  void setDeliveryFee(double fee) {
+    if (_deliveryFee != fee) {
+      _deliveryFee = fee;
+      _saveToPrefs();
+      notifyListeners();
+    }
+  }
 
   CartProvider() {
     _loadFromPrefs();
@@ -53,7 +69,7 @@ class CartProvider with ChangeNotifier {
         
         _restaurantId = cartData['restaurantId'];
         _restaurantName = cartData['restaurantName'];
-        _minOrderAmount = cartData['minOrderAmount'] ?? 50.0;
+        _minOrderAmount = (cartData['minOrderAmount'] as num?)?.toDouble() ?? 0.0;
         _deliveryFee = cartData['deliveryFee'] ?? 0.0;
         
         final List<dynamic> itemsList = cartData['items'] ?? [];
@@ -120,7 +136,7 @@ class CartProvider with ChangeNotifier {
     if (_items.isEmpty) {
       _restaurantId = restaurantId;
       _restaurantName = restaurantName;
-      if (minOrderAmount != null) _minOrderAmount = minOrderAmount;
+      _minOrderAmount = minOrderAmount ?? 0.0;
       if (deliveryFee != null) _deliveryFee = deliveryFee;
     } else if (_restaurantId != restaurantId) {
       // Different restaurant - in a strict implementation we might throw here, 
@@ -166,7 +182,7 @@ class CartProvider with ChangeNotifier {
     _items.clear();
     _restaurantId = null;
     _restaurantName = null;
-    _minOrderAmount = 50.0;
+    _minOrderAmount = 0.0;
     _deliveryFee = 0.0;
     AnalyticsService.clearCartState();
     _saveToPrefs();

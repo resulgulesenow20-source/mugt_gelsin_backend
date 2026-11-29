@@ -58,5 +58,16 @@ backend/check_doc.py
 backend/check_doc_v2.py
 backend/list_restaurants.py
 node_modules/
+*.png
+!assets/**/*.png
+!web/**/*.png
+!android/**/*.png
+!ios/**/*.png
+*_test.png
+slice_top.png
+top_crop.png
+generate_store_screens.py
+
+
 /android/build/
 *.pyc
