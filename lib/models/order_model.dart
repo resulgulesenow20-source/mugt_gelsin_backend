@@ -60,6 +60,8 @@ class OrderModel {
   final double? earnedReward;
   final String? cancelReason;
   final String? cancelledBy;
+  final double? latitude;
+  final double? longitude;
 
   OrderModel({
     required this.id,
@@ -87,7 +89,15 @@ class OrderModel {
     this.earnedReward,
     this.cancelReason,
     this.cancelledBy,
+    this.latitude,
+    this.longitude,
   });
+
+  static double? _parseDouble(dynamic val) {
+    if (val == null) return null;
+    if (val is num) return val.toDouble();
+    return double.tryParse(val.toString());
+  }
 
   factory OrderModel.fromFirestore(Map<String, dynamic> data, String id) {
     return OrderModel(
@@ -125,6 +135,8 @@ class OrderModel {
           data['iptalSebabi']?.toString() ??
           data['sebap']?.toString(),
       cancelledBy: data['cancelledBy']?.toString(),
+      latitude: _parseDouble(data['latitude'] ?? data['lat'] ?? (data['location'] is GeoPoint ? (data['location'] as GeoPoint).latitude : null)),
+      longitude: _parseDouble(data['longitude'] ?? data['lng'] ?? data['lon'] ?? (data['location'] is GeoPoint ? (data['location'] as GeoPoint).longitude : null)),
     );
   }
 

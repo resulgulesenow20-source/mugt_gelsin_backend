@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:mugut_gelsin/models/order_model.dart';
 import 'package:mugut_gelsin/providers/order_tracking_provider.dart';
 import 'package:provider/provider.dart';
@@ -24,6 +26,7 @@ class OrderTrackingPage extends StatefulWidget {
 class _OrderTrackingPageState extends State<OrderTrackingPage> {
   bool _dialogShown = false;
   final ScrollController _scrollController = ScrollController();
+  final MapController _mapController = MapController();
   String? _shopDeliveryTime;
   String? _checkedShopId;
 
@@ -93,6 +96,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
 
   @override
   void dispose() {
+    _mapController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -212,7 +216,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                 Expanded(
                   child: Stack(
                     children: [
-                      // 1. 3D Map Banner
+                      // 1. Live Customer Location Map Banner
                       Positioned(
                         top: 0,
                         left: 0,
@@ -221,27 +225,26 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                         child: Stack(
                           children: [
                             Positioned.fill(
-                              child: Image.asset(
-                                'assets/images/delivery_map_banner.png',
-                                fit: BoxFit.cover,
-                              ),
+                              child: _buildCustomerLocationMap(order),
                             ),
                             // Gradient overlay at bottom
                             Positioned(
                               bottom: 0,
                               left: 0,
                               right: 0,
-                              height: 80,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Colors.transparent,
-                                      const Color(0xFFF8F9FB).withOpacity(0.5),
-                                      const Color(0xFFF8F9FB),
-                                    ],
+                              height: 60,
+                              child: IgnorePointer(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.transparent,
+                                        const Color(0xFFF8F9FB).withValues(alpha: 0.35),
+                                        const Color(0xFFF8F9FB),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -456,6 +459,126 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildCustomerLocationMap(OrderModel order) {
+    final double lat = (order.latitude != null && order.latitude != 0.0)
+        ? order.latitude!
+        : 37.95; // Default Ashgabat
+    final double lng = (order.longitude != null && order.longitude != 0.0)
+        ? order.longitude!
+        : 58.38;
+    final position = LatLng(lat, lng);
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: position,
+              initialZoom: 16.0,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
+              ),
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.mugut.gelsin.app',
+                tileDisplay: const TileDisplay.fadeIn(),
+                maxZoom: 19,
+              ),
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: position,
+                    width: 56,
+                    height: 56,
+                    alignment: Alignment.center,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        // Soft halo around house pin
+                        Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF531ABF).withValues(alpha: 0.22),
+                          ),
+                        ),
+                        // Circular card with house icon
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.18),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF531ABF),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.home_rounded,
+                                color: Color(0xFFFFD500),
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        // Re-center button on top right of map
+        Positioned(
+          top: 10,
+          right: 12,
+          child: InkWell(
+            onTap: () {
+              _mapController.move(position, 16.0);
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.92),
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.my_location_rounded,
+                color: Color(0xFF531ABF),
+                size: 18,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
