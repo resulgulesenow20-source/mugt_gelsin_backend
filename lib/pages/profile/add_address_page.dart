@@ -301,6 +301,14 @@ class _AddAddressPageState extends State<AddAddressPage> {
       final langProvider = Provider.of<LanguageProvider>(context, listen: false);
       final isRu = langProvider.isRu;
 
+      double? lat = _latitude;
+      double? lng = _longitude;
+      if (lat == null || lng == null || lat == 0.0) {
+        final def = _getDefaultCityCoords(_selectedCity ?? '');
+        lat = def.latitude;
+        lng = def.longitude;
+      }
+
       final newAddress = Address(
         id: widget.existingAddress?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
         title: _selectedType == 'home' ? (isRu ? 'Дом' : 'Öý') : _selectedType == 'work' ? (isRu ? 'Работа' : 'Iş') : (isRu ? 'Другое' : 'Başga'),
@@ -319,8 +327,8 @@ class _AddAddressPageState extends State<AddAddressPage> {
               ].where((s) => s != null && s.isNotEmpty).join(', '),
         type: _selectedType,
         isDefault: widget.existingAddress?.isDefault ?? false,
-        latitude: _latitude,
-        longitude: _longitude,
+        latitude: lat,
+        longitude: lng,
       );
 
       setState(() => _isLoading = true);
@@ -818,11 +826,29 @@ class _AddAddressPageState extends State<AddAddressPage> {
     );
   }
 
+  LatLng _getDefaultCityCoords(String city) {
+    final c = city.toLowerCase();
+    if (c.contains('aşgabat') || c.contains('asgabat')) {
+      return const LatLng(37.96, 58.32);
+    } else if (c.contains('türkmenbaşy') || c.contains('turkmenbasy') || c.contains('awaza')) {
+      return const LatLng(40.02, 52.96);
+    } else if (c.contains('mary')) {
+      return const LatLng(37.60, 61.83);
+    } else if (c.contains('türkmenabat') || c.contains('turkmenabat')) {
+      return const LatLng(39.07, 63.58);
+    } else if (c.contains('daşoguz') || c.contains('dasoguz')) {
+      return const LatLng(41.83, 59.96);
+    } else if (c.contains('änew') || c.contains('anew')) {
+      return const LatLng(37.89, 58.53);
+    }
+    return const LatLng(39.51, 54.36); // Default: Balkanabat
+  }
+
   Widget _buildMapSelector(LanguageProvider lang) {
     final bool hasLocation = _latitude != null && _longitude != null;
     final LatLng mapCenter = hasLocation
         ? LatLng(_latitude!, _longitude!)
-        : const LatLng(37.96, 58.32); // Default: Aşgabat
+        : _getDefaultCityCoords(_selectedCity ?? '');
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),

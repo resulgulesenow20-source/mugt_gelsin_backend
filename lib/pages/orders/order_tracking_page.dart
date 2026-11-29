@@ -11,6 +11,8 @@ import 'package:mugut_gelsin/pages/orders/widgets/premium_review_dialog.dart';
 import 'package:mugut_gelsin/pages/profile/live_support_page.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/services/analytics_service.dart';
+import 'package:mugut_gelsin/providers/address_provider.dart';
+import 'package:mugut_gelsin/pages/profile/location_picker_page.dart';
 import 'package:intl/intl.dart';
 
 class OrderTrackingPage extends StatefulWidget {
@@ -27,6 +29,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
   bool _dialogShown = false;
   final ScrollController _scrollController = ScrollController();
   final MapController _mapController = MapController();
+  LatLng? _lastMapPosition;
   String? _shopDeliveryTime;
   String? _checkedShopId;
 
@@ -121,6 +124,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
   @override
   Widget build(BuildContext context) {
     final langProvider = context.watch<LanguageProvider>();
+    final addressProvider = context.watch<AddressProvider>();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -166,7 +170,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                         child: Stack(
                           children: [
                             Positioned.fill(
-                              child: _buildCustomerLocationMap(order),
+                              child: _buildCustomerLocationMap(order, addressProvider),
                             ),
                             // Gradient overlay at bottom
                             Positioned(
@@ -346,7 +350,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                 ],
 
                                 // 3. Teslimat Adresi Kartı (Beyaz Kare)
-                                _buildDeliveryAddressCard(order, langProvider),
+                                _buildDeliveryAddressCard(order, langProvider, addressProvider),
 
                                 const SizedBox(height: 14),
 
@@ -457,19 +461,82 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
     );
   }
 
-  Widget _buildCustomerLocationMap(OrderModel order) {
-    final double lat = (order.latitude != null && order.latitude != 0.0)
-        ? order.latitude!
-        : 37.95; // Default Ashgabat
-    final double lng = (order.longitude != null && order.longitude != 0.0)
-        ? order.longitude!
-        : 58.38;
-    final position = LatLng(lat, lng);
+  LatLng _getDefaultCityCoords(String city) {
+    final c = city.toLowerCase();
+    if (c.contains('aşgabat') || c.contains('asgabat')) {
+      return const LatLng(37.96, 58.32);
+    } else if (c.contains('türkmenbaşy') || c.contains('turkmenbasy') || c.contains('awaza')) {
+      return const LatLng(40.02, 52.96);
+    } else if (c.contains('mary')) {
+      return const LatLng(37.60, 61.83);
+    } else if (c.contains('türkmenabat') || c.contains('turkmenabat')) {
+      return const LatLng(39.07, 63.58);
+    } else if (c.contains('daşoguz') || c.contains('dasoguz')) {
+      return const LatLng(41.83, 59.96);
+    } else if (c.contains('änew') || c.contains('anew')) {
+      return const LatLng(37.89, 58.53);
+    }
+    return const LatLng(39.51, 54.36); // Default: Balkanabat
+  }
+
+  LatLng _resolveOrderCoordinates(OrderModel order, AddressProvider addressProvider) {
+    // 1. Order coordinates if valid (> 0)
+    if (order.latitude != null && order.latitude != 0.0 &&
+        order.longitude != null && order.longitude != 0.0) {
+      return LatLng(order.latitude!, order.longitude!);
+    }
+
+    // 2. Check user's saved addresses for matching address
+    for (final addr in addressProvider.addresses) {
+      if (addr.latitude != null && addr.latitude != 0.0 &&
+          addr.longitude != null && addr.longitude != 0.0) {
+        if (order.deliveryAddress.isNotEmpty &&
+            (addr.fullAddress.toLowerCase().contains(order.deliveryAddress.toLowerCase()) ||
+             order.deliveryAddress.toLowerCase().contains(addr.fullAddress.toLowerCase()))) {
+          return LatLng(addr.latitude!, addr.longitude!);
+        }
+        if (order.street != null && order.street!.isNotEmpty &&
+            addr.street.isNotEmpty &&
+            addr.street.toLowerCase() == order.street!.toLowerCase()) {
+          return LatLng(addr.latitude!, addr.longitude!);
+        }
+      }
+    }
+
+    // 3. Fallback to default address if it has valid coordinates
+    final defaultAddr = addressProvider.defaultAddress;
+    if (defaultAddr != null && defaultAddr.latitude != null && defaultAddr.latitude != 0.0 &&
+        defaultAddr.longitude != null && defaultAddr.longitude != 0.0) {
+      return LatLng(defaultAddr.latitude!, defaultAddr.longitude!);
+    }
+
+    // 4. Fallback to city detection
+    final combined = "${order.city ?? ''} ${order.district ?? ''} ${order.deliveryAddress}".toLowerCase();
+    return _getDefaultCityCoords(combined);
+  }
+
+  Widget _buildCustomerLocationMap(OrderModel order, AddressProvider addressProvider) {
+    final position = _resolveOrderCoordinates(order, addressProvider);
+
+    // If map position changed or initial position, smoothly move camera
+    if (_lastMapPosition == null ||
+        (_lastMapPosition!.latitude - position.latitude).abs() > 0.0001 ||
+        (_lastMapPosition!.longitude - position.longitude).abs() > 0.0001) {
+      _lastMapPosition = position;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          try {
+            _mapController.move(position, 16.0);
+          } catch (_) {}
+        }
+      });
+    }
 
     return Stack(
       children: [
         Positioned.fill(
           child: FlutterMap(
+            key: ValueKey('map_${order.id}_${position.latitude.toStringAsFixed(4)}_${position.longitude.toStringAsFixed(4)}'),
             mapController: _mapController,
             options: MapOptions(
               initialCenter: position,
@@ -1137,7 +1204,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
     }
   }
 
-  Widget _buildDeliveryAddressCard(OrderModel order, LanguageProvider langProvider) {
+  Widget _buildDeliveryAddressCard(OrderModel order, LanguageProvider langProvider, AddressProvider addressProvider) {
     final isRu = langProvider.selectedLang == 'RU';
     final isTm = langProvider.selectedLang == 'TM';
 
@@ -1162,6 +1229,8 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
     if (order.doorNo != null && order.doorNo!.isNotEmpty) {
       extraDetails.add("${isRu ? 'Кв' : (isTm ? 'Gapy' : 'Kapı')}: ${order.doorNo}");
     }
+
+    final bool canEdit = order.status != OrderStatus.delivered && order.status != OrderStatus.cancelled;
 
     return Container(
       width: double.infinity,
@@ -1203,6 +1272,33 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   ),
                 ),
               ),
+              if (canEdit)
+                InkWell(
+                  onTap: () => _showChangeAddressBottomSheet(context, order, langProvider, addressProvider),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF5D3EBC).withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.edit_location_alt_rounded, size: 14, color: Color(0xFF5D3EBC)),
+                        const SizedBox(width: 4),
+                        Text(
+                          isRu ? "Изменить" : (isTm ? "Üýtget" : "Değiştir"),
+                          style: GoogleFonts.nunito(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF5D3EBC),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1257,6 +1353,347 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
         ],
       ),
     );
+  }
+
+  void _showChangeAddressBottomSheet(
+    BuildContext context,
+    OrderModel order,
+    LanguageProvider langProvider,
+    AddressProvider addressProvider,
+  ) {
+    final isRu = langProvider.selectedLang == 'RU';
+    final isTm = langProvider.selectedLang == 'TM';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.75,
+          ),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.only(
+            top: 20,
+            left: 20,
+            right: 20,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF5D3EBC).withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.edit_location_alt_rounded, color: Color(0xFF5D3EBC), size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isRu ? "Изменить адрес доставки" : (isTm ? "Gowşuryş salgysyny üýtget" : "Teslimat Adresini Değiştir"),
+                          style: GoogleFonts.nunito(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1E0A45),
+                          ),
+                        ),
+                        Text(
+                          isRu ? "Выберите адрес или укажите точку на карте" : (isTm ? "Salgy saýlaň ýa-da kartadan nokady belläň" : "Adres seçin veya haritadan işaretleyin"),
+                          style: GoogleFonts.nunito(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF6B7280),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Divider(height: 1, color: Color(0xFFE5E7EB)),
+              const SizedBox(height: 12),
+
+              // Kartadan saýla duwmesi
+              InkWell(
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  final LatLng currentPos = _resolveOrderCoordinates(order, addressProvider);
+                  final result = await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => LocationPickerPage(initialLocation: currentPos),
+                    ),
+                  );
+
+                  if (result != null && result is Map<String, dynamic>) {
+                    final double lat = (result['lat'] as num).toDouble();
+                    final double lng = (result['lng'] as num).toDouble();
+                    final String street = result['street'] ?? '';
+                    final String buildingNo = result['buildingNo'] ?? '';
+                    final String fullAddr = result['address'] ?? result['fullAddress'] ?? (street.isNotEmpty ? "$street $buildingNo" : "Täze salgy");
+                    final String city = result['city'] ?? order.city ?? 'Balkanabat';
+
+                    await _updateOrderAddressInFirestore(
+                      orderId: order.id,
+                      deliveryAddress: fullAddr,
+                      latitude: lat,
+                      longitude: lng,
+                      city: city,
+                      street: street,
+                      buildingNo: buildingNo,
+                    );
+
+                    if (mounted) {
+                      _mapController.move(LatLng(lat, lng), 16.0);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: const Color(0xFF10B981),
+                          behavior: SnackBarBehavior.floating,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          content: Text(
+                            isRu ? "Адрес доставки успешно обновлен!" : (isTm ? "Gowşuryş salgysy üstünlikli täzelendi!" : "Teslimat adresi güncellendi!"),
+                            style: GoogleFonts.nunito(fontWeight: FontWeight.w600, color: Colors.white),
+                          ),
+                        ),
+                      );
+                    }
+                  }
+                },
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFD500).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFFFD500), width: 1.2),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.map_rounded, color: Color(0xFF5D3EBC), size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          isRu ? "Указать точку на карте" : (isTm ? "Kartadan täze nokat saýla" : "Haritadan yeni nokta seç"),
+                          style: GoogleFonts.nunito(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1E0A45),
+                          ),
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 20),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              Text(
+                isRu ? "Ваши сохраненные адреса" : (isTm ? "Ýazga alnan salgylaryňyz" : "Kayıtlı Adresleriniz"),
+                style: GoogleFonts.nunito(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF6B7280),
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              Flexible(
+                child: addressProvider.addresses.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Center(
+                          child: Text(
+                            isRu ? "Сохраненных адресов пока нет" : (isTm ? "Ýazga alnan salgy ýok" : "Kayıtlı adres yok"),
+                            style: GoogleFonts.nunito(fontSize: 13, color: Colors.grey),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: addressProvider.addresses.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final addr = addressProvider.addresses[index];
+                          final isCurrent = order.deliveryAddress.isNotEmpty &&
+                              (addr.fullAddress.contains(order.deliveryAddress) || order.deliveryAddress.contains(addr.fullAddress));
+
+                          return InkWell(
+                            onTap: () async {
+                              Navigator.pop(sheetContext);
+                              final double lat = (addr.latitude != null && addr.latitude != 0.0)
+                                  ? addr.latitude!
+                                  : _getDefaultCityCoords(addr.city).latitude;
+                              final double lng = (addr.longitude != null && addr.longitude != 0.0)
+                                  ? addr.longitude!
+                                  : _getDefaultCityCoords(addr.city).longitude;
+
+                              await _updateOrderAddressInFirestore(
+                                orderId: order.id,
+                                deliveryAddress: addr.fullAddress,
+                                latitude: lat,
+                                longitude: lng,
+                                city: addr.city,
+                                district: addr.district,
+                                street: addr.street,
+                                buildingNo: addr.buildingNo,
+                                floor: addr.floor,
+                                doorNo: addr.doorNo,
+                              );
+
+                              if (mounted) {
+                                _mapController.move(LatLng(lat, lng), 16.0);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: const Color(0xFF10B981),
+                                    behavior: SnackBarBehavior.floating,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    content: Text(
+                                      isRu ? "Адрес доставки успешно обновлен!" : (isTm ? "Gowşuryş salgysy üstünlikli täzelendi!" : "Teslimat adresi güncellendi!"),
+                                      style: GoogleFonts.nunito(fontWeight: FontWeight.w600, color: Colors.white),
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: isCurrent ? const Color(0xFF5D3EBC).withValues(alpha: 0.06) : const Color(0xFFF9FAFB),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isCurrent ? const Color(0xFF5D3EBC) : const Color(0xFFE5E7EB),
+                                  width: isCurrent ? 1.5 : 1.0,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: isCurrent ? const Color(0xFF5D3EBC) : Colors.grey.shade200,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      addr.type == 'home' ? Icons.home_rounded : (addr.type == 'work' ? Icons.work_rounded : Icons.location_on_rounded),
+                                      size: 16,
+                                      color: isCurrent ? Colors.white : Colors.grey.shade700,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          addr.title,
+                                          style: GoogleFonts.nunito(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 13.5,
+                                            color: const Color(0xFF1E0A45),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          addr.fullAddress,
+                                          style: GoogleFonts.nunito(
+                                            fontWeight: FontWeight.w500,
+                                            fontSize: 12,
+                                            color: const Color(0xFF6B7280),
+                                          ),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (isCurrent)
+                                    const Icon(Icons.check_circle_rounded, color: Color(0xFF5D3EBC), size: 20),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _updateOrderAddressInFirestore({
+    required String orderId,
+    required String deliveryAddress,
+    required double latitude,
+    required double longitude,
+    String? city,
+    String? district,
+    String? street,
+    String? buildingNo,
+    String? floor,
+    String? doorNo,
+  }) async {
+    try {
+      final updateData = <String, dynamic>{
+        'deliveryAddress': deliveryAddress,
+        'addressDescription': deliveryAddress,
+        'latitude': latitude,
+        'longitude': longitude,
+      };
+      if (city != null && city.isNotEmpty) updateData['city'] = city;
+      if (district != null && district.isNotEmpty) updateData['district'] = district;
+      if (street != null && street.isNotEmpty) {
+        updateData['street'] = street;
+        updateData['koche'] = street;
+      }
+      if (buildingNo != null && buildingNo.isNotEmpty) {
+        updateData['buildingNo'] = buildingNo;
+        updateData['jay'] = buildingNo;
+      }
+      if (floor != null && floor.isNotEmpty) {
+        updateData['floor'] = floor;
+        updateData['kat'] = floor;
+      }
+      if (doorNo != null && doorNo.isNotEmpty) {
+        updateData['doorNo'] = doorNo;
+        updateData['daire'] = doorNo;
+      }
+
+      await FirebaseFirestore.instance
+          .collection('Emirler')
+          .doc(orderId)
+          .update(updateData);
+    } catch (e) {
+      debugPrint("Sipariş adresi güncelleme hatası: $e");
+    }
   }
 
   Widget _buildOrderItemsCard(OrderModel order, LanguageProvider langProvider) {

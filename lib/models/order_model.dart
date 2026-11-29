@@ -53,6 +53,7 @@ class OrderModel {
   final String? note;
   final String? district;
   final String? city;
+  final String? street;
   final String? buildingNo;
   final String? floor;
   final String? doorNo;
@@ -82,6 +83,7 @@ class OrderModel {
     this.note,
     this.district,
     this.city,
+    this.street,
     this.buildingNo,
     this.floor,
     this.doorNo,
@@ -121,6 +123,7 @@ class OrderModel {
       note: data['note'],
       district: data['district']?.toString(),
       city: data['city']?.toString(),
+      street: data['street']?.toString() ?? data['koche']?.toString(),
       buildingNo: data['buildingNo']?.toString(),
       floor: data['floor']?.toString(),
       doorNo: data['doorNo']?.toString(),

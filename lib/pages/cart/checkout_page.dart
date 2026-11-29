@@ -680,8 +680,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
         'daire': address.doorNo,
         'deliveryTime': orderDeliveryTime,
         'estimatedDeliveryTime': orderDeliveryTime,
-        'latitude': address.latitude,
-        'longitude': address.longitude,
+        'latitude': (address.latitude != null && address.latitude != 0.0)
+            ? address.latitude
+            : _getCheckoutCityCoords(address.city).latitude,
+        'longitude': (address.longitude != null && address.longitude != 0.0)
+            ? address.longitude
+            : _getCheckoutCityCoords(address.city).longitude,
         'time': DateTime.now().toLocal().toString().substring(11, 16),
         'timestamp': FieldValue.serverTimestamp(),
         'createdAt': FieldValue.serverTimestamp(),
@@ -2349,4 +2353,23 @@ class _CheckoutPageState extends State<CheckoutPage> {
       ),
     );
   }
+
+  LatLng _getCheckoutCityCoords(String city) {
+    final c = city.toLowerCase();
+    if (c.contains('aşgabat') || c.contains('asgabat')) {
+      return const LatLng(37.96, 58.32);
+    } else if (c.contains('türkmenbaşy') || c.contains('turkmenbasy') || c.contains('awaza')) {
+      return const LatLng(40.02, 52.96);
+    } else if (c.contains('mary')) {
+      return const LatLng(37.60, 61.83);
+    } else if (c.contains('türkmenabat') || c.contains('turkmenabat')) {
+      return const LatLng(39.07, 63.58);
+    } else if (c.contains('daşoguz') || c.contains('dasoguz')) {
+      return const LatLng(41.83, 59.96);
+    } else if (c.contains('änew') || c.contains('anew')) {
+      return const LatLng(37.89, 58.53);
+    }
+    return const LatLng(39.51, 54.36); // Default: Balkanabat
+  }
 }
+
