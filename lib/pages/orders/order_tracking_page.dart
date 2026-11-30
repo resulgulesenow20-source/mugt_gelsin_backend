@@ -1026,6 +1026,61 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
               ),
             ),
           ],
+
+          // Review / Rate button for delivered order
+          if (order.status == OrderStatus.delivered) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF5D3EBC), Color(0xFF4F28D9)],
+                ),
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF5D3EBC).withValues(alpha: 0.3),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      builder: (context) => PremiumReviewDialog(order: order),
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.star_rounded, color: Color(0xFFFFD500), size: 22),
+                        const SizedBox(width: 8),
+                        Text(
+                          order.isRated
+                              ? (isRu ? "Отзыв отправлен (Изменить)" : (isTm ? "Bahalandyryldy (Üýtgetmek)" : "Değerlendirildi (Düzenle)"))
+                              : (isRu ? "Оценить заказ и написать отзыв" : (isTm ? "Sargydy bahalandyrmak we teswir ýazmak" : "Siparişi Değerlendir ve Yorum Yaz")),
+                          style: GoogleFonts.nunito(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 13),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
