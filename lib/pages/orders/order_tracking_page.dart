@@ -1064,8 +1064,8 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                         const SizedBox(width: 8),
                         Text(
                           order.isRated
-                              ? (isRu ? "Отзыв отправлен (Изменить)" : (isTm ? "Bahalandyryldy (Üýtgetmek)" : "Değerlendirildi (Düzenle)"))
-                              : (isRu ? "Оценить заказ и написать отзыв" : (isTm ? "Sargydy bahalandyrmak we teswir ýazmak" : "Siparişi Değerlendir ve Yorum Yaz")),
+                              ? (isRu ? "Отзыв отправлен" : (isTm ? "Bahalandyryldy" : "Değerlendirildi"))
+                              : (isRu ? "Оценить заказ" : (isTm ? "Bahalandyrmak" : "Değerlendir")),
                           style: GoogleFonts.nunito(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,

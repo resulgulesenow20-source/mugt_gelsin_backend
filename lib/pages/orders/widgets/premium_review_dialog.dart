@@ -131,33 +131,24 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            // Gelsin Brand Logo
+                            // Gelsin Brand Logo (orta butondaky g)
                             Container(
                               width: 38,
                               height: 38,
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [Color(0xFF4F28D9), Color(0xFF6D28D9)],
-                                ),
-                                borderRadius: BorderRadius.circular(12),
+                                shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF4F28D9).withValues(alpha: 0.28),
+                                    color: const Color(0xFF5D3EBC).withValues(alpha: 0.3),
                                     blurRadius: 8,
                                     offset: const Offset(0, 2),
                                   ),
                                 ],
                               ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                'g',
-                                style: GoogleFonts.nunito(
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w900,
-                                  color: const Color(0xFFFFD500),
-                                  height: 1.0,
+                              child: ClipOval(
+                                child: Image.asset(
+                                  'assets/images/nav_g_purple_button.png',
+                                  fit: BoxFit.contain,
                                 ),
                               ),
                             ),
@@ -233,11 +224,11 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
 
                         const SizedBox(height: 8),
 
-                        // Title: "Siz nähili gördüňiz?" / "Как все прошло?"
+                        // Title: "Bahalandyryň" / "Оцените заказ"
                         Text(
                           isRu
-                              ? "Как все прошло?"
-                              : (isTm ? "Siz nähili gördüňiz?" : "Nasıl buldunuz?"),
+                              ? "Оцените заказ"
+                              : (isTm ? "Bahalandyryň" : "Değerlendirin"),
                           textAlign: TextAlign.center,
                           style: GoogleFonts.nunito(
                             fontSize: 23,
@@ -250,15 +241,15 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
 
                         const SizedBox(height: 6),
 
-                        // Subtitle: "Siziň pikirleriňiz biz üçin örän gymmatlydyr 💜"
+                        // Subtitle: "Pikiriňizi paýlaşyň 💜"
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: Text(
                             isRu
-                                ? "Ваше мнение очень важно для нас 💜"
+                                ? "Поделитесь мнением 💜"
                                 : (isTm
-                                    ? "Siziň pikirleriňiz biz üçin örän gymmatlydyr 💜"
-                                    : "Görüşleriniz bizim için çok değerlidir 💜"),
+                                    ? "Pikiriňizi paýlaşyň 💜"
+                                    : "Fikrinizi paylaşın 💜"),
                             textAlign: TextAlign.center,
                             style: GoogleFonts.nunito(
                               fontSize: 13,
@@ -343,10 +334,10 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
                                         isDense: true,
                                         contentPadding: EdgeInsets.zero,
                                         hintText: isRu
-                                            ? 'Напишите ваш отзыв...'
+                                            ? 'Напишите отзыв...'
                                             : (isTm
-                                                ? 'Öz pikiriňizi ýazyp bilersiňiz...'
-                                                : 'Görüşlerinizi yazabilirsiniz...'),
+                                                ? 'Pikiriňizi ýazyň...'
+                                                : 'Görüşünüzü yazın...'),
                                         hintStyle: GoogleFonts.nunito(
                                           fontSize: 13.5,
                                           color: const Color(0xFF94A3B8),
@@ -414,17 +405,17 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
                                       children: [
                                         Text(
                                           isRu
-                                              ? "Отправить отзыв"
-                                              : (isTm ? "Ýatda goýmaga iberiň" : "Kaydet ve gönder"),
+                                              ? "Отправить"
+                                              : (isTm ? "Iberiň" : "Gönder"),
                                           style: GoogleFonts.nunito(
                                             fontWeight: FontWeight.w800,
-                                            fontSize: 15.5,
+                                            fontSize: 16,
                                             color: Colors.white,
-                                            letterSpacing: 0.1,
+                                            letterSpacing: 0.2,
                                           ),
                                         ),
                                         const SizedBox(width: 8),
-                                        const Icon(Icons.arrow_forward_rounded, size: 20, color: Colors.white),
+                                        const Icon(Icons.send_rounded, size: 18, color: Colors.white),
                                       ],
                                     ),
                             ),
