@@ -9,6 +9,8 @@ import 'package:mugut_gelsin/pages/orders/widgets/premium_review_dialog.dart';
 import 'package:mugut_gelsin/models/order_model.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/pages/home/widgets/guest_welcome_overlay.dart';
+import 'package:mugut_gelsin/providers/cart_provider.dart';
+import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -76,16 +78,15 @@ class _OrdersPageState extends State<OrdersPage> {
                               ),
                             ),
                           ),
-                        // Ortalanmış Sarı gelsin Logosu
+                        // Ortalanmış Başlık: Sargytlarym / Siparişlerim / Мои заказы
                         Center(
                           child: Text(
-                            "gelsin",
+                            isTr ? "Siparişlerim" : (isRu ? "Мои заказы" : "Sargytlarym"),
                             style: GoogleFonts.nunito(
-                              color: const Color(0xFFFFD500),
-                              fontSize: 26,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.5,
-                              height: 1.0,
+                              color: Colors.white,
+                              fontSize: 18.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
                             ),
                           ),
                         ),
@@ -104,65 +105,13 @@ class _OrdersPageState extends State<OrdersPage> {
                 ),
                 child: Column(
                   children: [
-            // Page Header: Title + Subtitle + Filter Icon
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isTr ? "Siparişlerim" : (isRu ? "Мои заказы" : "Sargytlarym"),
-                          style: GoogleFonts.nunito(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF111827),
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isTr
-                              ? "Tüm siparişlerini tek yerde takip et"
-                              : (isRu ? "Отслеживайте все заказы в одном месте" : "Ähli sargytlaryňyzy bir ýerde yzarlaň"),
-                          style: GoogleFonts.nunito(
-                            fontSize: 13.5,
-                            color: const Color(0xFF6B7280),
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  // Filter Button
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(
-                      Icons.tune_rounded,
-                      color: Color(0xFF1F2937),
-                      size: 22,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
+            const SizedBox(height: 12),
             // Segmented Filter Bar: Tümü | Aktif | Geçmiş
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: _buildSegmentedFilter(isTr, isRu),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // Order List Area
             Expanded(
@@ -656,7 +605,7 @@ class _OrdersPageState extends State<OrdersPage> {
   }
 }
 
-class _OrderCard extends StatelessWidget {
+class _OrderCard extends StatefulWidget {
   final OrderModel order;
   final bool isTr;
   final bool isRu;
@@ -664,286 +613,593 @@ class _OrderCard extends StatelessWidget {
   const _OrderCard({required this.order, required this.isTr, required this.isRu});
 
   @override
+  State<_OrderCard> createState() => _OrderCardState();
+}
+
+class _OrderCardState extends State<_OrderCard> {
+  bool _isFavorite = false;
+
+  void _reorder(BuildContext context, OrderModel order) {
+    final cartProvider = context.read<CartProvider>();
+    final isRu = widget.isRu;
+    final isTr = widget.isTr;
+
+    if (cartProvider.items.isNotEmpty && cartProvider.restaurantId != order.shopId) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(
+            isRu ? "Очистить корзину?" : (isTr ? "Sepet Temizlensin mi?" : "Sebet arassalansynmy?"),
+            style: GoogleFonts.nunito(fontWeight: FontWeight.w800),
+          ),
+          content: Text(
+            isRu
+                ? "В корзине уже есть товары из другого магазина. Заменить их товарами из этого заказа?"
+                : (isTr
+                    ? "Sepetinizde başka bir restorandan ürünler var. Bu siparişle değiştirmek ister misiniz?"
+                    : "Sebetiňizde başga dükandan harytlar bar. Olary bu sargyt bilen çalyşmak isleýärsiňizmi?"),
+            style: GoogleFonts.nunito(fontSize: 14),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(isRu ? "Отмена" : (isTr ? "Vazgeç" : "Ýatyr")),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF5D3EBC),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                cartProvider.clearCart();
+                _addOrderItemsToCart(context, order);
+              },
+              child: Text(
+                isRu ? "Да, заменить" : (isTr ? "Evet, Değiştir" : "Hawa, çalyş"),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      _addOrderItemsToCart(context, order);
+    }
+  }
+
+  void _addOrderItemsToCart(BuildContext context, OrderModel order) {
+    final cartProvider = context.read<CartProvider>();
+    final isRu = widget.isRu;
+    final isTr = widget.isTr;
+
+    for (final item in order.items) {
+      cartProvider.addToCart(
+        Food(
+          id: item.name,
+          name: item.name,
+          description: '',
+          price: item.price,
+          imageUrl: item.imageUrl ?? '',
+          category: '',
+        ),
+        restaurantId: order.shopId,
+        restaurantName: order.shopName,
+        quantity: item.quantity > 0 ? item.quantity : 1,
+        note: item.note,
+      );
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                isRu
+                    ? "Товары добавлены в корзину!"
+                    : (isTr ? "Ürünler sepete eklendi!" : "Harytlar sebete goşuldy!"),
+                style: GoogleFonts.nunito(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        backgroundColor: const Color(0xFF10B981),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final order = widget.order;
+    final isTr = widget.isTr;
+    final isRu = widget.isRu;
+
     final itemsSummary = order.items.isNotEmpty
         ? order.items.map((e) => "${e.quantity}x ${e.name}").join(', ')
         : (isTr ? "Sipariş detayları" : (isRu ? "Детали заказа" : "Sargyt maglumaty"));
 
     final priceStr = "${order.totalPrice.toStringAsFixed(order.totalPrice % 1 == 0 ? 0 : 2)} TMT";
+    final totalItemsCount = order.items.fold<int>(0, (total, item) => total + (item.quantity > 0 ? item.quantity : 1));
 
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => OrderTrackingPage(orderId: order.id)),
-        );
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.035),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => OrderTrackingPage(orderId: order.id)),
+            );
+          },
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFF1F5F9), width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.025),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Row: Avatar + Restaurant & Date + Status Badge + Chevron
-            Row(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Restaurant Logo / Picture
-                _RestaurantAvatar(
-                  shopId: order.shopId,
-                  shopName: order.shopName,
-                  size: 44,
-                  items: order.items,
-                ),
-                const SizedBox(width: 12),
-                // Restaurant Name & Date
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
+                // Top Row: Restaurant Name + Favorite Heart Icon
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Text(
                         order.shopName.isNotEmpty ? order.shopName : "Gelsin",
                         style: GoogleFonts.nunito(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
                           color: const Color(0xFF111827),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          const Icon(Icons.access_time_rounded, size: 12, color: Color(0xFF9CA3AF)),
-                          const SizedBox(width: 4),
-                          Text(
-                            DateFormat('dd MMM yyyy, HH:mm').format(order.timestamp),
-                            style: GoogleFonts.nunito(
-                              fontSize: 11.5,
-                              color: const Color(0xFF6B7280),
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                // Status Badge
-                _buildStatusBadge(),
-                const SizedBox(width: 6),
-                const Icon(Icons.chevron_right_rounded, color: Color(0xFF9CA3AF), size: 20),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-            const Divider(height: 1, thickness: 0.8, color: Color(0xFFF3F4F6)),
-            const SizedBox(height: 10),
-
-            // Bottom Row: Items Summary + Total Price
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    itemsSummary,
-                    style: GoogleFonts.nunito(
-                      fontSize: 12.5,
-                      color: const Color(0xFF4B5563),
-                      fontWeight: FontWeight.w400,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  priceStr,
-                  style: GoogleFonts.nunito(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xFF3D1B87),
-                  ),
-                ),
-              ],
-            ),
-            if (order.status == OrderStatus.cancelled && order.cancelReason != null && order.cancelReason!.trim().isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFFECACA), width: 0.8),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline_rounded, color: Color(0xFFDC2626), size: 14),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        "${isRu ? 'Причина:' : (isTr ? 'İptal Nedeni:' : 'Sebäp:')} ${order.cancelReason!}",
-                        style: GoogleFonts.nunito(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF991B1B),
+                    const SizedBox(width: 8),
+                    // Favorite Heart Button
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _isFavorite = !_isFavorite;
+                        });
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              _isFavorite
+                                  ? (isRu ? "Добавлено в избранное ❤️" : (isTr ? "Favorilere eklendi ❤️" : "Halanýanlara goşuldy ❤️"))
+                                  : (isRu ? "Удалено из избранного" : (isTr ? "Favorilerden çıkarıldı" : "Halanýanlardan aýryldy")),
+                              style: GoogleFonts.nunito(fontWeight: FontWeight.w700),
+                            ),
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            duration: const Duration(milliseconds: 1500),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _isFavorite ? const Color(0xFFFEE2E2) : const Color(0xFFF8FAFC),
+                          border: Border.all(
+                            color: _isFavorite ? const Color(0xFFFCA5A5) : const Color(0xFFE2E8F0),
+                            width: 1,
+                          ),
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        alignment: Alignment.center,
+                        child: Icon(
+                          _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                          size: 19,
+                          color: _isFavorite ? const Color(0xFFEF4444) : const Color(0xFF475569),
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-            if ((order.earnedReward ?? 0) > 0 || order.totalPrice >= 100.0) ...[
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
+
+                const SizedBox(height: 3),
+
+                // Date Row
+                Text(
+                  DateFormat('dd MMM yyyy / HH:mm').format(order.timestamp),
+                  style: GoogleFonts.nunito(
+                    fontSize: 13,
+                    color: const Color(0xFF6B7280),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+
+                const SizedBox(height: 6),
+
+                // Total Price & "Detaylar >" Row
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: isRu ? "Итого: " : (isTr ? "Toplam: " : "Jemi: "),
+                            style: GoogleFonts.nunito(
+                              fontSize: 13.5,
+                              color: const Color(0xFF6B7280),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          TextSpan(
+                            text: priceStr,
+                            style: GoogleFonts.nunito(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF432098),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: Row(
+                    Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 14),
-                        const SizedBox(width: 4),
                         Text(
-                          isRu
-                              ? "+2 TMT Бонус"
-                              : (isTr ? "+2 TMT Hediye" : "+2 TMT Sowgat"),
+                          isRu ? "Детали" : (isTr ? "Detaylar" : "Jikme-jiklikler"),
                           style: GoogleFonts.nunito(
-                            fontSize: 11,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFF92400E),
+                            color: const Color(0xFF5D3EBC),
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: Color(0xFF5D3EBC),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+                ),
+
+                // Status Row with Check/Delivery/Cook Icon
+                _buildStatusRow(order, totalItemsCount, isTr, isRu),
+
+                const SizedBox(height: 12),
+
+                // Action Buttons Row: [ 🔄 Tekrarla ] [ ★ Değerlendir / Takip Et ]
+                Row(
+                  children: [
+                    // Tekrarla / Reorder Button
+                    Expanded(
+                      child: SizedBox(
+                        height: 38,
+                        child: OutlinedButton(
+                          onPressed: () => _reorder(context, order),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFF5D3EBC), width: 1.3),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            backgroundColor: Colors.transparent,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.replay_rounded, size: 16, color: Color(0xFF5D3EBC)),
+                              const SizedBox(width: 6),
+                              Text(
+                                isRu ? "Повторить" : (isTr ? "Tekrarla" : "Gaýtala"),
+                                style: GoogleFonts.nunito(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF5D3EBC),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(width: 10),
+
+                    // Right Button: Değerlendir (if delivered) OR Takip Et (if active)
+                    if (order.status == OrderStatus.delivered) ...[
+                      Expanded(
+                        child: SizedBox(
+                          height: 38,
+                          child: order.isRated
+                              ? Container(
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF5F3FF),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: const Color(0xFFDDD6FE)),
+                                  ),
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      onTap: () {
+                                        showDialog(
+                                          context: context,
+                                          builder: (ctx) => PremiumReviewDialog(order: order),
+                                        );
+                                      },
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          const Icon(Icons.check_circle_rounded, size: 15, color: Color(0xFF5D3EBC)),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            isRu ? "Оценен" : (isTr ? "Değerlendirildi" : "Bahalandyryldy"),
+                                            style: GoogleFonts.nunito(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: const Color(0xFF5D3EBC),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : ElevatedButton(
+                                  onPressed: () {
+                                    showDialog(
+                                      context: context,
+                                      builder: (ctx) => PremiumReviewDialog(order: order),
+                                    );
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF5D3EBC),
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.star_rounded, size: 17, color: Color(0xFFFFD500)),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        isRu ? "Оценить" : (isTr ? "Değerlendir" : "Bahalandyr"),
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ] else ...[
+                      // For active or other statuses: Takip Et
+                      Expanded(
+                        child: SizedBox(
+                          height: 38,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (ctx) => OrderTrackingPage(orderId: order.id)),
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF5D3EBC),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.navigation_rounded, size: 15, color: Colors.white),
+                                const SizedBox(width: 5),
+                                Text(
+                                  isRu ? "Отследить" : (isTr ? "Takip Et" : "Yzarla"),
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // Items summary line
+                Text(
+                  itemsSummary,
+                  style: GoogleFonts.nunito(
+                    fontSize: 12.5,
+                    color: const Color(0xFF64748B),
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+
+                // Cancel reason if cancelled
+                if (order.status == OrderStatus.cancelled && order.cancelReason != null && order.cancelReason!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFFECACA), width: 0.8),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.info_outline_rounded, color: Color(0xFFDC2626), size: 14),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            "${isRu ? 'Причина:' : (isTr ? 'İptal Nedeni:' : 'Sebäp:')} ${order.cancelReason!}",
+                            style: GoogleFonts.nunito(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF991B1B),
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
                   ),
                 ],
-              ),
-            ],
-            if (order.status == OrderStatus.delivered) ...[
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () {
-                        showDialog(
-                          context: context,
-                          builder: (context) => PremiumReviewDialog(order: order),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+
+                // Reward bonus pill
+                if ((order.earnedReward ?? 0) > 0 || order.totalPrice >= 100.0) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF5F3FF),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFDDD6FE)),
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              order.isRated ? Icons.check_circle_rounded : Icons.rate_review_rounded,
-                              size: 15,
-                              color: const Color(0xFF5D3EBC),
-                            ),
-                            const SizedBox(width: 5),
+                            const Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 13),
+                            const SizedBox(width: 4),
                             Text(
-                              order.isRated
-                                  ? (isRu ? "Отзыв отправлен" : (isTr ? "Değerlendirildi" : "Bahalandyryldy"))
-                                  : (isRu ? "Написать отзыв" : (isTr ? "Yorum Yaz" : "Teswir ýaz")),
+                              isRu ? "+2 TMT Бонус" : (isTr ? "+2 TMT Hediye" : "+2 TMT Sowgat"),
                               style: GoogleFonts.nunito(
-                                fontSize: 12,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w800,
-                                color: const Color(0xFF5D3EBC),
+                                color: const Color(0xFF92400E),
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ],
-              ),
-            ],
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildStatusBadge() {
-    Color bg;
-    Color textColor;
-    String label;
-
-    switch (order.status) {
-      case OrderStatus.pending:
-        bg = const Color(0xFFFEF3C7);
-        textColor = const Color(0xFFD97706);
-        label = isTr ? "Alındı" : (isRu ? "Принят" : "Kabul edildi");
-        break;
-      case OrderStatus.preparing:
-        bg = const Color(0xFFFFF7ED);
-        textColor = const Color(0xFFEA580C);
-        label = isTr ? "Hazırlanıyor" : (isRu ? "Готовится" : "Taýýarlanýar");
-        break;
-      case OrderStatus.onWay:
-        bg = const Color(0xFFF0FDF4);
-        textColor = const Color(0xFF16A34A);
-        label = isTr ? "Hazır" : (isRu ? "В пути" : "Ýolda");
-        break;
-      case OrderStatus.delivered:
-        bg = const Color(0xFFF5F3FF);
-        textColor = const Color(0xFF7C3AED);
-        label = isTr ? "Tamamlandı" : (isRu ? "Доставлен" : "Tamamlandy");
-        break;
-      case OrderStatus.cancelled:
-        bg = const Color(0xFFFEF2F2);
-        textColor = const Color(0xFFDC2626);
-        label = isTr ? "İptal Edildi" : (isRu ? "Отменен" : "Ýatyryldy");
-        break;
+  Widget _buildStatusRow(OrderModel order, int itemsCount, bool isTr, bool isRu) {
+    if (order.status == OrderStatus.delivered) {
+      return Row(
+        children: [
+          const Icon(Icons.check_rounded, color: Color(0xFF16A34A), size: 18),
+          const SizedBox(width: 6),
+          Text(
+            isRu
+                ? "$itemsCount ${itemsCount == 1 ? 'товар доставлен' : 'товаров доставлено'}"
+                : (isTr ? "$itemsCount Ürün Teslim Edildi" : "$itemsCount haryt gowşuryldy"),
+            style: GoogleFonts.nunito(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF16A34A),
+            ),
+          ),
+        ],
+      );
+    } else if (order.status == OrderStatus.preparing) {
+      return Row(
+        children: [
+          const Icon(Icons.soup_kitchen_rounded, color: Color(0xFFEA580C), size: 18),
+          const SizedBox(width: 6),
+          Text(
+            isRu ? "Заказ готовится" : (isTr ? "Sipariş Hazırlanıyor" : "Sargyt taýýarlanýar"),
+            style: GoogleFonts.nunito(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFFEA580C),
+            ),
+          ),
+        ],
+      );
+    } else if (order.status == OrderStatus.onWay) {
+      return Row(
+        children: [
+          const Icon(Icons.delivery_dining_rounded, color: Color(0xFF2563EB), size: 20),
+          const SizedBox(width: 6),
+          Text(
+            isRu ? "Курьер в пути" : (isTr ? "Kurye Yolda" : "Kuryer ýolda"),
+            style: GoogleFonts.nunito(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFF2563EB),
+            ),
+          ),
+        ],
+      );
+    } else if (order.status == OrderStatus.pending) {
+      return Row(
+        children: [
+          const Icon(Icons.access_time_filled_rounded, color: Color(0xFFF59E0B), size: 18),
+          const SizedBox(width: 6),
+          Text(
+            isRu ? "Заказ принят" : (isTr ? "Sipariş Alındı" : "Sargyt kabul edildi"),
+            style: GoogleFonts.nunito(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFFF59E0B),
+            ),
+          ),
+        ],
+      );
+    } else {
+      return Row(
+        children: [
+          const Icon(Icons.cancel_rounded, color: Color(0xFFDC2626), size: 18),
+          const SizedBox(width: 6),
+          Text(
+            isRu ? "Заказ отменен" : (isTr ? "Sipariş İptal Edildi" : "Sargyt ýatyryldy"),
+            style: GoogleFonts.nunito(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: const Color(0xFFDC2626),
+            ),
+          ),
+        ],
+      );
     }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        label,
-        style: GoogleFonts.nunito(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          color: textColor,
-        ),
-      ),
-    );
   }
 }
 
