@@ -44,6 +44,11 @@ class WaterStore {
   final String phone;
   final String mugutId;
   final String docId;
+  final bool specialOfferActive;
+  final String? specialOfferText;
+  final double? specialOfferMinAmount;
+  final double? specialOfferDiscount;
+  final String? specialOfferType;
 
   const WaterStore({
     required this.id,
@@ -71,6 +76,11 @@ class WaterStore {
     this.phone = '',
     this.mugutId = '',
     this.docId = '',
+    this.specialOfferActive = false,
+    this.specialOfferText,
+    this.specialOfferMinAmount,
+    this.specialOfferDiscount,
+    this.specialOfferType,
   });
 
   factory WaterStore.fromDukkan(DocumentSnapshot doc) {
@@ -114,6 +124,11 @@ class WaterStore {
     }
 
     final isFree = deliveryFee == 0.0;
+    final specialOfferActive = data['specialOfferActive'] == true;
+    final specialOfferText = (data['specialOfferText'] ?? data['special_offer_text'] ?? '').toString().trim();
+    final specialOfferMinAmount = double.tryParse(data['specialOfferMinAmount']?.toString() ?? data['special_offer_min_amount']?.toString() ?? '') ?? 0.0;
+    final specialOfferDiscount = double.tryParse(data['specialOfferDiscount']?.toString() ?? data['special_offer_discount']?.toString() ?? '') ?? 0.0;
+    final specialOfferType = (data['specialOfferType'] ?? data['special_offer_type'] ?? 'discount').toString();
 
     return WaterStore(
       id: doc.id,
@@ -141,6 +156,11 @@ class WaterStore {
       phone: phone,
       mugutId: mugutId,
       docId: doc.id,
+      specialOfferActive: specialOfferActive,
+      specialOfferText: specialOfferText.isNotEmpty ? specialOfferText : null,
+      specialOfferMinAmount: specialOfferMinAmount,
+      specialOfferDiscount: specialOfferDiscount,
+      specialOfferType: specialOfferType,
     );
   }
 }
@@ -1373,6 +1393,58 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
                     ],
                   ),
 
+                  if (store.specialOfferActive && (store.specialOfferText?.isNotEmpty ?? false)) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [
+                            Color(0xFFFEF3C7),
+                            Color(0xFFFDE68A),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Text('🔥', style: TextStyle(fontSize: 13)),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              store.specialOfferText!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.nunito(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF92400E),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD97706),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              isRu ? 'АКЦИЯ' : (isTr ? 'KAMPANYA' : 'TEKLIP'),
+                              style: GoogleFonts.nunito(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
                   const SizedBox(height: 12),
                   const Divider(height: 1, color: Color(0xFFF1F5F9)),
                   const SizedBox(height: 10),
@@ -2124,6 +2196,36 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
                     color: const Color(0xFF475569),
                   ),
                 ),
+                if (widget.store.specialOfferActive && (widget.store.specialOfferText?.isNotEmpty ?? false)) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Text('🔥', style: TextStyle(fontSize: 12)),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            widget.store.specialOfferText!,
+                            style: GoogleFonts.nunito(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF92400E),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

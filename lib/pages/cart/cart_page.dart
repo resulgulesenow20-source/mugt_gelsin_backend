@@ -516,18 +516,20 @@ class _CartPageState extends State<CartPage> {
     final sameResSuggestions = _getSameRestaurantSuggestions(cartProvider.restaurantId, cartProvider.restaurantName, cartItems);
 
     Restaurant? activeRes;
+    final targetId = cartProvider.restaurantId ?? '';
+    final targetName = cartProvider.restaurantName?.toLowerCase().trim() ?? '';
     try {
       activeRes = _allRestaurants.firstWhere(
-        (r) => r.id == cartProvider.restaurantId || r.docId == cartProvider.restaurantId,
+        (r) =>
+            (targetId.isNotEmpty &&
+                (r.id == targetId ||
+                    r.docId == targetId ||
+                    r.mugutId == targetId ||
+                    r.phone == targetId ||
+                    (r.phone != null && targetId.replaceAll('+', '') == r.phone!.replaceAll('+', '')))) ||
+            (targetName.isNotEmpty && r.name.toLowerCase().trim() == targetName),
       );
     } catch (_) {}
-    if (activeRes == null && cartProvider.restaurantName != null) {
-      try {
-        activeRes = _allRestaurants.firstWhere(
-          (r) => r.name.toLowerCase() == cartProvider.restaurantName!.toLowerCase(),
-        );
-      } catch (_) {}
-    }
 
     // Eğer activeRes bulunamadıysa (örneğin market ise), varsayılan geçerli market nesnesi oluştur
     activeRes ??= Restaurant(
@@ -1490,18 +1492,20 @@ class _CartPageState extends State<CartPage> {
     final double subtotal = cart.totalPrice;
 
     Restaurant? activeRes;
+    final targetId = cart.restaurantId ?? '';
+    final targetName = cart.restaurantName?.toLowerCase().trim() ?? '';
     try {
       activeRes = _allRestaurants.firstWhere(
-        (r) => r.id == cart.restaurantId || r.docId == cart.restaurantId,
+        (r) =>
+            (targetId.isNotEmpty &&
+                (r.id == targetId ||
+                    r.docId == targetId ||
+                    r.mugutId == targetId ||
+                    r.phone == targetId ||
+                    (r.phone != null && targetId.replaceAll('+', '') == r.phone!.replaceAll('+', '')))) ||
+            (targetName.isNotEmpty && r.name.toLowerCase().trim() == targetName),
       );
     } catch (_) {}
-    if (activeRes == null && cart.restaurantName != null) {
-      try {
-        activeRes = _allRestaurants.firstWhere(
-          (r) => r.name.toLowerCase() == cart.restaurantName!.toLowerCase(),
-        );
-      } catch (_) {}
-    }
 
     final addressProvider = Provider.of<AddressProvider>(context, listen: false);
     final defAddr = addressProvider.defaultAddress;

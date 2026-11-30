@@ -82,12 +82,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
         final resList = await ApiService().fetchRestaurants();
         if (resId != null && resId.isNotEmpty) {
           try {
-            found = resList.firstWhere((r) => r.id == resId || r.docId == resId);
+            found = resList.firstWhere((r) =>
+                r.id == resId ||
+                r.docId == resId ||
+                r.mugutId == resId ||
+                r.phone == resId ||
+                (r.phone != null && resId.replaceAll('+', '') == r.phone!.replaceAll('+', '')));
           } catch (_) {}
         }
         if (found == null && resName != null && resName.isNotEmpty) {
           try {
-            found = resList.firstWhere((r) => r.name.toLowerCase() == resName.toLowerCase());
+            found = resList.firstWhere((r) => r.name.toLowerCase().trim() == resName.toLowerCase().trim());
           } catch (_) {}
         }
       }
@@ -97,6 +102,34 @@ class _CheckoutPageState extends State<CheckoutPage> {
     } catch (e) {
       debugPrint("CheckoutPage: error loading restaurant: $e");
     }
+  }
+
+  bool _isFreeDeliveryBySpecialOffer(double subtotal) {
+    if (_restaurant == null || !_restaurant!.specialOfferActive) return false;
+    final minAmount = _restaurant!.parsedSpecialOfferMinAmount;
+    if (subtotal < minAmount) return false;
+
+    final type = (_restaurant!.specialOfferType ?? '').toLowerCase();
+    final text = (_restaurant!.specialOfferText ?? '').toLowerCase();
+    return type == 'free_delivery' ||
+        text.contains('mugt eltip berme') ||
+        text.contains('mugt eltip') ||
+        text.contains('eltip bermek mugt') ||
+        text.contains('бесплатная доставка') ||
+        text.contains('ücretsiz teslimat');
+  }
+
+  bool _isGiftSpecialOffer(double subtotal) {
+    if (_restaurant == null || !_restaurant!.specialOfferActive) return false;
+    final minAmount = _restaurant!.parsedSpecialOfferMinAmount;
+    if (subtotal < minAmount) return false;
+
+    final type = (_restaurant!.specialOfferType ?? '').toLowerCase();
+    final text = (_restaurant!.specialOfferText ?? '').toLowerCase();
+    return type == 'gift' ||
+        text.contains('sowgat') ||
+        text.contains('подарок') ||
+        text.contains('hediye');
   }
 
   double _getRestaurantOfferDiscount(double subtotal) {
@@ -222,8 +255,25 @@ class _CheckoutPageState extends State<CheckoutPage> {
       final apiService = ApiService();
       final campaigns = await apiService.fetchCampaigns();
       
+      final currentShopIds = <String>{
+        if (cart.restaurantId != null) cart.restaurantId!,
+        if (cart.restaurantId != null) cart.restaurantId!.replaceAll('+', ''),
+        if (_restaurant?.id != null) _restaurant!.id,
+        if (_restaurant?.docId != null) _restaurant!.docId!,
+        if (_restaurant?.mugutId != null) _restaurant!.mugutId!,
+        if (_restaurant?.phone != null) _restaurant!.phone!,
+        if (_restaurant?.phone != null) _restaurant!.phone!.replaceAll('+', ''),
+      }..removeWhere((s) => s.isEmpty);
+
       final campaign = campaigns.firstWhere(
-        (c) => c.code?.toUpperCase() == code && (c.shopId == cart.restaurantId || c.shopId.isEmpty),
+        (c) {
+          if (c.code?.toUpperCase() != code) return false;
+          if (c.shopId.isEmpty) return true;
+          final cShopIdClean = c.shopId.replaceAll('+', '').trim();
+          if (currentShopIds.contains(c.shopId) || currentShopIds.contains(cShopIdClean)) return true;
+          if (cart.restaurantName != null && c.title.toLowerCase().contains(cart.restaurantName!.toLowerCase().trim())) return true;
+          return false;
+        },
         orElse: () => throw lang.get('invalid_coupon'),
       );
 
@@ -610,6 +660,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
         orderSummaryText += ", 1x 0.5L Pepsi (1 TMT Kola)";
       }
 
+      final bool hasFreeDeliverySpecialOffer = _isFreeDeliveryBySpecialOffer(cart.totalPrice);
+      final bool hasGiftSpecialOffer = _isGiftSpecialOffer(cart.totalPrice);
+
+      if (hasGiftSpecialOffer && (_restaurant?.specialOfferText?.isNotEmpty ?? false)) {
+        orderSummaryText += ", 🎁 ${_restaurant!.specialOfferText}";
+      }
+
       final double calculatedTotal = (cart.totalPrice + pepsiCost - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
 
       final activeZone = _restaurant?.getActiveZone(
@@ -619,9 +676,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
         userDistrict: address.district,
       ) ?? (_restaurant?.deliveryZones.isNotEmpty == true ? _restaurant!.deliveryZones.first : null);
 
-      final double orderDeliveryFee = (activeZone != null && activeZone.fee > 0)
+      final double baseDeliveryFee = (activeZone != null && activeZone.fee > 0)
           ? activeZone.fee
           : (_restaurant?.deliveryFee ?? cart.deliveryFee);
+
+      final double orderDeliveryFee = (hasFreeDeliverySpecialOffer || (activeReward != null && activeReward.type == 'free_delivery'))
+          ? 0.0
+          : baseDeliveryFee;
 
       final String orderDeliveryTime = (activeZone?.deliveryTime != null && activeZone!.deliveryTime!.trim().isNotEmpty)
           ? activeZone.deliveryTime!.trim()
@@ -646,11 +707,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
         'deliveryFee': orderDeliveryFee,
         'teslimatUcreti': orderDeliveryFee,
         'originalPrice': cart.totalPrice,
+        'hasFreeDeliveryOffer': hasFreeDeliverySpecialOffer,
+        'giftOffer': hasGiftSpecialOffer ? (_restaurant?.specialOfferText ?? '') : null,
         'discountAmount': _discountAmount + luckyDiscount + offerDiscount,
         'couponDiscountAmount': _discountAmount,
         'luckyDiscountAmount': luckyDiscount,
         'restaurantOfferDiscount': offerDiscount,
-        'restaurantOfferTitle': offerDiscount > 0 ? (_restaurant?.specialOfferText ?? '') : null,
+        'restaurantOfferTitle': (offerDiscount > 0 || hasFreeDeliverySpecialOffer || hasGiftSpecialOffer)
+            ? (_restaurant?.specialOfferText ?? '')
+            : null,
         'luckyReward': activeReward != null ? {
           'id': activeReward.id,
           'type': activeReward.type,
@@ -2153,6 +2218,44 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     Text(
                       isRu ? "БЕСПЛАТНО" : "MUGT (0.00 TMT)",
                       style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF06B6D4), fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ],
+              if (_isFreeDeliveryBySpecialOffer(cart.totalPrice)) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        isRu
+                            ? "Доставка (Акция: ${_restaurant?.name ?? ''})"
+                            : "Eltip bermek (Aksiýa: ${_restaurant?.name ?? ''})",
+                        style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF10B981), fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Text(
+                      isRu ? "БЕСПЛАТНО" : "MUGT (0.00 TMT)",
+                      style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF10B981), fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+              ],
+              if (_isGiftSpecialOffer(cart.totalPrice)) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        "🎁 ${isRu ? 'Подарок' : 'Ýörite sowgat'}: ${_restaurant?.specialOfferText ?? ''}",
+                        style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF10B981), fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Text(
+                      isRu ? "ВКЛЮЧЕНО" : "MUGT",
+                      style: GoogleFonts.nunito(fontSize: 13, color: const Color(0xFF10B981), fontWeight: FontWeight.w800),
                     ),
                   ],
                 ),

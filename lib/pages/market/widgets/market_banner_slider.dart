@@ -185,9 +185,17 @@ class _MarketBannerSliderState extends State<MarketBannerSlider> {
           final bool isActive = data['isActive'] == true || data['is_active'] == true || data['isActive'] == 'true' || data['is_active'] == 'aktif';
           final String? img = data['imageUrl'] ?? data['image'] ?? data['image_url'];
           final String placement = (data['placement'] ?? data['target_section'] ?? '').toString().toLowerCase().trim();
+          final String bType = (data['businessType'] ?? data['business_type'] ?? '').toString().toLowerCase().trim();
+          final String shopName = (data['shopName'] ?? data['shop_name'] ?? data['restaurantName'] ?? '').toString().toLowerCase().trim();
+          final bool isMarketPlacement = placement == 'market' || 
+              placement == 'all' || 
+              placement == 'marketler' || 
+              bType == 'market' || 
+              shopName.contains('market');
+          final bool isBannerEligible = isAppBanner || placement == 'market' || bType == 'market';
 
           // Sadece market veya tüm uygulama (all) olan afişleri market vitrinine al
-          if (isActive && isAppBanner && img != null && img.isNotEmpty && (placement == 'market' || placement == 'all')) {
+          if (isActive && isBannerEligible && img != null && img.isNotEmpty && isMarketPlacement) {
             liveItems.add(MarketPromoItem(
               id: doc.id,
               badgeTextTm: '🛒 GELSIN MARKET',

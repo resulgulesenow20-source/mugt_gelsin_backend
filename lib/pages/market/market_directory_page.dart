@@ -905,11 +905,14 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
             },
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Stack(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Stack(
                     children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                   // Store Image with Badge (114x114 tam uyumlu)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(18),
@@ -1169,9 +1172,57 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
             ),
           ],
         ),
-      ),
+        if (store.specialOfferActive && (store.specialOfferText?.isNotEmpty ?? false)) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
+              ),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              children: [
+                const Text('🔥 ', style: TextStyle(fontSize: 13)),
+                Expanded(
+                  child: Text(
+                    store.specialOfferText!,
+                    style: GoogleFonts.nunito(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFFB45309),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFB45309),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    isRu ? 'АКЦИЯ' : 'TEKLIP',
+                    style: GoogleFonts.nunito(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     ),
   ),
+),
+),
 ),
 );
 }

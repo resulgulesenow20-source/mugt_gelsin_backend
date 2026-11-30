@@ -287,8 +287,30 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
             if (phone.isNotEmpty) _marketShopIds.add(phone);
             if (mugutId.isNotEmpty) _marketShopIds.add(mugutId);
 
-            if (_market == null || _market!.name.isEmpty) {
-              _market = ApiService().mapFirestoreToRestaurant(data, doc.id);
+            if (widget.initialMarket != null) {
+              if (doc.id == widget.initialMarket!.id ||
+                  doc.id == widget.initialMarket!.docId ||
+                  (phone.isNotEmpty && phone == widget.initialMarket!.phone) ||
+                  (mugutId.isNotEmpty && mugutId == widget.initialMarket!.mugutId)) {
+                if (mounted) {
+                  setState(() {
+                    _market = ApiService().mapFirestoreToRestaurant(data, doc.id);
+                  });
+                }
+              }
+            } else {
+              final hasOffer = data['specialOfferActive'] == true;
+              final isKnownPrimary = defaultKnownMarketIds.contains(doc.id) ||
+                  defaultKnownMarketIds.contains(phone) ||
+                  defaultKnownMarketIds.contains(mugutId);
+
+              if (_market == null || _market!.name.isEmpty || hasOffer || (isKnownPrimary && !_market!.specialOfferActive)) {
+                if (mounted) {
+                  setState(() {
+                    _market = ApiService().mapFirestoreToRestaurant(data, doc.id);
+                  });
+                }
+              }
             }
           }
         }
@@ -714,6 +736,11 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
                     : CustomScrollView(
                         physics: const BouncingScrollPhysics(),
                         slivers: [
+                          // 🌟 Dükkan Aksiýasy (Özel Teklif Bannerı)
+                          SliverToBoxAdapter(
+                            child: _buildMarketSpecialOfferCard(lang),
+                          ),
+
                           // YAGDAÝ 1: Gözleg işjeň bolsa (Ähli harytlaryň arasyndan gözleýär)
                           if (_searchQuery.isNotEmpty) ...[
                             SliverToBoxAdapter(
@@ -813,6 +840,84 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
           bottomNavigationBar: (cart.items.isNotEmpty && isThisMarketCart)
               ? _buildFloatingCartBar(context, cart)
               : null,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMarketSpecialOfferCard(LanguageProvider lang) {
+    if (_market == null || !_market!.specialOfferActive || (_market!.specialOfferText?.trim().isEmpty ?? true)) {
+      return const SizedBox.shrink();
+    }
+    final isRu = lang.isRu;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
+          ),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF59E0B),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.local_fire_department_rounded, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        isRu ? 'СПЕЦИАЛЬНОЕ ПРЕДЛОЖЕНИЕ' : 'ÝÖRITE AKSIÝA',
+                        style: GoogleFonts.nunito(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: const Color(0xFF92400E),
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        _market!.name,
+                        style: GoogleFonts.nunito(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFFB45309),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _market!.specialOfferText!,
+                    style: GoogleFonts.nunito(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF78350F),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
