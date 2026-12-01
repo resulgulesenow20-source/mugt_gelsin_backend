@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mugut_gelsin/models/order_model.dart';
 import 'package:mugut_gelsin/providers/order_tracking_provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
@@ -16,9 +17,43 @@ class PremiumReviewDialog extends StatefulWidget {
 }
 
 class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
-  double _rating = 5.0;
+  double _serviceRating = 0.0;
+  double _tasteRating = 0.0;
+  double _speedRating = 0.0;
+
   final TextEditingController _commentController = TextEditingController();
+  final Map<String, bool?> _itemRatings = {}; // true: like, false: dislike, null: none
+  bool _isFavorite = false;
   bool _isLoading = false;
+
+  double _shopRating = 4.8;
+  int _shopReviewCount = 2812;
+  int _shopCommentCount = 675;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchShopData();
+  }
+
+  void _fetchShopData() async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('Dukkanlar')
+          .doc(widget.order.shopId)
+          .get();
+      if (doc.exists && mounted) {
+        final data = doc.data();
+        if (data != null) {
+          setState(() {
+            _shopRating = (data['rating'] as num?)?.toDouble() ?? 4.8;
+            _shopReviewCount = (data['reviewCount'] as num?)?.toInt() ?? 2812;
+            _shopCommentCount = (data['commentCount'] as num?)?.toInt() ?? (_shopReviewCount ~/ 4);
+          });
+        }
+      }
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -27,26 +62,61 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
   }
 
   void _submit() async {
-    setState(() => _isLoading = true);
-
     final langProvider = context.read<LanguageProvider>();
     final isRu = langProvider.selectedLang == 'RU';
+    final isTr = langProvider.selectedLang == 'TR';
+
+    // En az bir puanlama seçilmiş olmalı
+    if (_serviceRating == 0.0 && _tasteRating == 0.0 && _speedRating == 0.0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isRu
+                ? "Пожалуйста, поставьте хотя бы одну оценку."
+                : (isTr ? "Lütfen en az bir alanı puanlayın." : "Hemişelik azyndan bir bahalandyrma goýuň."),
+            style: GoogleFonts.nunito(fontWeight: FontWeight.w600),
+          ),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
 
     final authProvider = context.read<app_auth.AuthProvider>();
     final userId = authProvider.user?.uid ?? "unknown";
     final userName = authProvider.userData?['name'] ?? (isRu ? "Пользователь" : "Ulanyjy");
+
+    // Seçilen puanların ortalamasını genel rating olarak hesapla
+    final activeRatings = [_serviceRating, _tasteRating, _speedRating].where((r) => r > 0).toList();
+    final overallRating = activeRatings.isNotEmpty
+        ? activeRatings.reduce((a, b) => a + b) / activeRatings.length
+        : 5.0;
+
+    // Ürün beğenilerini etiket olarak topla
+    final List<String> tags = [];
+    _itemRatings.forEach((itemName, isLiked) {
+      if (isLiked == true) {
+        tags.add("like:$itemName");
+      } else if (isLiked == false) {
+        tags.add("dislike:$itemName");
+      }
+    });
 
     final provider = context.read<OrderTrackingProvider>();
     bool success = await provider.submitReview(
       order: widget.order,
       userId: userId,
       userName: userName,
-      rating: _rating,
-      tasteRating: _rating,
-      speedRating: _rating,
-      serviceRating: _rating,
+      rating: double.parse(overallRating.toStringAsFixed(1)),
+      tasteRating: _tasteRating > 0 ? _tasteRating : overallRating,
+      speedRating: _speedRating > 0 ? _speedRating : overallRating,
+      serviceRating: _serviceRating > 0 ? _serviceRating : overallRating,
       comment: _commentController.text.trim(),
-      tags: const [],
+      tags: tags,
     );
 
     setState(() => _isLoading = false);
@@ -55,7 +125,7 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isRu ? "Отлично! Спасибо за ваш отзыв! 🎉" : "Ajaýyp! Bahalandyrmaňyz üçin sag boluň! 🎉",
+            isRu ? "Спасибо за ваш отзыв! 🎉" : (isTr ? "Değerlendirmeniz için teşekkürler! 🎉" : "Bahalandyrmaňyz üçin sag boluň! 🎉"),
             style: GoogleFonts.nunito(fontWeight: FontWeight.w700),
           ),
           behavior: SnackBarBehavior.floating,
@@ -83,347 +153,135 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
   Widget build(BuildContext context) {
     final langProvider = context.watch<LanguageProvider>();
     final isRu = langProvider.selectedLang == 'RU';
-    final isTm = langProvider.selectedLang == 'TM';
+    final isTr = langProvider.selectedLang == 'TR';
+    final isTm = !isRu && !isTr;
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
       elevation: 0,
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 390),
+          constraints: const BoxConstraints(maxWidth: 420, maxHeight: 720),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(36),
+              color: const Color(0xFFF8F9FA),
+              borderRadius: BorderRadius.circular(22),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF5D3EBC).withValues(alpha: 0.18),
-                  blurRadius: 30,
-                  offset: const Offset(0, 10),
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
+                  color: Colors.black.withValues(alpha: 0.18),
+                  blurRadius: 25,
+                  offset: const Offset(0, 8),
                 ),
               ],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(36),
-              child: Stack(
+              borderRadius: BorderRadius.circular(22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Decorative Waves Background
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _ReviewDialogWavePainter(),
+                  // 1. Mor Başlık Alanı (X Kapatma + "Siparişini Değerlendir")
+                  Container(
+                    height: 52,
+                    color: const Color(0xFF5D3EBC),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned(
+                          left: 4,
+                          child: IconButton(
+                            icon: const Icon(Icons.close_rounded, color: Colors.white, size: 22),
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                        ),
+                        Center(
+                          child: Text(
+                            isRu
+                                ? "Оцените заказ"
+                                : (isTr ? "Siparişini Değerlendir" : "Sargydy bahalandyryň"),
+                            style: GoogleFonts.nunito(
+                              color: Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
 
-                  // Main Content
-                  SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        // Header Row: Gelsin Logo & Close (X) Button
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            // Gelsin Brand Logo (orta butondaky g)
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF5D3EBC).withValues(alpha: 0.3),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: ClipOval(
-                                child: Image.asset(
-                                  'assets/images/nav_g_purple_button.png',
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
+                  // 2. Kaydırılabilir İçerik Alanı
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                      physics: const BouncingScrollPhysics(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // KART 1: Restoran Bilgisi ve Genel Puanlar
+                          _buildRestaurantInfoCard(isTr, isRu),
 
-                            // Brand Text
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Gelsin',
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w900,
-                                    color: const Color(0xFF2E1065),
-                                    height: 1.1,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                                Text(
-                                  isRu ? "Для тебя" : (isTm ? "Seniň üçin" : "Senin için"),
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF7C3AED),
-                                    height: 1.1,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          const SizedBox(height: 12),
 
-                            const Spacer(),
+                          // KART 2: "Restoranı Değerlendir" (Servis, Lezzet, Teslimat 5'er Yıldız)
+                          _buildRatingCriteriaCard(isTr, isRu, isTm),
 
-                            // Circular Close Button
-                            Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: () => Navigator.of(context).pop(),
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFF1F5F9),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.close_rounded,
-                                    size: 19,
-                                    color: Color(0xFF475569),
-                                  ),
-                                ),
-                              ),
-                            ),
+                          const SizedBox(height: 12),
+
+                          // KART 3: "Yorumun" (Metin Giriş Kutusu)
+                          _buildCommentCard(isTr, isRu, isTm),
+
+                          // KART 4: "Ürünleri Değerlendir" (Like / Dislike)
+                          if (widget.order.items.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            _buildProductsReviewCard(isTr, isRu, isTm),
                           ],
-                        ),
 
-                        const SizedBox(height: 10),
+                          const SizedBox(height: 8),
+                        ],
+                      ),
+                    ),
+                  ),
 
-                        // Center 3D Floating Speech Bubble with Heart & Sparkles
-                        Container(
-                          margin: const EdgeInsets.symmetric(vertical: 4),
-                          height: 126,
-                          child: Center(
-                            child: Image.asset(
-                              'assets/images/review_heart_bubble_3d.png',
-                              height: 126,
-                              fit: BoxFit.contain,
-                            ),
+                  // 3. Sabit Gönder Butonu (Mor Pill)
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      border: Border(
+                        top: BorderSide(color: Color(0xFFF1F5F9), width: 1),
+                      ),
+                    ),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: _isLoading ? null : _submit,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF5D3EBC),
+                          disabledBackgroundColor: const Color(0xFF9E8CD8),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-
-                        const SizedBox(height: 8),
-
-                        // Title: "Bahalandyryň" / "Оцените заказ"
-                        Text(
-                          isRu
-                              ? "Оцените заказ"
-                              : (isTm ? "Bahalandyryň" : "Değerlendirin"),
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.nunito(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF1E1B4B),
-                            height: 1.22,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-
-                        const SizedBox(height: 6),
-
-                        // Subtitle: "Pikiriňizi paýlaşyň 💜"
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Text(
-                            isRu
-                                ? "Поделитесь мнением 💜"
-                                : (isTm
-                                    ? "Pikiriňizi paýlaşyň 💜"
-                                    : "Fikrinizi paylaşın 💜"),
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.nunito(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF64748B),
-                              height: 1.3,
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // 5 Big Golden Rounded Stars
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(5, (index) {
-                            final starVal = index + 1.0;
-                            final isFilled = starVal <= _rating;
-                            return GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _rating = starVal;
-                                });
-                              },
-                              behavior: HitTestBehavior.opaque,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 4.5),
-                                child: AnimatedScale(
-                                  scale: isFilled ? 1.12 : 0.94,
-                                  duration: const Duration(milliseconds: 150),
-                                  child: Icon(
-                                    Icons.star_rounded,
-                                    color: isFilled ? const Color(0xFFFFB800) : const Color(0xFFE2E8F0),
-                                    size: 40,
-                                  ),
+                        child: _isLoading
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                              )
+                            : Text(
+                                isRu ? "Отправить" : (isTr ? "Gönder" : "Iberiň"),
+                                style: GoogleFonts.nunito(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
                                 ),
                               ),
-                            );
-                          }),
-                        ),
-
-                        const SizedBox(height: 18),
-
-                        // Comment Input Box with character count
-                        Container(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: const Color(0xFFE2E8F0),
-                              width: 1.2,
-                            ),
-                          ),
-                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Padding(
-                                    padding: EdgeInsets.only(top: 2),
-                                    child: Icon(
-                                      Icons.chat_bubble_outline_rounded,
-                                      size: 19,
-                                      color: Color(0xFF94A3B8),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _commentController,
-                                      maxLines: 3,
-                                      maxLength: 500,
-                                      style: GoogleFonts.nunito(
-                                        fontSize: 14,
-                                        color: const Color(0xFF0F172A),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      onChanged: (_) => setState(() {}),
-                                      decoration: InputDecoration(
-                                        isDense: true,
-                                        contentPadding: EdgeInsets.zero,
-                                        hintText: isRu
-                                            ? 'Напишите отзыв...'
-                                            : (isTm
-                                                ? 'Pikiriňizi ýazyň...'
-                                                : 'Görüşünüzü yazın...'),
-                                        hintStyle: GoogleFonts.nunito(
-                                          fontSize: 13.5,
-                                          color: const Color(0xFF94A3B8),
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                        border: InputBorder.none,
-                                        counterText: "",
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Align(
-                                alignment: Alignment.bottomRight,
-                                child: Text(
-                                  "${_commentController.text.length}/500",
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 11.5,
-                                    color: const Color(0xFF94A3B8),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 18),
-
-                        // Full Width Purple Pill Submit Button with Arrow
-                        SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF5D3EBC), Color(0xFF4F28D9)],
-                              ),
-                              borderRadius: BorderRadius.circular(28),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF5D3EBC).withValues(alpha: 0.35),
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: ElevatedButton(
-                              onPressed: _isLoading ? null : _submit,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(28),
-                                ),
-                              ),
-                              child: _isLoading
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
-                                    )
-                                  : Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          isRu
-                                              ? "Отправить"
-                                              : (isTm ? "Iberiň" : "Gönder"),
-                                          style: GoogleFonts.nunito(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 16,
-                                            color: Colors.white,
-                                            letterSpacing: 0.2,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        const Icon(Icons.send_rounded, size: 18, color: Colors.white),
-                                      ],
-                                    ),
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 4),
-                      ],
+                      ),
                     ),
                   ),
                 ],
@@ -434,72 +292,528 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
       ),
     );
   }
-}
 
-/// Custom painter for the top and bottom decorative fluid waves
-class _ReviewDialogWavePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    // 1. Top Soft Purple Decorative Wave
-    final topPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color(0xFF8B5CF6),
-          Color(0xFFA78BFA),
-          Color(0xFFC4B5FD),
+  // -------------------------------------------------------------
+  // KART 1: Restoran Başlığı, Rozet ve Ortalama Puan Dağılımı
+  // -------------------------------------------------------------
+  Widget _buildRestaurantInfoCard(bool isTr, bool isRu) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE5E7EB), width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Üst Satır: Restoran Adı + Favori Kalp Butonu
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  widget.order.shopName.isNotEmpty ? widget.order.shopName : "Gelsin",
+                  style: GoogleFonts.nunito(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF111827),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              GestureDetector(
+                onTap: () {
+                  setState(() => _isFavorite = !_isFavorite);
+                },
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: _isFavorite ? const Color(0xFFFEE2E2) : const Color(0xFFF8FAFC),
+                    border: Border.all(
+                      color: _isFavorite ? const Color(0xFFFCA5A5) : const Color(0xFFE2E8F0),
+                      width: 1,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                    size: 18,
+                    color: _isFavorite ? const Color(0xFFEF4444) : const Color(0xFF475569),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          // Orta Bölüm: Büyük Mor Puan Rozeti + 3'lü Kriter Dökümü
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Büyük Mor Puan Rozeti (Örn: ★ 3.9)
+              Container(
+                width: 72,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF5D3EBC),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.star_rounded, color: Color(0xFFFFD500), size: 19),
+                    const SizedBox(width: 4),
+                    Text(
+                      _shopRating.toStringAsFixed(1),
+                      style: GoogleFonts.nunito(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(width: 16),
+
+              // Sağ Taraf Kriter Çubukları (Servis, Lezzet, Teslimat)
+              Expanded(
+                child: Column(
+                  children: [
+                    _buildMiniRatingRow(isRu ? "Сервис:" : (isTr ? "Servis:" : "Hyzmat:"), 3.6),
+                    const SizedBox(height: 3),
+                    _buildMiniRatingRow(isRu ? "Вкус:" : (isTr ? "Lezzet:" : "Tagam:"), 3.7),
+                    const SizedBox(height: 3),
+                    _buildMiniRatingRow(isRu ? "Доставка:" : (isTr ? "Teslimat:" : "Eltip bermek:"), 4.4),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Divider(height: 1, thickness: 0.8, color: Color(0xFFF1F5F9)),
+          ),
+
+          // Alt Satır: Değerlendirme & Yorum Sayısı
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.star_rounded, size: 15, color: Color(0xFF9CA3AF)),
+                  const SizedBox(width: 4),
+                  Text(
+                    "$_shopReviewCount ${isRu ? 'Оценок' : (isTr ? 'Değerlendirme' : 'Bahalandyrma')}",
+                    style: GoogleFonts.nunito(
+                      fontSize: 12,
+                      color: const Color(0xFF6B7280),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 14),
+                width: 1,
+                height: 12,
+                color: const Color(0xFFE5E7EB),
+              ),
+              Row(
+                children: [
+                  const Icon(Icons.chat_bubble_outline_rounded, size: 13, color: Color(0xFF9CA3AF)),
+                  const SizedBox(width: 4),
+                  Text(
+                    "$_shopCommentCount ${isRu ? 'Отзывов' : (isTr ? 'Yorum' : 'Teswir')}",
+                    style: GoogleFonts.nunito(
+                      fontSize: 12,
+                      color: const Color(0xFF6B7280),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, 100))
-      ..style = PaintingStyle.fill;
-
-    final topPath = Path();
-    topPath.moveTo(0, 0);
-    topPath.lineTo(size.width, 0);
-    topPath.lineTo(size.width, 42);
-    topPath.quadraticBezierTo(size.width * 0.72, 74, size.width * 0.44, 50);
-    topPath.quadraticBezierTo(size.width * 0.16, 26, 0, 68);
-    topPath.close();
-
-    canvas.saveLayer(Rect.fromLTWH(0, 0, size.width, 100), Paint()..color = Colors.white.withValues(alpha: 0.85));
-    canvas.drawPath(topPath, topPaint);
-    canvas.restore();
-
-    // 2. Bottom Yellow Accent Curve (Underneath purple wave)
-    final yellowPaint = Paint()
-      ..color = const Color(0xFFFFD500)
-      ..style = PaintingStyle.fill;
-
-    final yellowPath = Path();
-    yellowPath.moveTo(size.width * 0.42, size.height);
-    yellowPath.quadraticBezierTo(size.width * 0.72, size.height - 28, size.width, size.height - 6);
-    yellowPath.lineTo(size.width, size.height);
-    yellowPath.close();
-    canvas.drawPath(yellowPath, yellowPaint);
-
-    // 3. Bottom Royal Purple Wave
-    final bottomPurplePaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.bottomLeft,
-        end: Alignment.topRight,
-        colors: [
-          Color(0xFF5D3EBC),
-          Color(0xFF7C3AED),
-        ],
-      ).createShader(Rect.fromLTWH(0, size.height - 35, size.width, 35))
-      ..style = PaintingStyle.fill;
-
-    final purplePath = Path();
-    purplePath.moveTo(0, size.height - 20);
-    purplePath.quadraticBezierTo(size.width * 0.38, size.height - 36, size.width * 0.86, size.height - 4);
-    purplePath.lineTo(size.width, size.height - 14);
-    purplePath.lineTo(size.width, size.height);
-    purplePath.lineTo(0, size.height);
-    purplePath.close();
-    canvas.drawPath(purplePath, bottomPurplePaint);
+      ),
+    );
   }
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
+  Widget _buildMiniRatingRow(String label, double rating) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        SizedBox(
+          width: 70,
+          child: Text(
+            label,
+            style: GoogleFonts.nunito(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF4B5563),
+            ),
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(5, (index) {
+            final filled = (index + 1) <= rating.round();
+            return Icon(
+              Icons.star_rounded,
+              size: 13,
+              color: filled ? const Color(0xFF5D3EBC) : const Color(0xFFE2E8F0),
+            );
+          }),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          rating.toStringAsFixed(1),
+          style: GoogleFonts.nunito(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: const Color(0xFF5D3EBC),
+          ),
+        ),
+      ],
+    );
+  }
 
+  // -------------------------------------------------------------
+  // KART 2: "Restoranı Değerlendir" (Servis, Lezzet, Teslimat Etkileşimli Yıldızlar)
+  // -------------------------------------------------------------
+  Widget _buildRatingCriteriaCard(bool isTr, bool isRu, bool isTm) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE5E7EB), width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isRu
+                ? "Оцените ресторан"
+                : (isTr ? "Restoranı Değerlendir" : "Restorany bahalandyryň"),
+            style: GoogleFonts.nunito(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF111827),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Servis / Hyzmat Satırı
+          _buildInteractiveStarRow(
+            label: isRu ? "Сервис:" : (isTr ? "Servis:" : "Hyzmat:"),
+            currentValue: _serviceRating,
+            onChanged: (val) => setState(() => _serviceRating = val),
+          ),
+
+          const SizedBox(height: 8),
+
+          // Lezzet / Tagam Satırı
+          _buildInteractiveStarRow(
+            label: isRu ? "Вкус:" : (isTr ? "Lezzet:" : "Tagam:"),
+            currentValue: _tasteRating,
+            onChanged: (val) => setState(() => _tasteRating = val),
+          ),
+
+          const SizedBox(height: 8),
+
+          // Teslimat / Eltip bermek Satırı
+          _buildInteractiveStarRow(
+            label: isRu ? "Доставка:" : (isTr ? "Teslimat:" : "Eltip bermek:"),
+            currentValue: _speedRating,
+            onChanged: (val) => setState(() => _speedRating = val),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInteractiveStarRow({
+    required String label,
+    required double currentValue,
+    required ValueChanged<double> onChanged,
+  }) {
+    return Row(
+      children: [
+        SizedBox(
+          width: 82,
+          child: Text(
+            label,
+            style: GoogleFonts.nunito(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF374151),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: List.generate(5, (index) {
+              final starNum = index + 1.0;
+              final isFilled = starNum <= currentValue;
+
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(starNum),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: AnimatedScale(
+                    scale: isFilled ? 1.08 : 0.95,
+                    duration: const Duration(milliseconds: 140),
+                    child: Icon(
+                      Icons.star_rounded,
+                      size: 34,
+                      color: isFilled
+                          ? const Color(0xFF5D3EBC) // Görsel 2'deki gibi mor dolgu
+                          : const Color(0xFFF1F5F9), // Seçilmemiş açık gri yıldız
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // -------------------------------------------------------------
+  // KART 3: "Yorumun" (Metin Giriş Kutusu)
+  // -------------------------------------------------------------
+  Widget _buildCommentCard(bool isTr, bool isRu, bool isTm) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE5E7EB), width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                isRu ? "Ваш отзыв" : (isTr ? "Yorumun" : "Teswiriňiz"),
+                style: GoogleFonts.nunito(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF111827),
+                ),
+              ),
+              Text(
+                isRu
+                    ? "Правила публикации"
+                    : (isTr ? "Yayınlanma Kriterleri" : "Düzgünler"),
+                style: GoogleFonts.nunito(
+                  fontSize: 11.5,
+                  color: const Color(0xFF5D3EBC),
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Gri Giriş Alanı (Görsel 2 ile birebir)
+          Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0), width: 0.8),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: TextField(
+              controller: _commentController,
+              maxLines: 3,
+              maxLength: 500,
+              style: GoogleFonts.nunito(
+                fontSize: 13.5,
+                color: const Color(0xFF1E293B),
+                fontWeight: FontWeight.w500,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                hintText: isRu
+                    ? "Напишите ваш отзыв о заказе здесь..."
+                    : (isTr
+                        ? "Siparişinizle ilgili yorumunuzu buraya yazabilirsiniz"
+                        : "Sargydyňyz barada pikiriňizi bu ýere ýazyp bilersiňiz..."),
+                hintStyle: GoogleFonts.nunito(
+                  fontSize: 13,
+                  color: const Color(0xFF94A3B8),
+                  fontStyle: FontStyle.italic,
+                  fontWeight: FontWeight.w400,
+                ),
+                border: InputBorder.none,
+                counterText: "",
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // -------------------------------------------------------------
+  // KART 4: "Ürünleri Değerlendir" (Like / Dislike Butonları)
+  // -------------------------------------------------------------
+  Widget _buildProductsReviewCard(bool isTr, bool isRu, bool isTm) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE5E7EB), width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isRu
+                ? "Оцените товары"
+                : (isTr ? "Ürünleri Değerlendir" : "Harytlary bahalandyryň"),
+            style: GoogleFonts.nunito(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF111827),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            itemCount: widget.order.items.length,
+            separatorBuilder: (_, _) => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Divider(height: 1, thickness: 0.6, color: Color(0xFFF1F5F9)),
+            ),
+            itemBuilder: (context, index) {
+              final item = widget.order.items[index];
+              final currentRating = _itemRatings[item.name];
+
+              return Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.name,
+                      style: GoogleFonts.nunito(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF1E293B),
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+
+                  // Dislike Butonu
+                  GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        if (_itemRatings[item.name] == false) {
+                          _itemRatings.remove(item.name);
+                        } else {
+                          _itemRatings[item.name] = false;
+                        }
+                      });
+                    },
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: currentRating == false
+                            ? const Color(0xFFFEE2E2)
+                            : Colors.white,
+                        border: Border.all(
+                          color: currentRating == false
+                              ? const Color(0xFFEF4444)
+                              : const Color(0xFFE2E8F0),
+                          width: 1,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        currentRating == false
+                            ? Icons.thumb_down_rounded
+                            : Icons.thumb_down_outlined,
+                        size: 17,
+                        color: currentRating == false
+                            ? const Color(0xFFEF4444)
+                            : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(width: 8),
+
+                  // Like Butonu
+                  GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        if (_itemRatings[item.name] == true) {
+                          _itemRatings.remove(item.name);
+                        } else {
+                          _itemRatings[item.name] = true;
+                        }
+                      });
+                    },
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: currentRating == true
+                            ? const Color(0xFFEDE9FE)
+                            : Colors.white,
+                        border: Border.all(
+                          color: currentRating == true
+                              ? const Color(0xFF5D3EBC)
+                              : const Color(0xFFE2E8F0),
+                          width: 1,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        currentRating == true
+                            ? Icons.thumb_up_rounded
+                            : Icons.thumb_up_outlined,
+                        size: 17,
+                        color: currentRating == true
+                            ? const Color(0xFF5D3EBC)
+                            : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
