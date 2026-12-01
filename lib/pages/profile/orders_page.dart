@@ -84,9 +84,9 @@ class _OrdersPageState extends State<OrdersPage> {
                             isTr ? "Siparişlerim" : (isRu ? "Мои заказы" : "Sargytlarym"),
                             style: GoogleFonts.nunito(
                               color: Colors.white,
-                              fontSize: 18.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
                             ),
                           ),
                         ),
@@ -765,8 +765,8 @@ class _OrderCardState extends State<_OrderCard> {
                       child: Text(
                         order.shopName.isNotEmpty ? order.shopName : "Gelsin",
                         style: GoogleFonts.nunito(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
                           color: const Color(0xFF111827),
                         ),
                         maxLines: 1,
@@ -841,16 +841,16 @@ class _OrderCardState extends State<_OrderCard> {
                           TextSpan(
                             text: isRu ? "Итого: " : (isTr ? "Toplam: " : "Jemi: "),
                             style: GoogleFonts.nunito(
-                              fontSize: 13.5,
+                              fontSize: 13,
                               color: const Color(0xFF6B7280),
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                           TextSpan(
                             text: priceStr,
                             style: GoogleFonts.nunito(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w900,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
                               color: const Color(0xFF432098),
                             ),
                           ),
@@ -863,8 +863,8 @@ class _OrderCardState extends State<_OrderCard> {
                         Text(
                           isRu ? "Детали" : (isTr ? "Detaylar" : "Jikme-jiklikler"),
                           style: GoogleFonts.nunito(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
                             color: const Color(0xFF5D3EBC),
                           ),
                         ),
@@ -899,7 +899,7 @@ class _OrderCardState extends State<_OrderCard> {
                         child: OutlinedButton(
                           onPressed: () => _reorder(context, order),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFF5D3EBC), width: 1.3),
+                            side: const BorderSide(color: Color(0xFF5D3EBC), width: 1.0),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             backgroundColor: Colors.transparent,
@@ -913,7 +913,7 @@ class _OrderCardState extends State<_OrderCard> {
                                 isRu ? "Повторить" : (isTr ? "Tekrarla" : "Gaýtala"),
                                 style: GoogleFonts.nunito(
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w600,
                                   color: const Color(0xFF5D3EBC),
                                 ),
                               ),
@@ -956,7 +956,7 @@ class _OrderCardState extends State<_OrderCard> {
                                             isRu ? "Оценен" : (isTr ? "Değerlendirildi" : "Bahalandyryldy"),
                                             style: GoogleFonts.nunito(
                                               fontSize: 12.5,
-                                              fontWeight: FontWeight.w800,
+                                              fontWeight: FontWeight.w600,
                                               color: const Color(0xFF5D3EBC),
                                             ),
                                           ),
@@ -987,7 +987,7 @@ class _OrderCardState extends State<_OrderCard> {
                                         isRu ? "Оценить" : (isTr ? "Değerlendir" : "Bahalandyr"),
                                         style: GoogleFonts.nunito(
                                           fontSize: 13,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w600,
                                           color: Colors.white,
                                         ),
                                       ),
@@ -1023,7 +1023,7 @@ class _OrderCardState extends State<_OrderCard> {
                                   isRu ? "Отследить" : (isTr ? "Takip Et" : "Yzarla"),
                                   style: GoogleFonts.nunito(
                                     fontSize: 13,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     color: Colors.white,
                                   ),
                                 ),
@@ -1132,8 +1132,8 @@ class _OrderCardState extends State<_OrderCard> {
                 ? "$itemsCount ${itemsCount == 1 ? 'товар доставлен' : 'товаров доставлено'}"
                 : (isTr ? "$itemsCount Ürün Teslim Edildi" : "$itemsCount haryt gowşuryldy"),
             style: GoogleFonts.nunito(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
               color: const Color(0xFF16A34A),
             ),
           ),
@@ -1147,8 +1147,8 @@ class _OrderCardState extends State<_OrderCard> {
           Text(
             isRu ? "Заказ готовится" : (isTr ? "Sipariş Hazırlanıyor" : "Sargyt taýýarlanýar"),
             style: GoogleFonts.nunito(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
               color: const Color(0xFFEA580C),
             ),
           ),
@@ -1162,8 +1162,8 @@ class _OrderCardState extends State<_OrderCard> {
           Text(
             isRu ? "Курьер в пути" : (isTr ? "Kurye Yolda" : "Kuryer ýolda"),
             style: GoogleFonts.nunito(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
               color: const Color(0xFF2563EB),
             ),
           ),
@@ -1177,8 +1177,8 @@ class _OrderCardState extends State<_OrderCard> {
           Text(
             isRu ? "Заказ принят" : (isTr ? "Sipariş Alındı" : "Sargyt kabul edildi"),
             style: GoogleFonts.nunito(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
               color: const Color(0xFFF59E0B),
             ),
           ),
@@ -1192,8 +1192,8 @@ class _OrderCardState extends State<_OrderCard> {
           Text(
             isRu ? "Заказ отменен" : (isTr ? "Sipariş İptal Edildi" : "Sargyt ýatyryldy"),
             style: GoogleFonts.nunito(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
               color: const Color(0xFFDC2626),
             ),
           ),

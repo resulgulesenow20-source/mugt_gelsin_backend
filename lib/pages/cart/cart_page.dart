@@ -601,15 +601,15 @@ class _CartPageState extends State<CartPage> {
                             ),
                           ),
                         ),
-                        // Ortalanmış Sarı gelsin Logosu
+                        // Ortalanmış Başlık: Sebedim / Sepetim / Корзина
                         Center(
                           child: Text(
-                            "gelsin",
+                            langProvider.translate('nav_cart'),
                             style: GoogleFonts.nunito(
-                              color: const Color(0xFFFFD500),
-                              fontSize: 30,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.5,
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
                             ),
                           ),
                         ),
@@ -654,19 +654,7 @@ class _CartPageState extends State<CartPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const SizedBox(height: 10),
-                            Center(
-                              child: Text(
-                                langProvider.translate('nav_cart'),
-                                style: const TextStyle(
-                                  fontFamily: 'Nunito',
-                                  color: Color(0xFF130A2A),
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 20,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 8),
 
 
                             // Bagt Çarhy Mugt Pepsi Sowgady
