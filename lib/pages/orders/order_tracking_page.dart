@@ -1,3 +1,4 @@
+import 'package:mugut_gelsin/utils/cancel_reason_translator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -227,7 +228,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                       const SizedBox(height: 2),
                                       Text(
                                         (order.status == OrderStatus.cancelled && order.cancelReason != null && order.cancelReason!.trim().isNotEmpty)
-                                            ? order.cancelReason!
+                                            ? CancelReasonTranslator.translate(order.cancelReason!, langProvider.selectedLang)
                                             : _getStatusSubtitle(order.status, langProvider, order.courierName),
                                         textAlign: TextAlign.center,
                                         style: GoogleFonts.nunito(
@@ -1013,7 +1014,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   Padding(
                     padding: const EdgeInsets.only(left: 30),
                     child: Text(
-                      order.cancelReason!,
+                      CancelReasonTranslator.translate(order.cancelReason!, langProvider.selectedLang),
                       style: GoogleFonts.nunito(
                         fontWeight: FontWeight.w600,
                         fontSize: 13,

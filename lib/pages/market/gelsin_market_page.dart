@@ -1020,7 +1020,7 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
                         letterSpacing: -0.5,
                       ),
                     ),
-                    if (_market != null && _market!.name != 'Gelsin Market' && _market!.name.isNotEmpty) ...[
+                    if (_selectedCategory == null && _market != null && _market!.name != 'Gelsin Market' && _market!.name.isNotEmpty) ...[
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
@@ -1037,6 +1037,7 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
                     ],
                   ],
                 ),
+                if (_selectedCategory == null) ...[
                 const SizedBox(height: 3),
                 Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1144,6 +1145,7 @@ class _GelsinMarketPageState extends State<GelsinMarketPage> {
                     ),
                   ],
                 ),
+                ],
               ],
             ),
           ),

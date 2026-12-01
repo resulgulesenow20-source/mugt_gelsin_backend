@@ -122,7 +122,7 @@ class AppTheme {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(20),
-        borderSide: const BorderSide(color: AppColors.primary, width: 2),
+        borderSide: BorderSide.none,
       ),
       hintStyle: GoogleFonts.nunito(color: AppColors.textTertiary, fontSize: 14, fontWeight: FontWeight.w500),
     ),

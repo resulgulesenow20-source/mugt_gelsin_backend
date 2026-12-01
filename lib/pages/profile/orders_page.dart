@@ -1,3 +1,4 @@
+import 'package:mugut_gelsin/utils/cancel_reason_translator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -1067,7 +1068,7 @@ class _OrderCardState extends State<_OrderCard> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            "${isRu ? 'Причина:' : (isTr ? 'İptal Nedeni:' : 'Sebäp:')} ${order.cancelReason!}",
+                            "${isRu ? 'Причина:' : (isTr ? 'İptal Nedeni:' : 'Sebäp:')} ${CancelReasonTranslator.translate(order.cancelReason!, isRu ? 'RU' : (isTr ? 'TR' : 'TM'))}",
                             style: GoogleFonts.nunito(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
