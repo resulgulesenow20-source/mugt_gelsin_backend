@@ -42,6 +42,7 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
   @override
   Widget build(BuildContext context) {
     final langProvider = Provider.of<LanguageProvider>(context);
+    final cartProvider = Provider.of<CartProvider>(context);
     final food = widget.food;
     final restaurantId = widget.restaurantId;
     final restaurantName = widget.restaurantName;
@@ -50,23 +51,39 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
     final restaurantIsOpen = widget.restaurantIsOpen;
     final onTap = widget.onTap;
 
+    int inCartQty = 0;
+    for (final cartItem in cartProvider.items) {
+      if (cartItem.food.id == food.id) {
+        inCartQty += cartItem.quantity;
+      }
+    }
+
+    const double imageHeight = 126;
+
     return HoverWrapper(
       child: Container(
-        width: 148,
+        width: 150,
         height: 206,
         margin: const EdgeInsets.only(right: 10, bottom: 4, top: 2),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: const Color(0xFFF1F5F9),
-            width: 1.0,
+            color: inCartQty > 0
+                ? const Color(0xFF5D3EBC).withValues(alpha: 0.35)
+                : const Color(0xFFE9E5F5),
+            width: inCartQty > 0 ? 1.4 : 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
+              color: const Color(0xFF5D3EBC).withValues(alpha: 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
             ),
           ],
         ),
@@ -74,40 +91,55 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // 1. Food Image Container with full-bleed cover (no white borders)
-                      Container(
-                        height: 112,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.25),
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                          border: Border(
-                            bottom: BorderSide(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              width: 0.8,
-                            ),
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Food Image Container (enlarged inside fixed 206 card height)
+                Container(
+                  height: imageHeight,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(17)),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        width: 0.8,
+                      ),
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       SizedBox(
                         key: _imageKey,
                         width: double.infinity,
-                        height: 112,
+                        height: imageHeight,
                         child: Builder(
                           builder: (context) {
-                            final imgWidget = food.imageUrl.startsWith('http')
+                            final cleanFoodUrl = food.imageUrl.trim();
+                            final isHttp = cleanFoodUrl.startsWith('http://') || cleanFoodUrl.startsWith('https://');
+                            final isAsset = cleanFoodUrl.startsWith('assets/');
+
+                            Widget burgerPlaceholder() => Container(
+                                  color: const Color(0xFFF8FAFC),
+                                  child: const Center(
+                                    child: Icon(
+                                      Icons.lunch_dining_rounded,
+                                      color: Color(0xFFCBD5E1),
+                                      size: 36,
+                                    ),
+                                  ),
+                                );
+
+                            final imgWidget = isHttp
                                 ? (kIsWeb
                                     ? Image.network(
-                                        food.imageUrl,
+                                        cleanFoodUrl,
                                         width: double.infinity,
-                                        height: 112,
+                                        height: imageHeight,
                                         fit: BoxFit.cover,
                                         alignment: Alignment.center,
                                         loadingBuilder: (context, child, progress) {
@@ -123,25 +155,16 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                                             ),
                                           );
                                         },
-                                        errorBuilder: (context, error, stackTrace) => Container(
-                                          color: Colors.white,
-                                          child: const Center(
-                                            child: Icon(
-                                              Icons.fastfood_rounded,
-                                              color: Color(0xFFE2E8F0),
-                                              size: 28,
-                                            ),
-                                          ),
-                                        ),
+                                        errorBuilder: (context, error, stackTrace) => burgerPlaceholder(),
                                       )
                                     : CachedNetworkImage(
-                                        imageUrl: food.imageUrl,
+                                        imageUrl: cleanFoodUrl,
                                         width: double.infinity,
-                                        height: 112,
+                                        height: imageHeight,
                                         fit: BoxFit.cover,
                                         alignment: Alignment.center,
-                                        memCacheWidth: 250,
-                                        memCacheHeight: 200,
+                                        memCacheWidth: 300,
+                                        memCacheHeight: 250,
                                         placeholder: (context, url) => Container(
                                           color: Colors.white,
                                           child: const Center(
@@ -152,36 +175,20 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                                             ),
                                           ),
                                         ),
-                                        errorWidget: (context, url, error) => Container(
-                                          color: Colors.white,
-                                          child: const Center(
-                                            child: Icon(
-                                              Icons.fastfood_rounded,
-                                              color: Color(0xFFE2E8F0),
-                                              size: 28,
-                                            ),
-                                          ),
-                                        ),
+                                        errorWidget: (context, url, error) => burgerPlaceholder(),
                                       ))
-                                : Image.asset(
-                                    food.imageUrl,
-                                    width: double.infinity,
-                                    height: 112,
-                                    fit: BoxFit.cover,
-                                    alignment: Alignment.center,
-                                    cacheWidth: kIsWeb ? null : 250,
-                                    cacheHeight: kIsWeb ? null : 200,
-                                    errorBuilder: (context, error, stackTrace) => Container(
-                                      color: Colors.white,
-                                      child: const Center(
-                                        child: Icon(
-                                          Icons.fastfood_rounded,
-                                          color: Color(0xFFE2E8F0),
-                                          size: 28,
-                                        ),
-                                      ),
-                                    ),
-                                  );
+                                : (isAsset
+                                    ? Image.asset(
+                                        cleanFoodUrl,
+                                        width: double.infinity,
+                                        height: imageHeight,
+                                        fit: BoxFit.cover,
+                                        alignment: Alignment.center,
+                                        cacheWidth: kIsWeb ? null : 300,
+                                        cacheHeight: kIsWeb ? null : 250,
+                                        errorBuilder: (context, error, stackTrace) => burgerPlaceholder(),
+                                      )
+                                    : burgerPlaceholder());
 
                             if (restaurantIsOpen) {
                               return imgWidget;
@@ -192,6 +199,27 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                               );
                             }
                           },
+                        ),
+                      ),
+                      // Subtle bottom gradient scrim for clean visual separation
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 30,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.14),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                       // 🏷️ İndirim Rozeti (-%25 vb.)
@@ -207,7 +235,7 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(7),
                               boxShadow: [
                                 BoxShadow(
                                   color: const Color(0xFFE11D48).withValues(alpha: 0.4),
@@ -235,6 +263,34 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                           ),
                         ),
                       ],
+                      // In-cart quantity pill on top-right when already added
+                      if (inCartQty > 0)
+                        Positioned(
+                          top: 7,
+                          right: 7,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF5D3EBC),
+                              borderRadius: BorderRadius.circular(10),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF5D3EBC).withValues(alpha: 0.35),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 1.5),
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              '${inCartQty}x',
+                              style: GoogleFonts.nunito(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -242,7 +298,7 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                 // 2. Card Details & Bottom-Aligned Action Area
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 7, 10, 9),
+                    padding: const EdgeInsets.fromLTRB(10, 6, 10, 7),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -254,11 +310,12 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                           style: GoogleFonts.nunito(
                             fontWeight: FontWeight.w800,
                             fontSize: 13.5,
+                            height: 1.15,
                             color: const Color(0xFF0F172A),
                             letterSpacing: -0.2,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 1.5),
 
                         // Subtitle / Restaurant Name
                         Text(
@@ -266,8 +323,9 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.nunito(
-                            color: const Color(0xFF334155),
-                            fontSize: 11.5,
+                            color: const Color(0xFF64748B),
+                            fontSize: 11,
+                            height: 1.15,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -292,9 +350,9 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                                         decoration: TextDecoration.lineThrough,
                                         decorationColor: const Color(0xFF94A3B8),
                                         color: const Color(0xFF64748B),
-                                        fontSize: 10.0,
-                                        height: 1.1,
-                                        fontWeight: FontWeight.w500,
+                                        fontSize: 9.5,
+                                        height: 1.05,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   Text(
@@ -304,7 +362,7 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
                                           ? const Color(0xFFE11D48)
                                           : const Color(0xFF5D3EBC),
                                       fontWeight: FontWeight.w900,
-                                      fontSize: (food.oldPrice != null && food.oldPrice! > food.price) ? 15.5 : 13.5,
+                                      fontSize: (food.oldPrice != null && food.oldPrice! > food.price) ? 15 : 14,
                                       height: 1.1,
                                       letterSpacing: -0.3,
                                     ),
@@ -316,82 +374,90 @@ class _CompactFoodCardState extends State<CompactFoodCard> {
 
                             // Vibrant Purple + Goş Button
                             GestureDetector(
-                            onTap: () {
-                              if (!restaurantIsOpen) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(langProvider.get('shop_closed_warning')),
-                                    backgroundColor: AppColors.error,
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                                return;
-                              }
-
-                              final cartProvider = context.read<CartProvider>();
-                              if (cartProvider.canAddToCart(restaurantId)) {
-                                cartProvider.addToCart(
-                                  food,
-                                  restaurantId: restaurantId,
-                                  restaurantName: restaurantName,
-                                  minOrderAmount: minOrderAmount,
-                                  deliveryFee: deliveryFee,
-                                );
-
-                                final navProvider = context.read<NavigationProvider>();
-                                if (navProvider.runAddToCartAnimation != null) {
-                                  navProvider.runAddToCartAnimation!(_imageKey);
+                              onTap: () {
+                                if (!restaurantIsOpen) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(langProvider.get('shop_closed_warning')),
+                                      backgroundColor: AppColors.error,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                  return;
                                 }
-                              } else {
-                                CartDialogs.showDifferentRestaurantDialog(
-                                  context: context,
-                                  food: food,
-                                  restaurantId: restaurantId,
-                                  restaurantName: restaurantName,
-                                  minOrderAmount: minOrderAmount,
-                                  deliveryFee: deliveryFee,
-                                  onSuccess: () {
-                                    final navProvider = context.read<NavigationProvider>();
-                                    if (navProvider.runAddToCartAnimation != null) {
-                                      navProvider.runAddToCartAnimation!(_imageKey);
-                                    }
-                                  },
-                                );
-                              }
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(5),
-                              decoration: BoxDecoration(
-                                color: restaurantIsOpen ? const Color(0xFF5D3EBC) : Colors.grey.shade400,
-                                borderRadius: BorderRadius.circular(8),
-                                boxShadow: restaurantIsOpen
-                                    ? [
-                                        BoxShadow(
-                                          color: const Color(0xFF5D3EBC).withValues(alpha: 0.28),
-                                          blurRadius: 5,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Icon(
-                                restaurantIsOpen ? Icons.add_rounded : Icons.lock_outline,
-                                color: Colors.white,
-                                size: 16,
+
+                                final cp = context.read<CartProvider>();
+                                if (cp.canAddToCart(restaurantId)) {
+                                  cp.addToCart(
+                                    food,
+                                    restaurantId: restaurantId,
+                                    restaurantName: restaurantName,
+                                    minOrderAmount: minOrderAmount,
+                                    deliveryFee: deliveryFee,
+                                  );
+
+                                  final navProvider = context.read<NavigationProvider>();
+                                  if (navProvider.runAddToCartAnimation != null) {
+                                    navProvider.runAddToCartAnimation!(_imageKey);
+                                  }
+                                } else {
+                                  CartDialogs.showDifferentRestaurantDialog(
+                                    context: context,
+                                    food: food,
+                                    restaurantId: restaurantId,
+                                    restaurantName: restaurantName,
+                                    minOrderAmount: minOrderAmount,
+                                    deliveryFee: deliveryFee,
+                                    onSuccess: () {
+                                      final navProvider = context.read<NavigationProvider>();
+                                      if (navProvider.runAddToCartAnimation != null) {
+                                        navProvider.runAddToCartAnimation!(_imageKey);
+                                      }
+                                    },
+                                  );
+                                }
+                              },
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  gradient: restaurantIsOpen
+                                      ? const LinearGradient(
+                                          colors: [Color(0xFF6D28D9), Color(0xFF5D3EBC)],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        )
+                                      : null,
+                                  color: restaurantIsOpen ? null : Colors.grey.shade400,
+                                  borderRadius: BorderRadius.circular(10),
+                                  boxShadow: restaurantIsOpen
+                                      ? [
+                                          BoxShadow(
+                                            color: const Color(0xFF5D3EBC).withValues(alpha: 0.32),
+                                            blurRadius: 6,
+                                            offset: const Offset(0, 2.5),
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: Icon(
+                                  restaurantIsOpen ? Icons.add_rounded : Icons.lock_outline,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 }

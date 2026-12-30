@@ -231,11 +231,12 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
                     }
 
                     final double avgRating = reviews.isNotEmpty ? (totalRating / reviews.length) : 0.0;
+                    final commentedReviews = reviews.where((r) => r.comment.trim().isNotEmpty).toList();
 
                     return ListView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
                       physics: const BouncingScrollPhysics(),
-                      itemCount: reviews.length + 1,
+                      itemCount: commentedReviews.length + 1,
                       itemBuilder: (context, index) {
                         if (index == 0) {
                           return _buildTopHeaderBar(
@@ -246,7 +247,7 @@ class _AllReviewsPageState extends State<AllReviewsPage> {
                           );
                         }
 
-                        final review = reviews[index - 1];
+                        final review = commentedReviews[index - 1];
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: _buildReviewCard(context, review, langProvider, isRu, isTr),

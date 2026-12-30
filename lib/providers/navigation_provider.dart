@@ -47,6 +47,10 @@ class NavigationProvider with ChangeNotifier {
   // Animation trigger
   Function(GlobalKey)? runAddToCartAnimation;
 
+  // Home search state coordination (for Back button & tab switches)
+  bool Function()? isHomeSearchActive;
+  VoidCallback? onClearHomeSearch;
+
   void setAddToCartAnimationFunction(Function(GlobalKey) runAnimation) {
     runAddToCartAnimation = runAnimation;
   }
@@ -71,6 +75,16 @@ class NavigationProvider with ChangeNotifier {
 
   int _allProductsCounter = 0;
   int get allProductsCounter => _allProductsCounter;
+
+  int _resetCartCounter = 0;
+  int get resetCartCounter => _resetCartCounter;
+
+  // Özel geçiş fonksiyonu: Sepet sekmesine geç ve sepet kök sayfasını göster
+  void switchToCart() {
+    _selectedIndex = 3;
+    _resetCartCounter++;
+    notifyListeners();
+  }
 
   // Özel geçiş fonksiyonu: Ana sayfaya dön ve tüm ürünleri göster
   void switchToHomeWithAllProducts() {

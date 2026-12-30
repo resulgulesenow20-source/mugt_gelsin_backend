@@ -52,6 +52,7 @@ class _MainScreenState extends State<MainScreen> {
   bool _showNotificationModal = false;
   FlashDiscountCampaign? _flashCampaign;
   List<Restaurant> _allRestaurants = [];
+  StreamSubscription<List<Restaurant>>? _restaurantsSub;
   bool _isFlashDiscountEnabled = false; // ⚡ Resul'ün isteğiyle şimdilik gizlendi, istendiğinde true yapılacak
   bool _isHomeRoot = true;
   bool _isLuckyRewardExpanded = false;
@@ -104,13 +105,20 @@ class _MainScreenState extends State<MainScreen> {
     AnalyticsService.trackAppOpen();
     AnalyticsService.trackScreen("Ana Sayfa", detail: "Ana vitrin & Restoranları geziyor");
 
-    // Flaş İndirim Kampanyasını ve Restoranları yükle
-    ApiService().fetchFlashDiscount().then((camp) {
-      if (mounted) setState(() => _flashCampaign = camp);
-    });
-    ApiService().fetchRestaurants().then((res) {
-      if (mounted) setState(() => _allRestaurants = res);
-    });
+    // Flaş İndirim Kampanyasını ve Restoranları yalnızca aktifse yükle (Root IndexedStack rebuild yükünü önler)
+    if (_isFlashDiscountEnabled) {
+      ApiService().fetchFlashDiscount().then((camp) {
+        if (mounted) setState(() => _flashCampaign = camp);
+      });
+      ApiService().fetchRestaurants().then((res) {
+        if (mounted) setState(() => _allRestaurants = res);
+      });
+      _restaurantsSub = ApiService().getRestaurantsStream().listen((res) {
+        if (mounted && res.isNotEmpty) {
+          setState(() => _allRestaurants = res);
+        }
+      }, onError: (_) {});
+    }
 
     // Arka plan bildirim & kilit ekranı ses motorunu canlı tut
     AlertService.enableBackgroundKeepAlive();
@@ -133,12 +141,17 @@ class _MainScreenState extends State<MainScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final navProvider = context.read<NavigationProvider>();
       int lastHomeReset = navProvider.resetHomeCounter;
+      int lastCartReset = navProvider.resetCartCounter;
       // Navigasyon bildirimlerini dinle
       navProvider.addListener(() {
         if (!mounted) return;
         if (navProvider.resetHomeCounter > lastHomeReset) {
           lastHomeReset = navProvider.resetHomeCounter;
           _homeNavKey.currentState?.popUntil((route) => route.isFirst);
+        }
+        if (navProvider.resetCartCounter > lastCartReset) {
+          lastCartReset = navProvider.resetCartCounter;
+          _cartNavKey.currentState?.popUntil((route) => route.isFirst);
         }
         final orderId = navProvider.orderToTrack;
         if (orderId != null) {
@@ -159,6 +172,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     _welcomeTimer?.cancel();
+    _restaurantsSub?.cancel();
     super.dispose();
   }
 
@@ -176,6 +190,8 @@ class _MainScreenState extends State<MainScreen> {
         final currentKey = _getSelectedNavigatorKey(selectedIndex);
         if (currentKey.currentState?.canPop() ?? false) {
           currentKey.currentState?.pop();
+        } else if (selectedIndex == 2 && (navProvider.isHomeSearchActive?.call() ?? false)) {
+          navProvider.onClearHomeSearch?.call();
         } else if (selectedIndex != 0) {
           navProvider.setIndex(0);
         }
@@ -197,28 +213,19 @@ class _MainScreenState extends State<MainScreen> {
         },
         child: AnnotatedRegion<SystemUiOverlayStyle>(
           value: const SystemUiOverlayStyle(
-            statusBarColor: Color(0xFF531ABF),
+            statusBarColor: Colors.transparent,
             statusBarIconBrightness: Brightness.light,
             statusBarBrightness: Brightness.dark,
-            systemNavigationBarColor: Colors.white,
+            systemNavigationBarColor: Colors.transparent,
             systemNavigationBarIconBrightness: Brightness.dark,
-            systemNavigationBarDividerColor: Colors.white,
+            systemNavigationBarDividerColor: Colors.transparent,
           ),
           child: Scaffold(
-            backgroundColor: const Color(0xFF531ABF),
+            backgroundColor: const Color(0xFFF9F7FC),
             extendBody: false,
         body: Stack(
           children: [
-            IndexedStack(
-              index: selectedIndex,
-              children: [
-                _buildTabNavigator(_dashboardNavKey, const DashboardPage()),
-                _buildTabNavigator(_ordersNavKey, const OrdersPage()),
-                _buildTabNavigator(_homeNavKey, const HomePage()),
-                _buildTabNavigator(_cartNavKey, const CartPage()),
-                _buildTabNavigator(_profileNavKey, const ProfilePage()),
-              ],
-            ),
+            _buildSmoothTabs(selectedIndex),
             if (_notificationPermission != 'granted' && _showNotificationModal)
               Positioned.fill(
                 child: Container(
@@ -466,10 +473,11 @@ class _MainScreenState extends State<MainScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (activeReward != null && selectedIndex == 2)
-                      _buildBottomNavLuckyRewardBar(activeReward, isRu, navProvider),
+                      _buildBottomNavLuckyRewardBar(activeReward, luckyProv, isRu, navProvider),
                     Padding(
-                      padding: EdgeInsets.only(top: 3, bottom: bottomPad + 5),
+                      padding: EdgeInsets.only(top: 8, bottom: bottomPad + 2),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           _buildNavItem(0, Icons.grid_view_rounded, Icons.grid_view_outlined, langProvider.translate('nav_deals'), selectedIndex, navProvider),
                           _buildNavItem(1, Icons.receipt_long_rounded, Icons.receipt_long_outlined, langProvider.translate('nav_orders'), selectedIndex, navProvider),
@@ -542,7 +550,7 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
-  Widget _buildBottomNavLuckyRewardBar(LuckyReward reward, bool isRu, NavigationProvider navProvider) {
+  Widget _buildBottomNavLuckyRewardBar(LuckyReward reward, LuckyRewardProvider luckyProv, bool isRu, NavigationProvider navProvider) {
     final details = _getRewardDetails(reward, isRu);
 
     return AnimatedSize(
@@ -625,12 +633,15 @@ class _MainScreenState extends State<MainScreen> {
                           children: [
                             const Icon(Icons.timer_outlined, color: Color(0xFF0F172A), size: 13),
                             const SizedBox(width: 4),
-                            Text(
-                              reward.remainingFormatted,
-                              style: GoogleFonts.nunito(
-                                color: const Color(0xFF0F172A),
-                                fontWeight: FontWeight.w900,
-                                fontSize: 12,
+                            ValueListenableBuilder<int>(
+                              valueListenable: luckyProv.ticker,
+                              builder: (_, _, _) => Text(
+                                reward.remainingFormatted,
+                                style: GoogleFonts.nunito(
+                                  color: const Color(0xFF0F172A),
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12,
+                                ),
                               ),
                             ),
                           ],
@@ -838,12 +849,15 @@ class _MainScreenState extends State<MainScreen> {
                         children: [
                           const Icon(Icons.timer_outlined, color: Color(0xFF0F172A), size: 13),
                           const SizedBox(width: 4),
-                          Text(
-                            reward.remainingFormatted,
-                            style: GoogleFonts.nunito(
-                              color: const Color(0xFF0F172A),
-                              fontWeight: FontWeight.w900,
-                              fontSize: 11.5,
+                          ValueListenableBuilder<int>(
+                            valueListenable: luckyProv.ticker,
+                            builder: (_, _, _) => Text(
+                              reward.remainingFormatted,
+                              style: GoogleFonts.nunito(
+                                color: const Color(0xFF0F172A),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 11.5,
+                              ),
                             ),
                           ),
                         ],
@@ -913,15 +927,10 @@ class _MainScreenState extends State<MainScreen> {
               AnalyticsService.trackScreen("Ana Sayfa", detail: "Ana vitrin & Restoranları geziyor");
             }
           } else {
-            SystemChrome.setSystemUIOverlayStyle(
-              const SystemUiOverlayStyle(
-                statusBarColor: Color(0xFF531ABF),
-                statusBarIconBrightness: Brightness.light,
-                statusBarBrightness: Brightness.dark,
-                systemNavigationBarColor: Colors.white,
-                systemNavigationBarIconBrightness: Brightness.dark,
-              ),
-            );
+            ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+            if (index == 2 || navProvider.selectedIndex == 2) {
+              navProvider.onClearHomeSearch?.call();
+            }
             navProvider.setIndex(index);
             final titles = [
               "Fırsatlar & Kampanyalar",
@@ -948,68 +957,72 @@ class _MainScreenState extends State<MainScreen> {
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Transform.translate(
-                offset: const Offset(0, -4),
-                child: SizedBox(
-                  height: 46,
-                  child: Center(
-                    child: index == 3
-                        ? Consumer<CartProvider>(
-                            builder: (context, cart, child) {
-                              final int itemCount = cart.items.fold(0, (sum, item) => sum + item.quantity);
-                              return Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  AddToCartIcon(
-                                    key: cartKey,
-                                    icon: Icon(
-                                      isSelected ? activeIcon : inactiveIcon,
-                                      color: isSelected ? const Color(0xFF531ABF) : Colors.black,
-                                      size: 30,
-                                    ),
-                                    badgeOptions: const BadgeOptions(active: false),
+              SizedBox(
+                height: 50,
+                child: Center(
+                  child: index == 3
+                      ? Consumer<CartProvider>(
+                          builder: (context, cart, child) {
+                            final int itemCount = cart.items.fold(0, (sum, item) => sum + item.quantity);
+                            return Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                AddToCartIcon(
+                                  key: cartKey,
+                                  icon: Icon(
+                                    isSelected ? activeIcon : inactiveIcon,
+                                    color: isSelected ? const Color(0xFF531ABF) : Colors.black,
+                                    size: 28,
                                   ),
-                                  if (itemCount > 0)
-                                    Positioned(
-                                      right: -9,
-                                      top: -4,
-                                      child: Container(
-                                        padding: const EdgeInsets.all(4),
-                                        decoration: const BoxDecoration(
-                                          color: AppColors.accent,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Text(
-                                          itemCount.toString(),
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                  badgeOptions: const BadgeOptions(active: false),
+                                ),
+                                if (itemCount > 0)
+                                  Positioned(
+                                    right: -9,
+                                    top: -4,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.accent,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Text(
+                                        itemCount.toString(),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.bold,
                                         ),
                                       ),
                                     ),
-                                ],
-                              );
-                            },
-                          )
-                        : Icon(
-                            isSelected ? activeIcon : inactiveIcon,
-                            color: isSelected ? const Color(0xFF531ABF) : Colors.black,
-                            size: 30,
-                          ),
-                  ),
+                                  ),
+                              ],
+                            );
+                          },
+                        )
+                      : Icon(
+                          isSelected ? activeIcon : inactiveIcon,
+                          color: isSelected ? const Color(0xFF531ABF) : Colors.black,
+                          size: 28,
+                        ),
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
                 label,
                 maxLines: 1,
+                softWrap: false,
                 overflow: TextOverflow.ellipsis,
+                strutStyle: const StrutStyle(
+                  fontSize: 11.5,
+                  height: 1.2,
+                  forceStrutHeight: true,
+                ),
                 style: GoogleFonts.nunito(
                   fontSize: 11.5,
+                  height: 1.2,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: isSelected ? const Color(0xFF531ABF) : Colors.black,
                   letterSpacing: -0.2,
@@ -1048,15 +1061,8 @@ class _MainScreenState extends State<MainScreen> {
             }
             AnalyticsService.trackScreen("Ana Sayfa", detail: "Ana vitrin & Restoranları geziyor");
           } else {
-            SystemChrome.setSystemUIOverlayStyle(
-              const SystemUiOverlayStyle(
-                statusBarColor: Color(0xFF531ABF),
-                statusBarIconBrightness: Brightness.light,
-                statusBarBrightness: Brightness.dark,
-                systemNavigationBarColor: Colors.white,
-                systemNavigationBarIconBrightness: Brightness.dark,
-              ),
-            );
+            ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+            navProvider.onClearHomeSearch?.call();
             navProvider.setIndex(2);
             AnalyticsService.trackScreen("Ana Sayfa", detail: "Ana vitrin & Restoranları geziyor");
           }
@@ -1067,47 +1073,56 @@ class _MainScreenState extends State<MainScreen> {
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Transform.translate(
-                offset: const Offset(0, -6),
-                child: SizedBox(
-                  height: 52,
-                  child: Center(
-                    child: Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF521BC2).withValues(alpha: 0.45),
-                            blurRadius: 14,
-                            spreadRadius: 1.0,
-                            offset: const Offset(0, 3),
-                          ),
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.12),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
+              SizedBox(
+                height: 50,
+                child: Center(
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF531ABF),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF5D2CE6).withValues(alpha: 0.42),
+                          blurRadius: 18,
+                          spreadRadius: 2.0,
+                          offset: const Offset(0, 3),
+                        ),
+                        BoxShadow(
+                          color: const Color(0xFF7C4DFF).withValues(alpha: 0.22),
+                          blurRadius: 26,
+                          spreadRadius: 4.0,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: ClipOval(
                       child: Image.asset(
                         'assets/images/nav_g_purple_button.png',
-                        fit: BoxFit.contain,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
                       ),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
                 langProvider.translate('nav_order_now'),
                 maxLines: 1,
+                softWrap: false,
                 overflow: TextOverflow.ellipsis,
+                strutStyle: const StrutStyle(
+                  fontSize: 11.5,
+                  height: 1.2,
+                  forceStrutHeight: true,
+                ),
                 style: GoogleFonts.nunito(
                   fontSize: 11.5,
+                  height: 1.2,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   letterSpacing: -0.2,
                   color: isSelected ? const Color(0xFF531ABF) : Colors.black,
@@ -1120,9 +1135,37 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  Widget _buildSmoothTabs(int selectedIndex) {
+    return _FadeIndexedStack(
+      index: selectedIndex,
+      children: [
+        TickerMode(
+          enabled: selectedIndex == 0,
+          child: _buildTabNavigator(_dashboardNavKey, const DashboardPage()),
+        ),
+        TickerMode(
+          enabled: selectedIndex == 1,
+          child: _buildTabNavigator(_ordersNavKey, const OrdersPage()),
+        ),
+        TickerMode(
+          enabled: selectedIndex == 2,
+          child: _buildTabNavigator(_homeNavKey, const HomePage()),
+        ),
+        TickerMode(
+          enabled: selectedIndex == 3,
+          child: _buildTabNavigator(_cartNavKey, const CartPage()),
+        ),
+        TickerMode(
+          enabled: selectedIndex == 4,
+          child: _buildTabNavigator(_profileNavKey, const ProfilePage()),
+        ),
+      ],
+    );
+  }
+
   Widget _buildTabNavigator(GlobalKey<NavigatorState> key, Widget page) {
     return Container(
-      color: const Color(0xFF531ABF),
+      color: const Color(0xFFF9F7FC),
       child: Navigator(
         key: key,
         observers: [
@@ -1256,5 +1299,63 @@ class FloatingNavBarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _FadeIndexedStack extends StatefulWidget {
+  final int index;
+  final List<Widget> children;
+
+  const _FadeIndexedStack({
+    required this.index,
+    required this.children,
+  });
+
+  @override
+  State<_FadeIndexedStack> createState() => _FadeIndexedStackState();
+}
+
+class _FadeIndexedStackState extends State<_FadeIndexedStack>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 140),
+      value: 1.0,
+    );
+    _opacity = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _FadeIndexedStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      _controller.forward(from: 0.72);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _opacity,
+      child: IndexedStack(
+        index: widget.index,
+        children: widget.children,
+      ),
+    );
+  }
 }
 

@@ -3,6 +3,9 @@ import 'dart:js_interop';
 @JS('playCustomerChime')
 external void _jsPlayCustomerChime();
 
+@JS('playReviewReplyChime')
+external void _jsPlayReviewReplyChime();
+
 @JS('requestNotificationPermission')
 external JSPromise<JSString>? _jsRequestNotificationPermission();
 
@@ -21,6 +24,12 @@ external void _jsRequestWakeLock();
 @JS('enableBackgroundKeepAlive')
 external void _jsEnableBackgroundKeepAlive();
 
+@JS('getGelsinSplashRemainingMs')
+external JSNumber? _jsGetSplashRemainingMs();
+
+@JS('finishGelsinSplash')
+external void _jsFinishGelsinSplash();
+
 class AlertServicePlatform {
   static void enableBackgroundKeepAlive() {
     try {
@@ -30,6 +39,12 @@ class AlertServicePlatform {
   static void playChime() {
     try {
       _jsPlayCustomerChime();
+    } catch (_) {}
+  }
+
+  static void playReviewReplyChime() {
+    try {
+      _jsPlayReviewReplyChime();
     } catch (_) {}
   }
 
@@ -72,6 +87,20 @@ class AlertServicePlatform {
   static void requestWakeLock() {
     try {
       _jsRequestWakeLock();
+    } catch (_) {}
+  }
+
+  static int getSplashRemainingMs() {
+    try {
+      final res = _jsGetSplashRemainingMs();
+      if (res != null) return res.toDartInt;
+    } catch (_) {}
+    return 0;
+  }
+
+  static void finishWebSplash() {
+    try {
+      _jsFinishGelsinSplash();
     } catch (_) {}
   }
 }

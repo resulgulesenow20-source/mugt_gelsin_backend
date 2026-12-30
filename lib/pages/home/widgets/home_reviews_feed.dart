@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -9,10 +10,12 @@ import 'package:mugut_gelsin/pages/restaurant/restaurant_detail_page.dart';
 
 class HomeReviewsFeed extends StatelessWidget {
   final List<Restaurant> allRestaurants;
+  final int shuffleSeed;
 
   const HomeReviewsFeed({
     super.key,
     required this.allRestaurants,
+    this.shuffleSeed = 0,
   });
 
   Restaurant? _findRestaurant(String? id) {
@@ -86,11 +89,13 @@ class HomeReviewsFeed extends StatelessWidget {
         // En son eklenenleri en başa al (timestamp descending)
         cityReviews.sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
-        // En son eklenen 15 yorumu al (yorum metni olanlar öncelikli)
+        // Son 30 yorum havuzundan oturum tohumuna göre karıştır ve dükkanlara göre dağıt
         final withComment = cityReviews.where((r) => r.comment.trim().isNotEmpty).toList();
-        final reviews = (withComment.isNotEmpty ? withComment : cityReviews)
-            .take(15)
-            .toList();
+        final pool = (withComment.isNotEmpty ? withComment : cityReviews).take(30).toList();
+        if (shuffleSeed != 0 && pool.length > 1) {
+          pool.shuffle(Random((shuffleSeed + 606) & 0x3FFFFFFF));
+        }
+        final reviews = pool.take(15).toList();
 
         if (reviews.isEmpty) {
           return const SizedBox.shrink();
@@ -101,15 +106,36 @@ class HomeReviewsFeed extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-              child: Text(
-                langProvider.translate('customer_reviews'),
-                style: GoogleFonts.nunito(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16.5,
-                  height: 1.35,
-                  color: const Color(0xFF130A2A),
-                  letterSpacing: -0.2,
-                ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEDE8FA),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.forum_rounded,
+                      color: Color(0xFF4B1BBF),
+                      size: 16,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      langProvider.translate('customer_reviews'),
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.nunito(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 16.5,
+                        height: 1.35,
+                        color: const Color(0xFF130A2A),
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             SizedBox(
@@ -134,8 +160,7 @@ class HomeReviewsFeed extends StatelessWidget {
                   return GestureDetector(
                     onTap: () {
                       if (matchedRes != null) {
-                        Navigator.push(
-                          context,
+                        Navigator.of(context, rootNavigator: true).push(
                           MaterialPageRoute(
                             builder: (context) => RestaurantDetailPage(restaurant: matchedRes),
                           ),

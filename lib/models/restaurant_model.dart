@@ -11,6 +11,9 @@ class Food {
   final bool isCampaign; // ✅ Kampanyalı mı
   final double? oldPrice; // ✅ Eski fiyatı
   final bool isDailyOffer; // ✅ Günün teklifi mi
+  final bool isFeatured; // ⭐ Öne çıkarılan ürün mü
+  final bool isGelsinExclusive; // 👑 Diňe Gelsin'de özel menü mü
+  final bool exclusiveApproved; // ✅ Admin onaylı mı
   final String category; // ✅ Kategori bilgisi (Pizza, Döner, Çorba, İçecek vb.)
   final bool isAvailable; // ✅ Ürün satışta/stokta mı (Kapalı/Açık)
   final bool inStock; // ✅ Stok durumu
@@ -25,11 +28,19 @@ class Food {
     this.isCampaign = false,
     this.oldPrice,
     this.isDailyOffer = false,
+    this.isFeatured = false,
+    this.isGelsinExclusive = false,
+    this.exclusiveApproved = false,
     this.category = '',
     this.isAvailable = true,
     this.inStock = true,
     this.stock = 1,
   });
+
+  int get discountPercent {
+    if (oldPrice == null || oldPrice! <= price || oldPrice! <= 0) return 0;
+    return (((oldPrice! - price) / oldPrice!) * 100).round();
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -40,6 +51,9 @@ class Food {
     'isCampaign': isCampaign,
     'oldPrice': oldPrice,
     'isDailyOffer': isDailyOffer,
+    'isFeatured': isFeatured,
+    'isGelsinExclusive': isGelsinExclusive,
+    'exclusiveApproved': exclusiveApproved,
     'category': category,
     'isAvailable': isAvailable,
     'inStock': inStock,
@@ -63,6 +77,9 @@ class Food {
       isCampaign: json['isCampaign'] == true || json['is_campaign'] == true || json['kampanya'] == true,
       oldPrice: (json['oldPrice'] as num?)?.toDouble(),
       isDailyOffer: json['isDailyOffer'] == true,
+      isFeatured: json['isFeatured'] == true || json['is_featured'] == true,
+      isGelsinExclusive: json['isGelsinExclusive'] == true || json['is_gelsin_exclusive'] == true || json['dineGelsinde'] == true,
+      exclusiveApproved: json['exclusiveApproved'] == true || json['exclusive_approved'] == true || json['exclusiveStatus'] == 'approved',
       category: json['category']?.toString() ?? json['kategori']?.toString() ?? json['Kategori']?.toString() ?? '',
       isAvailable: calculatedAvail,
       inStock: calculatedAvail,
@@ -85,16 +102,22 @@ class FoodWithRestaurant {
   final String restaurantId;
   final String restaurantName;
   final double? minOrderAmount;
+  final double? deliveryFee;
   final bool restaurantIsOpen;
   final String? deliveryTime;
+  final String? restaurantRating;
+  final int? restaurantReviewCount;
 
   FoodWithRestaurant({
     required this.food,
     required this.restaurantId,
     required this.restaurantName,
     this.minOrderAmount,
+    this.deliveryFee,
     this.restaurantIsOpen = true,
     this.deliveryTime,
+    this.restaurantRating,
+    this.restaurantReviewCount,
   });
 
   Map<String, dynamic> toJson() => {
@@ -102,8 +125,11 @@ class FoodWithRestaurant {
     'restaurantId': restaurantId,
     'restaurantName': restaurantName,
     'minOrderAmount': minOrderAmount,
+    'deliveryFee': deliveryFee,
     'restaurantIsOpen': restaurantIsOpen,
     'deliveryTime': deliveryTime,
+    'restaurantRating': restaurantRating,
+    'restaurantReviewCount': restaurantReviewCount,
   };
 
   factory FoodWithRestaurant.fromJson(Map<String, dynamic> json) => FoodWithRestaurant(
@@ -111,8 +137,11 @@ class FoodWithRestaurant {
     restaurantId: json['restaurantId'] ?? '',
     restaurantName: json['restaurantName'] ?? '',
     minOrderAmount: (json['minOrderAmount'] as num?)?.toDouble(),
+    deliveryFee: (json['deliveryFee'] as num?)?.toDouble(),
     restaurantIsOpen: json['restaurantIsOpen'] ?? true,
     deliveryTime: json['deliveryTime'],
+    restaurantRating: json['restaurantRating']?.toString(),
+    restaurantReviewCount: (json['restaurantReviewCount'] as num?)?.toInt(),
   );
 }
 
@@ -211,6 +240,22 @@ class Restaurant {
     this.specialOfferType,
     this.businessType = 'restaurant',
   });
+
+  static bool _isPenaltyClosedDynamic(dynamic rawUntil) {
+    if (rawUntil == null) return false;
+    DateTime? until;
+    if (rawUntil is DateTime) {
+      until = rawUntil;
+    } else if (rawUntil is String && rawUntil.trim().isNotEmpty) {
+      until = DateTime.tryParse(rawUntil.trim());
+    } else {
+      try {
+        final dt = (rawUntil as dynamic).toDate();
+        if (dt is DateTime) until = dt;
+      } catch (_) {}
+    }
+    return until != null && DateTime.now().isBefore(until);
+  }
 
   Restaurant copyWith({
     String? id,
@@ -381,6 +426,7 @@ class Restaurant {
           json['isOpen'] != '0' &&
           json['is_open'] != false &&
           json['is_open'] != 'false' &&
+          !_isPenaltyClosedDynamic(json['penaltyClosedUntil']) &&
           (json['status'] ?? '').toString().toLowerCase().trim() != 'closed' &&
           (json['status'] ?? '').toString().toLowerCase().trim() != 'kapali' &&
           (json['status'] ?? '').toString().toLowerCase().trim() != 'kapalı' &&
@@ -405,10 +451,11 @@ class Restaurant {
       businessType: json['businessType']?.toString() ?? 'restaurant',
     );
   }
-  DeliveryZone? getActiveZone(double? userLat, double? userLng, {String? userRegion, String? userDistrict}) {
-    if (deliveryZones.isEmpty) return null;
-
-    String norm(String s) => s.toLowerCase().trim()
+  static String _normGeo(String? s) {
+    if (s == null) return '';
+    return s
+        .toLowerCase()
+        .trim()
         .replaceAll('ı', 'i')
         .replaceAll('ö', 'o')
         .replaceAll('ü', 'u')
@@ -416,27 +463,202 @@ class Restaurant {
         .replaceAll('ğ', 'g')
         .replaceAll('ç', 'c')
         .replaceAll('ä', 'a')
-        .replaceAll('ý', 'y');
+        .replaceAll('ý', 'y')
+        .replaceAll('ž', 'z')
+        .replaceAll('ň', 'n')
+        .replaceAll('askabat', 'asgabat')
+        .replaceAll('ashgabat', 'asgabat')
+        .replaceAll('turkmenbashy', 'turkmenbasi')
+        .replaceAll('turkmenbasy', 'turkmenbasi');
+  }
 
-    final targetDistrict = norm(userDistrict ?? '');
-    final targetRegion = norm(userRegion ?? '');
+  static bool _isAshgabatOrAhalText(String normText) {
+    return normText.contains('asgabat') ||
+        normText.contains('ahal') ||
+        normText.contains('anew') ||
+        normText.contains('gokdepe') ||
+        normText.contains('tejen') ||
+        normText.contains('baherden') ||
+        normText.contains('bagtyyarlyk') ||
+        normText.contains('berkararlyk') ||
+        normText.contains('buzmeyin') ||
+        normText.contains('kopetdag');
+  }
+
+  static (String? city, String? province) _detectFromTokenText(
+    String text, {
+    bool allowHazarKenarAsTurkmenbasi = true,
+    bool isNearBalkanabat = false,
+    bool isNearTurkmenbasi = false,
+  }) {
+    if (text.isEmpty) return (null, null);
+
+    if (text.contains('balkanabat') ||
+        text.contains('nebitdag') ||
+        text.contains('nefitdag') ||
+        text.contains('nebltdag')) {
+      return ('balkanabat', 'balkan');
+    }
+    if (text.contains('turkmenbasi') ||
+        text.contains('awaza') ||
+        text.contains('sagadam') ||
+        ((text.contains('hazar') || text.contains('kenar')) &&
+            allowHazarKenarAsTurkmenbasi &&
+            !isNearBalkanabat &&
+            (isNearTurkmenbasi ||
+                (!text.contains('kv') &&
+                    !text.contains('kw') &&
+                    !text.contains('sovda') &&
+                    !text.contains('sowda') &&
+                    !text.contains('merkez'))))) {
+      return ('turkmenbasi', 'balkan');
+    }
+    if (text.contains('serdar') || text.contains('gyzylarbat')) {
+      return ('serdar', 'balkan');
+    }
+    if (text.contains('bereket') || text.contains('gazanjyk')) {
+      return ('bereket', 'balkan');
+    }
+    if (text.contains('etrek') || text.contains('magtymguly')) {
+      return ('balkan_other', 'balkan');
+    }
+    if (text.contains('balkan')) {
+      return (isNearTurkmenbasi ? 'turkmenbasi' : 'balkanabat', 'balkan');
+    }
+    if (text.contains('asgabat')) {
+      return ('asgabat', 'asgabat');
+    }
+    if (text.contains('anew') ||
+        text.contains('ak bugday') ||
+        text.contains('ahal') ||
+        text.contains('gokdepe') ||
+        text.contains('tejen') ||
+        text.contains('baherden') ||
+        text.contains('kaka') ||
+        text.contains('sarahs')) {
+      return ('ahal', 'ahal');
+    }
+    if (text.contains('mary') ||
+        text.contains('bayramaly') ||
+        text.contains('murgap') ||
+        text.contains('yoloten') ||
+        text.contains('sakarcage')) {
+      return ('mary', 'mary');
+    }
+    if (text.contains('dasoguz') ||
+        text.contains('koneurgenc') ||
+        text.contains('boldumsaz') ||
+        text.contains('gubadag') ||
+        text.contains('akdepe')) {
+      return ('dasoguz', 'dasoguz');
+    }
+    if (text.contains('turkmenabat') ||
+        text.contains('lebap') ||
+        text.contains('carjew') ||
+        text.contains('kerki') ||
+        text.contains('sayat') ||
+        text.contains('halac') ||
+        text.contains('danew')) {
+      return ('turkmenabat', 'lebap');
+    }
+    return (null, null);
+  }
+
+  /// Resolves city & province tokens cleanly across city names and welayat names.
+  /// Prioritizes structured city/district fields before free-text street addresses so
+  /// street names (e.g. "Aşgabat köçesi" or "211 kv hazar" in Balkanabat) never override the real city.
+  static (String? city, String? province) _detectCityAndProvince(
+    String structuredFieldsNorm, {
+    String freeTextAddressNorm = '',
+    double? lat,
+    double? lng,
+  }) {
+    final bool hasCoords = lat != null && lng != null && lat != 0.0 && lng != 0.0;
+    final bool isNearBalkanabat = hasCoords && DistanceHelper.calculateDistance(lat, lng, 39.51, 54.36) <= 30.0;
+    final bool isNearTurkmenbasi = hasCoords && DistanceHelper.calculateDistance(lat, lng, 40.02, 52.96) <= 35.0;
+
+    final structured = _detectFromTokenText(
+      structuredFieldsNorm.trim(),
+      allowHazarKenarAsTurkmenbasi: true,
+      isNearBalkanabat: isNearBalkanabat,
+      isNearTurkmenbasi: isNearTurkmenbasi,
+    );
+    if (structured.$1 != null || structured.$2 != null) {
+      return structured;
+    }
+
+    return _detectFromTokenText(
+      freeTextAddressNorm.trim(),
+      allowHazarKenarAsTurkmenbasi: true,
+      isNearBalkanabat: isNearBalkanabat,
+      isNearTurkmenbasi: isNearTurkmenbasi,
+    );
+  }
+
+  /// Avoids treating the default Ashgabat registration fallback (37.96, 58.326) as real GPS for non-Ashgabat shops.
+  (double, double) _effectiveShopCoords(String normResCity, String normResAddress) {
+    final bool isAshgabatShop = _isAshgabatOrAhalText('$normResCity $normResAddress');
+    final bool hasStaleAshgabatPlaceholder = latitude != null &&
+        longitude != null &&
+        (latitude! - 37.96).abs() < 0.025 &&
+        (longitude! - 58.326).abs() < 0.025 &&
+        !isAshgabatShop;
+
+    if (latitude != null && longitude != null && latitude != 0.0 && longitude != 0.0 && !hasStaleAshgabatPlaceholder) {
+      return (latitude!, longitude!);
+    }
+    return DistanceHelper.getCityCoordinates(normResCity.isNotEmpty ? normResCity : normResAddress);
+  }
+
+  static bool _isInvalidOrForeignCoords(double? lat, double? lng, String? uCity, String? uProv) {
+    if (lat == null || lng == null || lat == 0.0 || lng == 0.0) return true;
+    // Out-of-Turkmenistan GPS (e.g. simulator/VPN/foreign coords while address city is Turkmen)
+    if ((uCity != null || uProv != null) && (lat < 35.0 || lat > 43.0 || lng < 51.0 || lng > 67.0)) {
+      return true;
+    }
+    final bool isUserAshgabat = uCity == 'asgabat' || uCity == 'ahal' || uProv == 'asgabat' || uProv == 'ahal';
+    if (!isUserAshgabat && (uCity != null || uProv != null) && (lat - 37.96).abs() < 0.025 && (lng - 58.32).abs() < 0.025) {
+      return true;
+    }
+    return false;
+  }
+
+  DeliveryZone? getActiveZone(double? userLat, double? userLng, {String? userRegion, String? userDistrict}) {
+    final activeZones = deliveryZones.where((z) => z.isActive).toList();
+    if (activeZones.isEmpty) return null;
+
+    final targetDistrict = _normGeo(userDistrict);
+    final targetRegion = _normGeo(userRegion);
+
+    double? effectiveLat = (userLat != null && userLat != 0.0) ? userLat : null;
+    double? effectiveLng = (userLng != null && userLng != 0.0) ? userLng : null;
+    final (uCity, uProv) = _detectCityAndProvince('$targetDistrict $targetRegion');
+    if (_isInvalidOrForeignCoords(effectiveLat, effectiveLng, uCity, uProv)) {
+      if (targetDistrict.isNotEmpty || targetRegion.isNotEmpty) {
+        final fallback = DistanceHelper.getCityCoordinates(targetDistrict.isNotEmpty ? targetDistrict : targetRegion);
+        effectiveLat = fallback.$1;
+        effectiveLng = fallback.$2;
+      } else {
+        effectiveLat = null;
+        effectiveLng = null;
+      }
+    }
 
     // 1. GPS koordinatları ile Poligon kontrolü (En yüksek hassasiyet)
-    if (userLat != null && userLng != null) {
-      for (var zone in deliveryZones) {
+    if (effectiveLat != null && effectiveLng != null) {
+      for (var zone in activeZones) {
         if (zone.polygonPoints.isNotEmpty) {
-          if (DistanceHelper.isPointInPolygon(userLat, userLng, zone.polygonPoints)) {
+          if (DistanceHelper.isPointInPolygon(effectiveLat, effectiveLng, zone.polygonPoints)) {
             return zone;
           }
         }
       }
 
       // 2. GPS koordinatları ile Yarıçap (Radius) kontrolü
-      double rLat = latitude ?? DistanceHelper.getCityCoordinates(city).$1;
-      double rLng = longitude ?? DistanceHelper.getCityCoordinates(city).$2;
-      double distance = DistanceHelper.calculateDistance(userLat, userLng, rLat, rLng);
+      final shopCoords = _effectiveShopCoords(_normGeo(city), _normGeo(address));
+      final double distance = DistanceHelper.calculateDistance(effectiveLat, effectiveLng, shopCoords.$1, shopCoords.$2);
 
-      for (var zone in deliveryZones) {
+      for (var zone in activeZones) {
         if (zone.polygonPoints.isEmpty && zone.radius > 0) {
           if (distance <= zone.radius) {
             return zone;
@@ -448,11 +670,10 @@ class Restaurant {
     // 3. Bölge / Etrap İsmi ile Eşleştirme (SADECE harita poligonu veya yarıçapı OLMAYAN sözel bölgeler için)
     // DİKKAT: Haritada poligon çizilmiş bölgeler ASLA isim benzerliğiyle eşleştirilemez!
     if (targetDistrict.isNotEmpty || targetRegion.isNotEmpty) {
-      for (var zone in deliveryZones) {
-        // Eğer bölgenin zaten haritada poligonu varsa, koordinat kontrolünden geçememişse isimle eşleşemez!
+      for (var zone in activeZones) {
         if (zone.polygonPoints.isNotEmpty || zone.radius > 0) continue;
 
-        final normZone = norm(zone.name);
+        final normZone = _normGeo(zone.name);
         if (normZone.isEmpty) continue;
         if (targetDistrict.isNotEmpty && normZone == targetDistrict) {
           return zone;
@@ -474,116 +695,130 @@ class Restaurant {
     String? userRegion,
     String? userDistrict,
     String? userAddress,
+    bool isApproximateLocation = false,
   }) {
-    String norm(String? s) {
-      if (s == null) return '';
-      return s.toLowerCase().trim()
-          .replaceAll('ı', 'i')
-          .replaceAll('ö', 'o')
-          .replaceAll('ü', 'u')
-          .replaceAll('ş', 's')
-          .replaceAll('ğ', 'g')
-          .replaceAll('ç', 'c')
-          .replaceAll('ä', 'a')
-          .replaceAll('ý', 'y')
-          .replaceAll('askabat', 'asgabat');
-    }
+    final normResCity = _normGeo(city);
+    final normResAddress = _normGeo(address);
+    final normUserReg = _normGeo(userRegion);
+    final normUserDist = _normGeo(userDistrict);
+    final normUserAddr = _normGeo(userAddress);
 
-    final normResCity = norm(city);
-    final normResAddress = norm(address);
-    final normUserReg = norm(userRegion);
-    final normUserDist = norm(userDistrict);
-    final normUserAddr = norm(userAddress);
+    final (detectedResCity, detectedResProvince) = _detectCityAndProvince(
+      '$normResCity ${deliveryDistricts.map(_normGeo).join(' ')}',
+      freeTextAddressNorm: normResAddress,
+      lat: latitude,
+      lng: longitude,
+    );
+    final (detectedUserCity, detectedUserProvince) = _detectCityAndProvince(
+      '$normUserDist $normUserReg',
+      freeTextAddressNorm: normUserAddr,
+      lat: userLat,
+      lng: userLng,
+    );
 
-    // RESTORAN VE KULLANICI ŞEHİR/İLÇE UYUMSUZLUĞU KONTROLÜ:
-    // Örneğin restoran Balkanabat'ta ise, Mary veya Aşgabat'taki bir kullanıcıya ASLA teslimat yapamaz!
-    const majorCities = ['asgabat', 'balkanabat', 'turkmenbasi', 'serdar', 'bereket', 'mary', 'dasoguz', 'turkmenabat'];
-    
-    String? detectedResCity;
-    for (final c in majorCities) {
-      if (normResCity.contains(c) || normResAddress.contains(c)) {
-        detectedResCity = c;
-        break;
-      }
+    // Şehir/bölge kesin olarak farklıysa (örn: Balkanabat vs Mary/Aşgabat), teslimat imkansızdır
+    if (detectedResProvince != null && detectedUserProvince != null && detectedResProvince != detectedUserProvince) {
+      return false;
     }
-    
-    String? detectedUserCity;
-    for (final c in majorCities) {
-      if (normUserDist.contains(c) || normUserReg.contains(c) || normUserAddr.contains(c)) {
-        detectedUserCity = c;
-        break;
-      }
-    }
-
-    // Şehirler farklı ise (örn: Balkanabat vs Mary/Aşgabat), teslimat İMKANSIZDIR
     if (detectedResCity != null && detectedUserCity != null && detectedResCity != detectedUserCity) {
+      // Aynı il içinde farklı uzak şehirler (örn: Balkanabat vs Türkmenbaşy ~130km)
       return false;
     }
 
-    // 1. ÖNCELİK A: Restoran / Market özel teslimat bölgeleri (poligon / yarıçap) belirlemiş mi?
-    if (deliveryZones.isNotEmpty) {
+    // 1. ÖNCELİK A: Restoran / Market aktif özel teslimat bölgeleri (poligon / yarıçap) belirlemiş mi?
+    final activeZones = deliveryZones.where((z) => z.isActive).toList();
+    if (activeZones.isNotEmpty) {
       final activeZone = getActiveZone(userLat, userLng, userRegion: userRegion, userDistrict: userDistrict);
+      if (activeZone != null) {
+        return true;
+      }
+      // Misafir kullanıcı yalnızca şehir seçtiyse veya kayıtlı adreste GPS koordinatı eksik/geçersizse,
+      // restoran aynı şehirde aktif teslimat bölgesi tanımlamışsa izin ver
+      final bool hasMissingGps = _isInvalidOrForeignCoords(userLat, userLng, detectedUserCity, detectedUserProvince);
+      if ((isApproximateLocation || hasMissingGps) &&
+          detectedResCity != null &&
+          detectedUserCity != null &&
+          detectedResCity == detectedUserCity) {
+        final cityCoords = DistanceHelper.getCityCoordinates(detectedUserCity);
+        final hasZoneInCity = activeZones.any((z) {
+          if (z.polygonPoints.isEmpty) return true;
+          double sumLat = 0, sumLng = 0;
+          for (final p in z.polygonPoints) {
+            sumLat += p['lat'] ?? 0.0;
+            sumLng += p['lng'] ?? 0.0;
+          }
+          final cLat = sumLat / z.polygonPoints.length;
+          final cLng = sumLng / z.polygonPoints.length;
+          return DistanceHelper.calculateDistance(cLat, cLng, cityCoords.$1, cityCoords.$2) <= 45.0;
+        });
+        if (hasZoneInCity) return true;
+      }
       // EĞER ÖZEL HARİTA BÖLGESİ ÇİZİLMİŞSE, BU BÖLGELER KESİN SINIRDIR!
-      // Poligon dışındaki kullanıcılara asla teslimat yapılamaz, genel ilçe listesine düşülemez!
-      return activeZone != null;
+      return false;
     }
 
     // 2. ÖNCELİK B: Restoran teslimat ilçeleri (deliveryDistricts) belirlemiş mi?
     if (deliveryDistricts.isNotEmpty) {
-      final normDistricts = deliveryDistricts.map((d) => norm(d)).toList();
-      bool matchesDistrict = normDistricts.any((d) =>
+      final normDistricts = deliveryDistricts.map((d) => _normGeo(d)).toList();
+      final bool matchesDistrict = normDistricts.any((d) =>
           d.isNotEmpty &&
           (d == normUserDist ||
            d == normUserReg ||
            (normUserDist.isNotEmpty && (d.contains(normUserDist) || normUserDist.contains(d))) ||
-           (normUserAddr.isNotEmpty && normUserAddr.contains(d))));
+           (normUserAddr.isNotEmpty && normUserAddr.contains(d)) ||
+           (detectedUserCity != null && _detectCityAndProvince(d).$1 == detectedUserCity)));
       if (matchesDistrict) {
         return true;
       }
-    }
-
-    // EĞER RESTORAN ÖZEL BÖLGELER VEYA İLÇELER TANIMLAMIŞSA
-    // VE KULLANICI BUNLARIN HİÇBİRİNE GİRMİYORSA -> KESİNLİKLE TESLİMAT YAPMAZ!
-    if (deliveryZones.isNotEmpty || deliveryDistricts.isNotEmpty) {
+      // Kullanıcı adresinin ilçe adı haritadan "209 kwartal" gibi mahalle olarak geldiyse GPS koordinatıyla da doğrula
+      if (userLat != null && userLng != null && userLat != 0.0 && userLng != 0.0) {
+        final bool withinListedDistrictCoords = normDistricts.any((d) {
+          if (d.isEmpty) return false;
+          final dc = DistanceHelper.getCityCoordinates(d);
+          return DistanceHelper.calculateDistance(userLat, userLng, dc.$1, dc.$2) <= 20.0;
+        });
+        if (withinListedDistrictCoords) return true;
+      }
       return false;
     }
 
-    // 3. ÖNCELİK C: Restoran hiçbir özel bölge tanımlamamışsa (Varsayılan Yerel Kural):
-    // Aynı şehir içinde olmalı ve yerel kurye menzili içinde (max 6.0 km) bulunmalıdır.
-    double? uLat = userLat;
-    double? uLng = userLng;
-    if (uLat == null || uLng == null) {
+    // 3. ÖNCELİK C: Özel bölge tanımlamamış dükkanlar için aynı şehir / yerel kurye menzili:
+    final double resolvedUserLat;
+    final double resolvedUserLng;
+    if (_isInvalidOrForeignCoords(userLat, userLng, detectedUserCity, detectedUserProvince)) {
       final coords = DistanceHelper.getCityCoordinates(normUserDist.isNotEmpty ? normUserDist : normUserReg);
-      uLat = coords.$1;
-      uLng = coords.$2;
+      resolvedUserLat = coords.$1;
+      resolvedUserLng = coords.$2;
+    } else {
+      resolvedUserLat = userLat!;
+      resolvedUserLng = userLng!;
     }
 
-    double rLat = latitude ?? DistanceHelper.getCityCoordinates(normResCity).$1;
-    double rLng = longitude ?? DistanceHelper.getCityCoordinates(normResCity).$2;
+    final shopCoords = _effectiveShopCoords(normResCity, normResAddress);
+    final double distKm = DistanceHelper.calculateDistance(resolvedUserLat, resolvedUserLng, shopCoords.$1, shopCoords.$2);
 
-    double distKm = DistanceHelper.calculateDistance(uLat, uLng, rLat, rLng);
-
-    // Özel bölge belirtmeyen restoran için maksimum teslimat menzili 6.0 km
-    if (distKm <= 6.0) {
-      if (detectedResCity != null && detectedUserCity != null && detectedResCity == detectedUserCity) {
-        return true;
-      }
-      if (normResCity.isNotEmpty && normUserReg.isNotEmpty && 
-          (normResCity.contains(normUserReg) || normUserReg.contains(normResCity))) {
-        return true;
-      }
-      if (normResCity.isNotEmpty && normUserDist.isNotEmpty && 
-          (normResCity.contains(normUserDist) || normUserDist.contains(normResCity))) {
-        return true;
-      }
+    if (detectedResCity != null && detectedUserCity != null && detectedResCity == detectedUserCity) {
+      return distKm <= 22.0;
     }
 
-    // Aynı ilçe adı geçiyorsa ve mesafe kurye limitleri içindeyse (max 8.0 km)
-    if (normUserDist.isNotEmpty && (normResAddress.contains(normUserDist) || normResCity.contains(normUserDist))) {
-      return distKm <= 8.0;
+    if (detectedResProvince != null && detectedUserProvince != null && detectedResProvince == detectedUserProvince) {
+      return distKm <= 22.0;
     }
 
-    return false;
+    // Şehir adı veya etrap adı doğrudan eşleşiyorsa yerel şehir menzili (max 20.0 km)
+    if (normResCity.isNotEmpty && normUserReg.isNotEmpty &&
+        (normResCity.contains(normUserReg) || normUserReg.contains(normResCity))) {
+      return distKm <= 20.0;
+    }
+    if (normResCity.isNotEmpty && normUserDist.isNotEmpty &&
+        (normResCity.contains(normUserDist) || normUserDist.contains(normResCity))) {
+      return distKm <= 20.0;
+    }
+    if (normUserDist.isNotEmpty && normResAddress.contains(normUserDist)) {
+      return distKm <= 20.0;
+    }
+
+    return distKm <= 6.0;
   }
 
   double getEffectiveDeliveryFee(double? userLat, double? userLng, {String? userRegion, String? userDistrict}) {

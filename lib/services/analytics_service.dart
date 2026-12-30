@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
@@ -30,6 +31,7 @@ class AnalyticsService {
   static bool _isOnline = true;
   static Timer? _heartbeatTimer;
   static bool _isInitialized = false;
+  static const MethodChannel _deviceInstallChannel = MethodChannel('com.gelsin.app/device_install');
   static final _PresenceLifecycleObserver _lifecycleObserver = _PresenceLifecycleObserver();
 
   /// Varlık ve Canlı Ekran Takip Sistemini Başlatır
@@ -47,6 +49,9 @@ class AnalyticsService {
 
       WidgetsBinding.instance.addObserver(_lifecycleObserver);
 
+      // Kurulum & cihaz bilgilerini Firestore 'app_installs' koleksiyonuna işle
+      unawaited(_trackAppInstall(prefs));
+
       // İlk varlık kaydı
       await _pingPresence(isNewSession: true);
 
@@ -59,6 +64,156 @@ class AnalyticsService {
       });
     } catch (e) {
       debugPrint('[AnalyticsService] initializePresence error: $e');
+    }
+  }
+
+  static Future<Map<String, String>> _resolveUserMeta([SharedPreferences? existingPrefs]) async {
+    final prefs = existingPrefs ?? await SharedPreferences.getInstance();
+    final user = _auth.currentUser;
+    final savedUid = prefs.getString('saved_uid') ?? '';
+    final savedPhone = prefs.getString('saved_phone') ?? '';
+    final savedName = prefs.getString('saved_name') ?? '';
+
+    final String uid = (user?.uid != null && user!.uid.isNotEmpty) ? user.uid : savedUid;
+    final String phone = (user?.phoneNumber != null && user!.phoneNumber!.isNotEmpty)
+        ? user.phoneNumber!
+        : savedPhone;
+    final String name = (user?.displayName != null && user!.displayName!.isNotEmpty)
+        ? user.displayName!
+        : (savedName.isNotEmpty ? savedName : (phone.isNotEmpty ? phone : 'Misafir Müşteri'));
+
+    return {
+      'userId': uid,
+      'userPhone': phone,
+      'userName': name,
+    };
+  }
+
+  static Future<void> _trackAppInstall(SharedPreferences prefs) async {
+    try {
+      if (_deviceId == null || _deviceId!.isEmpty) return;
+
+      Map<String, dynamic> nativeInfo = {};
+      if (!kIsWeb) {
+        try {
+          final res = await _deviceInstallChannel
+              .invokeMapMethod<String, dynamic>('getDeviceAndInstallInfo')
+              .timeout(const Duration(seconds: 4));
+          if (res != null) nativeInfo = res;
+        } catch (e) {
+          debugPrint('[AnalyticsService] native device_install fallback: $e');
+        }
+      }
+
+      final platform = (nativeInfo['platform'] ?? _getPlatform()).toString();
+      final brand = (nativeInfo['brand'] ?? (kIsWeb ? 'Web' : '')).toString();
+      final model = (nativeInfo['model'] ?? (kIsWeb ? 'Tarayıcı' : platform)).toString();
+      final deviceName = (nativeInfo['deviceName'] ?? '$brand $model'.trim()).toString();
+      final osVersion = (nativeInfo['osVersion'] ?? (kIsWeb ? 'Web' : platform)).toString();
+      final appVersion = (nativeInfo['appVersion'] ?? '').toString();
+      final installerPkg = (nativeInfo['installerPackageName'] ?? '').toString();
+      final installReferrer = (nativeInfo['installReferrer'] ?? '').toString();
+
+      String installSource;
+      if (kIsWeb || platform == 'Web') {
+        installSource = 'Web';
+      } else if (platform == 'Android') {
+        if (installerPkg == 'com.android.vending' ||
+            installReferrer.toLowerCase().contains('google-play')) {
+          installSource = 'Google Play';
+        } else if (installerPkg.isNotEmpty) {
+          installSource = installerPkg;
+        } else {
+          installSource = 'APK / Direkt';
+        }
+      } else if (platform == 'iOS') {
+        installSource = installerPkg.isNotEmpty ? installerPkg : 'App Store';
+      } else {
+        installSource = platform;
+      }
+
+      final int nowMs = DateTime.now().millisecondsSinceEpoch;
+      int firstOpenMs = prefs.getInt('app_install_first_open_ms_v1') ?? 0;
+      final bool isFirstRecord = !(prefs.getBool('app_install_recorded_v1') ?? false);
+      if (firstOpenMs <= 0) {
+        firstOpenMs = nowMs;
+        await prefs.setInt('app_install_first_open_ms_v1', firstOpenMs);
+      }
+
+      final int installBeginSec = (nativeInfo['installBeginTimestampSeconds'] as num?)?.toInt() ?? 0;
+      final int referrerClickSec = (nativeInfo['referrerClickTimestampSeconds'] as num?)?.toInt() ?? 0;
+      final int firstInstallTimeMs = (nativeInfo['firstInstallTimeMs'] as num?)?.toInt() ?? 0;
+
+      int? downloadDurationSec;
+      if (installBeginSec > 0 && firstInstallTimeMs > 0) {
+        final diff = (firstInstallTimeMs ~/ 1000) - installBeginSec;
+        if (diff >= 0 && diff <= 86400) {
+          downloadDurationSec = diff;
+        }
+      }
+
+      final int installStartMs = installBeginSec > 0
+          ? installBeginSec * 1000
+          : (firstInstallTimeMs > 0 ? firstInstallTimeMs : firstOpenMs);
+
+      final userMeta = await _resolveUserMeta(prefs);
+
+      final Map<String, dynamic> docData = {
+        'deviceId': _deviceId,
+        'platform': platform,
+        'brand': brand,
+        'model': model,
+        'deviceName': deviceName,
+        'osVersion': osVersion,
+        'appVersion': appVersion,
+        'installSource': installSource,
+        'installerPackage': installerPkg,
+        'installReferrer': installReferrer,
+        'userId': userMeta['userId'],
+        'userPhone': userMeta['userPhone'],
+        'userName': userMeta['userName'],
+        'lastActiveAt': FieldValue.serverTimestamp(),
+      };
+
+      if (isFirstRecord) {
+        docData['firstOpenAt'] = FieldValue.serverTimestamp();
+        docData['firstOpenMs'] = firstOpenMs;
+        docData['installStartMs'] = installStartMs;
+        if (firstInstallTimeMs > 0) docData['firstInstallTimeMs'] = firstInstallTimeMs;
+        if (installBeginSec > 0) docData['installBeginTimestampSec'] = installBeginSec;
+        if (referrerClickSec > 0) docData['referrerClickTimestampSec'] = referrerClickSec;
+        if (downloadDurationSec != null) docData['downloadDurationSec'] = downloadDurationSec;
+      }
+
+      await _firestore
+          .collection('app_installs')
+          .doc(_deviceId)
+          .set(docData, SetOptions(merge: true));
+
+      if (isFirstRecord) {
+        await prefs.setBool('app_install_recorded_v1', true);
+      }
+    } catch (e) {
+      debugPrint('[AnalyticsService] _trackAppInstall error: $e');
+    }
+  }
+
+  /// Kullanıcı giriş yaptığında telefon numarasını ve adını cihaz kurulum kaydıyla eşleştirir
+  static Future<void> syncUserToInstallRecord() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final devId = _deviceId ?? prefs.getString('gelsin_presence_device_id');
+      if (devId == null || devId.isEmpty) return;
+      final userMeta = await _resolveUserMeta(prefs);
+      await _firestore.collection('app_installs').doc(devId).set({
+        'userId': userMeta['userId'],
+        'userPhone': userMeta['userPhone'],
+        'userName': userMeta['userName'],
+        'lastActiveAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      await _pingPresence();
+    } catch (e) {
+      debugPrint('[AnalyticsService] syncUserToInstallRecord error: $e');
     }
   }
 
@@ -82,14 +237,10 @@ class AnalyticsService {
   static Future<void> _pingPresence({bool isNewSession = false}) async {
     try {
       if (_deviceId == null || _deviceId!.isEmpty) return;
-      final user = _auth.currentUser;
-      final String userName = (user?.displayName != null && user!.displayName!.isNotEmpty)
-          ? user.displayName!
-          : (user?.phoneNumber != null && user!.phoneNumber!.isNotEmpty
-              ? user.phoneNumber!
-              : 'Misafir Müşteri');
-      final String userPhone = user?.phoneNumber ?? '';
-      final String uid = user?.uid ?? '';
+      final userMeta = await _resolveUserMeta();
+      final String userName = userMeta['userName'] ?? 'Misafir Müşteri';
+      final String userPhone = userMeta['userPhone'] ?? '';
+      final String uid = userMeta['userId'] ?? '';
 
       final Map<String, dynamic> data = {
         'deviceId': _deviceId,
@@ -183,12 +334,12 @@ class AnalyticsService {
         restaurantId: docId,
       );
 
-      // 2. Dükkan genel görüntüleme/keşif sayacını artır
+      // 2. Dükkan genel görüntüleme/keşif sayacını artır (yalnızca mevcut doc'a yaz, hayalet stub oluşturma)
       if (docId.isNotEmpty) {
-        _firestore.collection('Dukkanlar').doc(docId).set({
+        _firestore.collection('Dukkanlar').doc(docId).update({
           'viewCount': FieldValue.increment(1),
           'lastVisitedAt': now,
-        }, SetOptions(merge: true)).catchError((e) {
+        }).catchError((e) {
           debugPrint('[AnalyticsService] Dukkan viewCount error: $e');
         });
       }

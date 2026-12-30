@@ -2,30 +2,118 @@ package com.gelsin.app
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.content.ContentResolver
+import android.graphics.Color
 import android.media.AudioAttributes
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import io.flutter.embedding.android.FlutterActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import com.android.installreferrer.api.InstallReferrerClient
+import com.android.installreferrer.api.InstallReferrerStateListener
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.atomic.AtomicBoolean
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
+    private val channelName = "com.gelsin.app/device_install"
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(
+                Color.TRANSPARENT,
+                Color.TRANSPARENT
+            )
+        )
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            window.statusBarColor = android.graphics.Color.parseColor("#531ABF")
-            window.navigationBarColor = android.graphics.Color.WHITE
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                window.insetsController?.setSystemBarsAppearance(
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                )
+        createOrderNotificationChannel()
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+            .setMethodCallHandler { call, result ->
+                if (call.method == "getDeviceAndInstallInfo") {
+                    fetchDeviceAndInstallInfo(result)
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+
+    private fun fetchDeviceAndInstallInfo(result: MethodChannel.Result) {
+        val info = HashMap<String, Any?>()
+        val manufacturer = (Build.MANUFACTURER ?: "").trim()
+        val model = (Build.MODEL ?: "").trim()
+        val brandPretty = manufacturer.replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase() else it.toString()
+        }
+        val deviceName = if (model.lowercase().startsWith(manufacturer.lowercase()) && model.isNotEmpty()) {
+            model
+        } else {
+            listOf(brandPretty, model).filter { it.isNotEmpty() }.joinToString(" ")
+        }
+
+        info["platform"] = "Android"
+        info["brand"] = brandPretty
+        info["model"] = model
+        info["deviceName"] = deviceName
+        info["osVersion"] = "Android ${Build.VERSION.RELEASE ?: ""} (SDK ${Build.VERSION.SDK_INT})"
+
+        try {
+            val pm = applicationContext.packageManager
+            val pkgInfo = pm.getPackageInfo(packageName, 0)
+            info["firstInstallTimeMs"] = pkgInfo.firstInstallTime
+            info["appVersion"] = pkgInfo.versionName ?: ""
+            info["installerPackageName"] = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                pm.getInstallSourceInfo(packageName).installingPackageName ?: ""
             } else {
                 @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                pm.getInstallerPackageName(packageName) ?: ""
+            }
+        } catch (_: Exception) {
+            info["installerPackageName"] = ""
+        }
+
+        val replied = AtomicBoolean(false)
+        fun finishOnce() {
+            if (replied.compareAndSet(false, true)) {
+                runOnUiThread {
+                    result.success(info)
+                }
             }
         }
-        createOrderNotificationChannel()
+
+        try {
+            val referrerClient = InstallReferrerClient.newBuilder(applicationContext).build()
+            referrerClient.startConnection(object : InstallReferrerStateListener {
+                override fun onInstallReferrerSetupFinished(responseCode: Int) {
+                    try {
+                        if (responseCode == InstallReferrerClient.InstallReferrerResponse.OK) {
+                            val response = referrerClient.installReferrer
+                            info["installReferrer"] = response.installReferrer ?: ""
+                            info["referrerClickTimestampSeconds"] = response.referrerClickTimestampSeconds
+                            info["installBeginTimestampSeconds"] = response.installBeginTimestampSeconds
+                            info["installBeginTimestampServerSeconds"] = response.installBeginTimestampServerSeconds
+                            info["installVersion"] = response.installVersion ?: ""
+                        }
+                    } catch (_: Exception) {
+                    } finally {
+                        try {
+                            referrerClient.endConnection()
+                        } catch (_: Exception) {}
+                        finishOnce()
+                    }
+                }
+
+                override fun onInstallReferrerServiceDisconnected() {
+                    finishOnce()
+                }
+            })
+        } catch (_: Exception) {
+            finishOnce()
+        }
     }
 
     private fun createOrderNotificationChannel() {

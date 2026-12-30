@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/foundation.dart';
@@ -9,8 +10,8 @@ import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:mugut_gelsin/providers/cart_provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
+import 'package:mugut_gelsin/core/utils/app_navigator.dart';
 import 'package:mugut_gelsin/widgets/cart_dialogs.dart';
-import 'package:mugut_gelsin/pages/cart/cart_page.dart';
 import 'package:mugut_gelsin/pages/home/widgets/review_section.dart';
 import 'package:mugut_gelsin/pages/restaurant/restaurant_detail_page.dart' show detectFoodCategory;
 
@@ -22,6 +23,7 @@ class FoodDetailPage extends StatefulWidget {
   final double? deliveryFee;
   final bool restaurantIsOpen;
   final String? deliveryTime;
+  final bool goToCartOnAdd;
 
   const FoodDetailPage({
     super.key,
@@ -32,6 +34,7 @@ class FoodDetailPage extends StatefulWidget {
     this.deliveryFee,
     this.restaurantIsOpen = true,
     this.deliveryTime,
+    this.goToCartOnAdd = false,
   });
 
   @override
@@ -67,26 +70,41 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
     try {
       final Set<String> targetShopIds = {widget.restaurantId!};
 
-      // Also lookup Dukkanlar to find mugut_id, id, and phone
+      // Also lookup Dukkanlar to find mugut_id, id, and phone (skip deleted/empty stub docs)
       try {
+        Map<String, dynamic>? validData;
+        String? validDocId;
         final dukkanDoc = await FirebaseFirestore.instance.collection('Dukkanlar').doc(widget.restaurantId).get();
-        if (dukkanDoc.exists && dukkanDoc.data() != null) {
-          final dData = dukkanDoc.data()!;
-          if (dData['mugut_id'] != null) targetShopIds.add(dData['mugut_id'].toString());
-          if (dData['id'] != null) targetShopIds.add(dData['id'].toString());
-          if (dData['phone'] != null) targetShopIds.add(dData['phone'].toString());
-        } else {
-          final q = await FirebaseFirestore.instance
-              .collection('Dukkanlar')
-              .where('id', isEqualTo: widget.restaurantId)
-              .limit(1)
-              .get();
-          if (q.docs.isNotEmpty) {
-            targetShopIds.add(q.docs.first.id);
-            final dData = q.docs.first.data();
-            if (dData['mugut_id'] != null) targetShopIds.add(dData['mugut_id'].toString());
-            if (dData['phone'] != null) targetShopIds.add(dData['phone'].toString());
+        if (dukkanDoc.exists && dukkanDoc.data() != null && dukkanDoc.data()!['deleted'] != true) {
+          final d = dukkanDoc.data()!;
+          final rName = (d['restaurantName'] ?? d['name'] ?? '').toString().trim();
+          if (rName.isNotEmpty) {
+            validData = d;
+            validDocId = dukkanDoc.id;
           }
+        }
+        if (validData == null) {
+          for (final field in ['mugut_id', 'id', 'phone']) {
+            final q = await FirebaseFirestore.instance
+                .collection('Dukkanlar')
+                .where(field, isEqualTo: widget.restaurantId)
+                .get();
+            for (final doc in q.docs) {
+              final d = doc.data();
+              if (d['deleted'] != true && (d['restaurantName'] ?? d['name'] ?? '').toString().trim().isNotEmpty) {
+                validData = d;
+                validDocId = doc.id;
+                break;
+              }
+            }
+            if (validData != null) break;
+          }
+        }
+        if (validData != null) {
+          if (validDocId != null) targetShopIds.add(validDocId);
+          if (validData['mugut_id'] != null) targetShopIds.add(validData['mugut_id'].toString());
+          if (validData['id'] != null) targetShopIds.add(validData['id'].toString());
+          if (validData['phone'] != null) targetShopIds.add(validData['phone'].toString());
         }
       } catch (e) {
         debugPrint("Dukkan lookup error: $e");
@@ -231,12 +249,27 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
     }
   }
 
-  Widget _buildSmartImage(String url, {BoxFit fit = BoxFit.cover}) {
-    if (url.startsWith('http')) {
+  Widget _buildSmartImage(
+    String url, {
+    BoxFit fit = BoxFit.cover,
+    Alignment alignment = Alignment.center,
+    int? cacheWidth = 600,
+  }) {
+    final cleanUrl = url.trim();
+    Widget burgerFallback() => Container(
+          color: const Color(0xFFF8FAFC),
+          child: const Center(
+            child: Icon(Icons.lunch_dining_rounded, color: Color(0xFFCBD5E1), size: 52),
+          ),
+        );
+
+    if (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://')) {
       if (kIsWeb) {
         return Image.network(
-          url,
+          cleanUrl,
           fit: fit,
+          alignment: alignment,
+          filterQuality: FilterQuality.high,
           loadingBuilder: (context, child, progress) {
             if (progress == null) return child;
             return Container(
@@ -250,18 +283,15 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
               ),
             );
           },
-          errorBuilder: (context, error, stackTrace) => Container(
-            color: Colors.white,
-            child: const Center(
-              child: Icon(Icons.fastfood_rounded, color: Color(0xFFCBD5E1), size: 40),
-            ),
-          ),
+          errorBuilder: (context, error, stackTrace) => burgerFallback(),
         );
       }
       return CachedNetworkImage(
-        imageUrl: url,
+        imageUrl: cleanUrl,
         fit: fit,
-        memCacheWidth: 600,
+        alignment: alignment,
+        filterQuality: FilterQuality.high,
+        memCacheWidth: cacheWidth,
         placeholder: (context, url) => Container(
           color: Colors.white,
           child: const Center(
@@ -272,26 +302,53 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
             ),
           ),
         ),
-        errorWidget: (context, url, error) => Container(
-          color: Colors.white,
-          child: const Center(
-            child: Icon(Icons.fastfood_rounded, color: Color(0xFFCBD5E1), size: 40),
-          ),
-        ),
+        errorWidget: (context, url, error) => burgerFallback(),
+      );
+    } else if (cleanUrl.startsWith('assets/')) {
+      return Image.asset(
+        cleanUrl,
+        fit: fit,
+        alignment: alignment,
+        filterQuality: FilterQuality.high,
+        cacheWidth: kIsWeb ? null : cacheWidth,
+        errorBuilder: (context, error, stackTrace) => burgerFallback(),
       );
     } else {
-      return Image.asset(
-        url,
-        fit: fit,
-        cacheWidth: kIsWeb ? null : 600,
-        errorBuilder: (context, error, stackTrace) => Container(
-          color: Colors.white,
-          child: const Center(
-            child: Icon(Icons.fastfood_rounded, color: Color(0xFFCBD5E1), size: 40),
-          ),
-        ),
-      );
+      return burgerFallback();
     }
+  }
+
+  void _openFullImageViewer(BuildContext context, String url) {
+    if (url.trim().isEmpty) return;
+    showDialog(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.9),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: EdgeInsets.zero,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 4.0,
+              child: Center(
+                child: _buildSmartImage(url, fit: BoxFit.contain, cacheWidth: null),
+              ),
+            ),
+            Positioned(
+              top: MediaQuery.of(ctx).padding.top + 14,
+              right: 16,
+              child: IconButton(
+                onPressed: () => Navigator.pop(ctx),
+                style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.2)),
+                icon: const Icon(Icons.close_rounded, color: Colors.white, size: 26),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _onAddToCart({bool quickOrder = false}) {
@@ -357,20 +414,30 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
       }
     }
 
+    final rootNav = Navigator.of(context, rootNavigator: true);
+    final messenger = ScaffoldMessenger.of(context);
+
     if (cartProvider.canAddToCart(widget.restaurantId)) {
       addItems();
 
       if (quickOrder) {
-        Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute(builder: (_) => const CartPage()),
-        );
+        AppNavigator.openCart(context, rootNavigator: rootNav, messenger: messenger);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
           SnackBar(
             content: Text("${widget.food.name} (${_quantity}x) ${lang.get('added_to_cart')}"),
             backgroundColor: const Color(0xFF5D24C6),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            duration: const Duration(seconds: 3),
+            action: SnackBarAction(
+              label: lang.selectedLang == 'RU' ? 'В корзину' : (lang.selectedLang == 'TR' ? 'Sepete git' : 'Sebede git'),
+              textColor: const Color(0xFFFFD500),
+              onPressed: () {
+                AppNavigator.openCart(context, rootNavigator: rootNav, messenger: messenger);
+              },
+            ),
           ),
         );
         Navigator.pop(context);
@@ -397,16 +464,22 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
             );
           }
           if (quickOrder) {
-            Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(builder: (_) => const CartPage()),
-            );
+            AppNavigator.openCart(context, rootNavigator: rootNav, messenger: messenger);
           } else {
-            ScaffoldMessenger.of(context).showSnackBar(
+            messenger.hideCurrentSnackBar();
+            messenger.showSnackBar(
               SnackBar(
                 content: Text(lang.get('cart_cleared_and_added')),
                 backgroundColor: const Color(0xFF5D24C6),
                 behavior: SnackBarBehavior.floating,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                action: SnackBarAction(
+                  label: lang.selectedLang == 'RU' ? 'В корзину' : (lang.selectedLang == 'TR' ? 'Sepete git' : 'Sebede git'),
+                  textColor: const Color(0xFFFFD500),
+                  onPressed: () {
+                    AppNavigator.openCart(context, rootNavigator: rootNav, messenger: messenger);
+                  },
+                ),
               ),
             );
             Navigator.pop(context);
@@ -604,36 +677,104 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 📸 Hero Food Image & Floating Badges
-            Stack(
-              children: [
-                Hero(
-                  tag: 'food_${widget.food.id}_${widget.restaurantId}',
-                  child: SizedBox(
-                    height: 220,
-                    width: double.infinity,
-                    child: _buildSmartImage(widget.food.imageUrl, fit: BoxFit.cover),
-                  ),
-                ),
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  height: 60,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.5),
-                        ],
+            // 📸 Hero Food Image (full edge-to-edge width, tall framing, high resolution)
+            GestureDetector(
+              onTap: () => _openFullImageViewer(context, widget.food.imageUrl),
+              child: SizedBox(
+                height: math.min(340.0, math.max(270.0, MediaQuery.of(context).size.height * 0.39)),
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Hero(
+                      tag: 'food_${widget.food.id}_${widget.restaurantId}',
+                      child: _buildSmartImage(
+                        widget.food.imageUrl,
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0.0, 0.15),
+                        cacheWidth: 1400,
                       ),
                     ),
-                  ),
+                    Positioned(
+                      bottom: 0,
+                      left: 0,
+                      right: 0,
+                      height: 46,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.35),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (widget.food.isGelsinExclusive && widget.food.exclusiveApproved)
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF4312A8), Color(0xFF5E23D8)],
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.25),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD500), size: 14),
+                              const SizedBox(width: 4),
+                              Text(
+                                isRu ? "Только в Gelsin" : (lang.selectedLang == 'TR' ? "Sadece Gelsin'de" : "Diňe Gelsin'de"),
+                                style: GoogleFonts.nunito(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
+                              ),
+                              if (widget.food.discountPercent > 0) ...[
+                                const SizedBox(width: 5),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFD500),
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  child: Text(
+                                    "-%${widget.food.discountPercent}",
+                                    style: GoogleFonts.nunito(color: const Color(0xFF2B0F6B), fontSize: 10, fontWeight: FontWeight.w900),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (widget.food.imageUrl.trim().isNotEmpty)
+                      Positioned(
+                        bottom: 10,
+                        right: 12,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.zoom_out_map_rounded, color: Colors.white, size: 16),
+                        ),
+                      ),
+                  ],
                 ),
-              ],
+              ),
             ),
 
             // 🏷️ Food Title, Price & Description
@@ -705,14 +846,31 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Text(
-                        "${widget.food.price.toStringAsFixed(0)} TMT",
-                        style: GoogleFonts.nunito(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.3,
-                          color: const Color(0xFF5D3EBC),
-                        ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (widget.food.oldPrice != null && widget.food.oldPrice! > widget.food.price)
+                            Text(
+                              "${widget.food.oldPrice!.toStringAsFixed(0)} TMT",
+                              style: GoogleFonts.nunito(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF475569),
+                                decoration: TextDecoration.lineThrough,
+                                decorationColor: const Color(0xFFEF4444),
+                                decorationThickness: 2.0,
+                              ),
+                            ),
+                          Text(
+                            "${widget.food.price.toStringAsFixed(0)} TMT",
+                            style: GoogleFonts.nunito(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.3,
+                              color: const Color(0xFF5D3EBC),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -1048,7 +1206,7 @@ class _FoodDetailPageState extends State<FoodDetailPage> {
                 child: SizedBox(
                   height: 48,
                   child: ElevatedButton(
-                    onPressed: () => _onAddToCart(quickOrder: false),
+                    onPressed: () => _onAddToCart(quickOrder: widget.goToCartOnAdd),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: (widget.restaurantIsOpen && widget.food.isAvailable && widget.food.inStock)
                           ? const Color(0xFF531ABF)

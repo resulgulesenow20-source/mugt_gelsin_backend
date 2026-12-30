@@ -10,6 +10,10 @@ class AlertService {
     AlertServicePlatform.playChime();
   }
 
+  static void playReviewReplyChime() {
+    AlertServicePlatform.playReviewReplyChime();
+  }
+
   static Future<String> requestNotificationPermission() {
     return AlertServicePlatform.requestNotificationPermission();
   }
@@ -36,5 +40,13 @@ class AlertService {
 
   static void requestWakeLock() {
     AlertServicePlatform.requestWakeLock();
+  }
+
+  static int getSplashRemainingMs() {
+    return AlertServicePlatform.getSplashRemainingMs();
+  }
+
+  static void finishWebSplash() {
+    AlertServicePlatform.finishWebSplash();
   }
 }

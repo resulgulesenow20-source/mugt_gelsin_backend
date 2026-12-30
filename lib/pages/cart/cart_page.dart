@@ -23,6 +23,7 @@ import 'package:mugut_gelsin/services/api_service.dart';
 import 'package:mugut_gelsin/utils/dummy_data.dart';
 import 'package:mugut_gelsin/presentation/common/cards/compact_food_card.dart';
 import 'package:mugut_gelsin/services/analytics_service.dart';
+import 'package:mugut_gelsin/widgets/min_order_info_dialog.dart';
 
 
 class CartPage extends StatefulWidget {
@@ -33,6 +34,9 @@ class CartPage extends StatefulWidget {
 }
 
 class _CartPageState extends State<CartPage> {
+  static List<FoodWithRestaurant>? _cachedMenuFoods;
+  static DateTime? _menuFoodsCacheTime;
+
   List<Restaurant> _allRestaurants = [];
   List<FoodWithRestaurant> _firestoreMenuFoods = [];
   StreamSubscription? _menuSub;
@@ -207,8 +211,29 @@ class _CartPageState extends State<CartPage> {
   void initState() {
     super.initState();
     AnalyticsService.trackScreen("Sepetim", detail: "Sepetindeki ürünleri inceliyor");
-    _loadRestaurants();
-    _listenToMenuFoods();
+
+    // Instant in-memory hydration so frame 1 renders cleanly without mid-transition flicker
+    final cachedRes = ApiService.cachedRestaurants;
+    if (cachedRes != null && cachedRes.isNotEmpty) {
+      _allRestaurants = List<Restaurant>.from(cachedRes);
+    }
+    final cachedMenus = _cachedMenuFoods;
+    if (cachedMenus != null && cachedMenus.isNotEmpty) {
+      _firestoreMenuFoods = List<FoodWithRestaurant>.from(cachedMenus);
+    }
+
+    final bool hasWarmCache = _allRestaurants.isNotEmpty || _firestoreMenuFoods.isNotEmpty;
+    if (hasWarmCache) {
+      // Defer background refresh until after route transition completes cleanly
+      Future.delayed(const Duration(milliseconds: 280), () {
+        if (!mounted) return;
+        _loadRestaurants();
+        _listenToMenuFoods();
+      });
+    } else {
+      _loadRestaurants();
+      _listenToMenuFoods();
+    }
   }
 
   @override
@@ -218,6 +243,13 @@ class _CartPageState extends State<CartPage> {
   }
 
   void _listenToMenuFoods() {
+    final now = DateTime.now();
+    if (_cachedMenuFoods != null &&
+        _cachedMenuFoods!.isNotEmpty &&
+        _menuFoodsCacheTime != null &&
+        now.difference(_menuFoodsCacheTime!) < const Duration(minutes: 3)) {
+      return;
+    }
     try {
       _menuSub = FirebaseFirestore.instance
           .collection('Menuler')
@@ -257,6 +289,9 @@ class _CartPageState extends State<CartPage> {
             restaurantName: (data['restaurantName'] ?? data['shopName'] ?? '').toString(),
           ));
         }
+
+        _cachedMenuFoods = foods;
+        _menuFoodsCacheTime = DateTime.now();
         
         if (mounted) {
           setState(() {
@@ -272,16 +307,31 @@ class _CartPageState extends State<CartPage> {
   }
 
   Future<void> _loadRestaurants() async {
-    try {
-      final apiService = ApiService();
-      final restaurants = await apiService.fetchRestaurants();
-      final resList = restaurants.isNotEmpty ? List<Restaurant>.from(restaurants) : List<Restaurant>.from(dummyRestaurants);
+    final cartProvider = Provider.of<CartProvider>(context, listen: false);
+    final targetShopId = cartProvider.restaurantId;
+    final targetShopName = cartProvider.restaurantName;
+    final apiService = ApiService();
 
-      final cartProvider = Provider.of<CartProvider>(context, listen: false);
-      if (cartProvider.restaurantId != null || cartProvider.restaurantName != null) {
+    List<Restaurant> resList = List<Restaurant>.from(_allRestaurants);
+    try {
+      final restaurants = await apiService.fetchRestaurants();
+      if (!mounted) return;
+      if (restaurants.isNotEmpty) {
+        resList = List<Restaurant>.from(restaurants);
+      } else if (resList.isEmpty) {
+        resList = List<Restaurant>.from(dummyRestaurants);
+      }
+    } catch (_) {
+      if (resList.isEmpty) {
+        resList = List<Restaurant>.from(dummyRestaurants);
+      }
+    }
+
+    if (targetShopId != null || targetShopName != null) {
+      try {
         final activeShop = await apiService.fetchShopOrRestaurant(
-          cartProvider.restaurantId,
-          name: cartProvider.restaurantName,
+          targetShopId,
+          name: targetShopName,
         );
         if (activeShop != null) {
           final idx = resList.indexWhere((r) => r.id == activeShop.id || r.docId == activeShop.docId);
@@ -291,20 +341,43 @@ class _CartPageState extends State<CartPage> {
             resList.add(activeShop);
           }
         }
-      }
-
-      if (mounted) {
-        setState(() {
-          _allRestaurants = resList;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _allRestaurants = dummyRestaurants;
-        });
+      } catch (e) {
+        debugPrint('CartPage fetchShopOrRestaurant error: $e');
       }
     }
+
+    if (mounted) {
+      setState(() {
+        _allRestaurants = resList;
+      });
+    }
+  }
+
+  Restaurant? _findMatchingRestaurant(String? targetIdRaw, String? targetNameRaw) {
+    final String targetId = (targetIdRaw ?? '').trim();
+    final String targetIdNoPlus = targetId.replaceAll('+', '');
+    final String targetName = (targetNameRaw ?? '').toLowerCase().trim();
+
+    if (targetId.isNotEmpty) {
+      for (final r in _allRestaurants) {
+        final String phoneNoPlus = (r.phone ?? '').replaceAll('+', '');
+        if (r.id == targetId ||
+            r.docId == targetId ||
+            r.mugutId == targetId ||
+            r.phone == targetId ||
+            (targetIdNoPlus.isNotEmpty && phoneNoPlus == targetIdNoPlus)) {
+          return r;
+        }
+      }
+    }
+    if (targetId.isEmpty && targetName.isNotEmpty) {
+      for (final r in _allRestaurants) {
+        if (r.name.toLowerCase().trim() == targetName) {
+          return r;
+        }
+      }
+    }
+    return null;
   }
 
   List<FoodWithRestaurant> _getSameRestaurantSuggestions(String? currentResId, String? currentResName, List<dynamic> cartItems) {
@@ -341,7 +414,15 @@ class _CartPageState extends State<CartPage> {
 
     // 2. Is this a MARKET store?
     final bool isMarket = !isWater && (
-        (safeResName.isNotEmpty && safeResName.toLowerCase().contains('market')) ||
+        _allRestaurants.any((r) =>
+            r.isMarket &&
+            ((safeResId.isNotEmpty &&
+                    (r.id == safeResId || r.docId == safeResId || r.mugutId == safeResId || r.phone == safeResId)) ||
+                (safeResName.isNotEmpty && r.name.toLowerCase().trim() == safeResName.toLowerCase()))) ||
+        (safeResName.isNotEmpty &&
+            (safeResName.toLowerCase().contains('market') ||
+                safeResName.toLowerCase().contains('azyk') ||
+                safeResName.toLowerCase().contains('azik'))) ||
         (safeResId.isNotEmpty && (safeResId.contains('64527845') || safeResId.contains('64550001') || safeResId.contains('market')))
     );
 
@@ -515,21 +596,7 @@ class _CartPageState extends State<CartPage> {
     final cartItems = cartProvider.items;
     final sameResSuggestions = _getSameRestaurantSuggestions(cartProvider.restaurantId, cartProvider.restaurantName, cartItems);
 
-    Restaurant? activeRes;
-    final targetId = cartProvider.restaurantId ?? '';
-    final targetName = cartProvider.restaurantName?.toLowerCase().trim() ?? '';
-    try {
-      activeRes = _allRestaurants.firstWhere(
-        (r) =>
-            (targetId.isNotEmpty &&
-                (r.id == targetId ||
-                    r.docId == targetId ||
-                    r.mugutId == targetId ||
-                    r.phone == targetId ||
-                    (r.phone != null && targetId.replaceAll('+', '') == r.phone!.replaceAll('+', '')))) ||
-            (targetName.isNotEmpty && r.name.toLowerCase().trim() == targetName),
-      );
-    } catch (_) {}
+    Restaurant? activeRes = _findMatchingRestaurant(cartProvider.restaurantId, cartProvider.restaurantName);
 
     // Eğer activeRes bulunamadıysa (örneğin market ise), varsayılan geçerli market nesnesi oluştur
     activeRes ??= Restaurant(
@@ -549,15 +616,15 @@ class _CartPageState extends State<CartPage> {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
-        statusBarColor: Color(0xFF531ABF),
+        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.white,
+        systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
-        systemNavigationBarDividerColor: Colors.white,
+        systemNavigationBarDividerColor: Colors.transparent,
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFF531ABF),
+        backgroundColor: const Color(0xFFF9F7FC),
         bottomNavigationBar: cartItems.isEmpty
             ? null
             : _buildOrderSummary(context, cartProvider, langProvider, activeReward, isRu),
@@ -671,7 +738,7 @@ class _CartPageState extends State<CartPage> {
                                 final item = cartItems[index];
 
                                 return Dismissible(
-                                  key: Key(item.food.name),
+                                  key: ValueKey('${item.food.id}_${item.note ?? ''}_$index'),
                                   direction: DismissDirection.endToStart,
                                   background: Container(
                                     alignment: Alignment.centerRight,
@@ -961,8 +1028,8 @@ class _CartPageState extends State<CartPage> {
                         errorBuilder: (context, error, stackTrace) => Container(
                           width: 78,
                           height: 78,
-                          color: Colors.white,
-                          child: const Icon(Icons.restaurant_menu, color: Color(0xFFCBD5E1), size: 28),
+                          color: const Color(0xFFF8FAFC),
+                          child: const Icon(Icons.lunch_dining_rounded, color: Color(0xFFCBD5E1), size: 30),
                         ),
                       )
                     : CachedNetworkImage(
@@ -987,15 +1054,15 @@ class _CartPageState extends State<CartPage> {
                         errorWidget: (context, url, error) => Container(
                           width: 78,
                           height: 78,
-                          color: Colors.white,
-                          child: const Icon(Icons.restaurant_menu, color: Color(0xFFCBD5E1), size: 28),
+                          color: const Color(0xFFF8FAFC),
+                          child: const Icon(Icons.lunch_dining_rounded, color: Color(0xFFCBD5E1), size: 30),
                         ),
                       )
                 : Container(
                     width: 78,
                     height: 78,
-                    color: const Color(0xFFF3F2F8),
-                    child: const Icon(Icons.restaurant_menu, color: Color(0xFF2B0F6B), size: 28),
+                    color: const Color(0xFFF8FAFC),
+                    child: const Icon(Icons.lunch_dining_rounded, color: Color(0xFFCBD5E1), size: 30),
                   ),
           ),
           const SizedBox(width: 12),
@@ -1159,30 +1226,46 @@ class _CartPageState extends State<CartPage> {
                   ),
                   const Spacer(),
                   // 2. Aşak getirilen "Sargyt etmäge başla" düwmesi
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          if (Navigator.of(context).canPop()) {
-                            Navigator.of(context).popUntil((route) => route.isFirst);
-                          }
-                          context.read<NavigationProvider>().switchToHomeWithAllProducts();
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFFD500),
-                          foregroundColor: const Color(0xFF5D3EBC),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          elevation: 0,
+                  Builder(
+                    builder: (context) {
+                      final bool isInsideTab = !Navigator.of(context).canPop();
+                      final mq = MediaQuery.of(context);
+                      final double systemBottom = [
+                        mq.padding.bottom,
+                        mq.viewPadding.bottom,
+                      ].reduce(math.max);
+                      final double bottomPad = isInsideTab
+                          ? 22.0
+                          : (systemBottom > 0 ? (systemBottom + 26.0) : 48.0);
+
+                      return Padding(
+                        padding: EdgeInsets.fromLTRB(20, 8, 20, bottomPad),
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: ElevatedButton(
+                            onPressed: () {
+                              final nav = context.read<NavigationProvider>();
+                              final rootNav = Navigator.of(context, rootNavigator: true);
+                              if (rootNav.canPop()) {
+                                rootNav.popUntil((route) => route.isFirst);
+                              }
+                              nav.triggerHomeReset();
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFFFD500),
+                              foregroundColor: const Color(0xFF5D3EBC),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              elevation: 0,
+                            ),
+                            child: Text(
+                              lang.translate('empty_cart_action'),
+                              style: const TextStyle(fontFamily: 'Nunito', fontSize: 16, fontWeight: FontWeight.w900),
+                            ),
+                          ),
                         ),
-                        child: Text(
-                          lang.translate('empty_cart_action'),
-                          style: const TextStyle(fontFamily: 'Nunito', fontSize: 16, fontWeight: FontWeight.w900),
-                        ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -1479,21 +1562,7 @@ class _CartPageState extends State<CartPage> {
   ]) {
     final double subtotal = cart.totalPrice;
 
-    Restaurant? activeRes;
-    final targetId = cart.restaurantId ?? '';
-    final targetName = cart.restaurantName?.toLowerCase().trim() ?? '';
-    try {
-      activeRes = _allRestaurants.firstWhere(
-        (r) =>
-            (targetId.isNotEmpty &&
-                (r.id == targetId ||
-                    r.docId == targetId ||
-                    r.mugutId == targetId ||
-                    r.phone == targetId ||
-                    (r.phone != null && targetId.replaceAll('+', '') == r.phone!.replaceAll('+', '')))) ||
-            (targetName.isNotEmpty && r.name.toLowerCase().trim() == targetName),
-      );
-    } catch (_) {}
+    Restaurant? activeRes = _findMatchingRestaurant(cart.restaurantId, cart.restaurantName);
 
     final addressProvider = Provider.of<AddressProvider>(context, listen: false);
     final defAddr = addressProvider.defaultAddress;
@@ -1527,8 +1596,6 @@ class _CartPageState extends State<CartPage> {
         });
       }
     }
-    final bool isBelowMinOrder = subtotal < minOrderAmount;
-
     double offerDiscount = 0.0;
     if (activeRes != null) {
       offerDiscount = activeRes.calculateOfferDiscount(subtotal);
@@ -1538,16 +1605,26 @@ class _CartPageState extends State<CartPage> {
     final double luckyDiscount = luckyReward != null ? luckyReward.calculateDiscount(subtotal) : 0.0;
     final double totalDiscount = luckyDiscount + offerDiscount;
     final double finalPayable = (subtotal + pepsiAddon - totalDiscount).clamp(0.0, double.infinity);
+    final bool isBelowMinOrder = minOrderAmount > 0 && finalPayable < minOrderAmount;
+    final double minRemaining = (minOrderAmount - finalPayable).clamp(0.0, double.infinity);
     final String buttonText = isRu
         ? "Оформить заказ"
         : (lang.selectedLang == 'TR' ? "Sipariş Ver" : "Sargyt et");
+
+    final regProvForDeliver = Provider.of<RegionProvider>(context, listen: false);
+    final String? effectiveUserCity = (defAddr != null && defAddr.city.trim().isNotEmpty)
+        ? defAddr.city
+        : regProvForDeliver.selectedGuestRegion;
+    final String? effectiveUserDist = (defAddr != null && defAddr.district.trim().isNotEmpty)
+        ? defAddr.district
+        : regProvForDeliver.selectedGuestDistrict;
 
     final bool isClosed = activeRes != null && !activeRes.isOpen;
     final bool canDeliver = activeRes == null || defAddr == null || activeRes.canDeliverTo(
       userLat: defAddr.latitude,
       userLng: defAddr.longitude,
-      userRegion: defAddr.city,
-      userDistrict: defAddr.district,
+      userRegion: effectiveUserCity,
+      userDistrict: effectiveUserDist,
       userAddress: defAddr.fullAddress,
     );
     final bool canProceed = !isBelowMinOrder && !isClosed && canDeliver;
@@ -1748,9 +1825,13 @@ class _CartPageState extends State<CartPage> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        isRu
-                            ? 'Ресторан не доставляет по вашему адресу.'
-                            : 'Bu restoranyň saýlanan salga eltip berme hyzmaty ýok.',
+                        (activeRes.isMarket)
+                            ? (isRu
+                                ? 'Магазин не доставляет по вашему адресу.'
+                                : 'Bu marketiň saýlanan salga eltip berme hyzmaty ýok.')
+                            : (isRu
+                                ? 'Ресторан не доставляет по вашему адресу.'
+                                : 'Bu restoranyň saýlanan salga eltip berme hyzmaty ýok.'),
                         style: GoogleFonts.nunito(
                           color: const Color(0xFFB91C1C),
                           fontSize: 12,
@@ -1764,26 +1845,39 @@ class _CartPageState extends State<CartPage> {
             ],
             if (isBelowMinOrder) ...[
               const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBEB),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
+              InkWell(
+                onTap: () => showMinOrderInfoDialog(
+                  context: context,
+                  minOrderAmount: minOrderAmount,
+                  subtotal: finalPayable,
+                  originalSubtotal: subtotal,
+                  remainingAmount: minRemaining,
+                  totalSaved: totalDiscount,
+                  lang: lang,
+                  onAddItems: () => context.read<NavigationProvider>().switchToHomeNormal(),
                 ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline_rounded, color: Color(0xFFD97706), size: 16),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        lang.get('min_order_warning')
-                            .replaceAll('{min}', minOrderAmount.toStringAsFixed(0))
-                            .replaceAll('{rem}', (minOrderAmount - subtotal).toStringAsFixed(2)),
-                        style: GoogleFonts.inter(color: const Color(0xFF92400E), fontSize: 11.5, fontWeight: FontWeight.w600),
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded, color: Color(0xFFD97706), size: 16),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          lang.get('min_order_warning')
+                              .replaceAll('{min}', minOrderAmount.toStringAsFixed(0))
+                              .replaceAll('{rem}', minRemaining.toStringAsFixed(2)),
+                          style: GoogleFonts.inter(color: const Color(0xFF92400E), fontSize: 11.5, fontWeight: FontWeight.w600),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -1811,9 +1905,22 @@ class _CartPageState extends State<CartPage> {
                           );
                         }
                       }
-                    : null,
+                    : (isBelowMinOrder && !isClosed && canDeliver
+                        ? () => showMinOrderInfoDialog(
+                              context: context,
+                              minOrderAmount: minOrderAmount,
+                              subtotal: finalPayable,
+                              originalSubtotal: subtotal,
+                              remainingAmount: minRemaining,
+                              totalSaved: totalDiscount,
+                              lang: lang,
+                              onAddItems: () => context.read<NavigationProvider>().switchToHomeNormal(),
+                            )
+                        : null),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFFD500),
+                  backgroundColor: (canProceed || (isBelowMinOrder && !isClosed && canDeliver))
+                      ? const Color(0xFFFFD500)
+                      : Colors.grey.shade300,
                   disabledBackgroundColor: Colors.grey.shade300,
                   foregroundColor: const Color(0xFF130A2A),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1824,15 +1931,24 @@ class _CartPageState extends State<CartPage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(
-                      displayButtonText,
-                      style: GoogleFonts.nunito(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                        color: canProceed ? const Color(0xFF130A2A) : Colors.grey.shade600,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          displayButtonText,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: GoogleFonts.nunito(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                            color: (canProceed || (isBelowMinOrder && !isClosed && canDeliver))
+                                ? const Color(0xFF130A2A)
+                                : Colors.grey.shade600,
+                          ),
+                        ),
                       ),
                     ),
-                    if (canProceed) ...[
+                    if (canProceed || (isBelowMinOrder && !isClosed && canDeliver)) ...[
                       const SizedBox(width: 8),
                       const Icon(
                         Icons.arrow_forward_rounded,

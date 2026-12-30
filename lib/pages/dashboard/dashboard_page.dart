@@ -149,7 +149,7 @@ class _DashboardPageState extends State<DashboardPage> {
     context.read<NavigationProvider>().switchToHomeNormal();
   }
 
-  Widget _buildDynamicBannerItem(Campaign camp, BuildContext context, int itemIndex) {
+  Widget _buildDynamicBannerItem(Campaign camp, BuildContext context, int itemIndex, {double height = 168}) {
     final hasImg = camp.imageUrl != null && camp.imageUrl!.isNotEmpty;
 
     return GestureDetector(
@@ -159,7 +159,7 @@ class _DashboardPageState extends State<DashboardPage> {
         }
       },
       child: Container(
-        height: 168,
+        height: height,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
           color: Colors.white,
@@ -237,7 +237,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Future<void> _openGelsinMarket(BuildContext context) async {
-    Navigator.of(context, rootNavigator: true).push(
+    Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => const MarketDirectoryPage(),
       ),
@@ -369,7 +369,7 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _buildLightHeroBannerItem(int index, BuildContext context, LanguageProvider lang) {
+  Widget _buildLightHeroBannerItem(int index, BuildContext context, LanguageProvider lang, {double height = 168}) {
     final isRu = lang.selectedLang == 'RU';
     final isTr = lang.selectedLang == 'TR';
     final safeIdx = index % _bannerCount;
@@ -453,10 +453,12 @@ class _DashboardPageState extends State<DashboardPage> {
       onTap = () => LuckyWheelDialog.show(context);
     }
 
+    final double heroImgW = (height * 0.90).clamp(145.0, 185.0);
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 168,
+        height: height,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
           gradient: LinearGradient(
@@ -484,8 +486,8 @@ class _DashboardPageState extends State<DashboardPage> {
               Positioned(
                 right: -10,
                 top: 10,
-                width: 145,
-                height: 145,
+                width: heroImgW,
+                height: heroImgW,
                 child: Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -499,10 +501,12 @@ class _DashboardPageState extends State<DashboardPage> {
                 right: 8,
                 top: 6,
                 bottom: 6,
-                width: 150,
+                width: heroImgW,
                 child: Center(
                   child: Image.asset(
                     imagePath,
+                    cacheWidth: 480,
+                    gaplessPlayback: true,
                     fit: BoxFit.contain,
                     alignment: Alignment.centerRight,
                     filterQuality: FilterQuality.high,
@@ -515,7 +519,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 left: 16,
                 top: 14,
                 bottom: 14,
-                right: 155,
+                right: heroImgW + 6,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -640,7 +644,13 @@ class _DashboardPageState extends State<DashboardPage> {
     required String imageAsset,
     required List<Color> bgGradients,
     required VoidCallback onTap,
+    double height = 160,
   }) {
+    final double cardGlowW = (height * 0.78).clamp(120.0, 158.0);
+    final double cardGlowH = (height * 0.66).clamp(100.0, 134.0);
+    final double cardImgW = (height * 0.76).clamp(118.0, 155.0);
+    final double cardImgH = (height * 0.62).clamp(96.0, 128.0);
+
     return Expanded(
       child: GestureDetector(
         onTap: () {
@@ -648,7 +658,7 @@ class _DashboardPageState extends State<DashboardPage> {
           onTap();
         },
         child: Container(
-          height: 160,
+          height: height,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(22),
@@ -673,8 +683,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 Positioned(
                   right: -15,
                   bottom: -15,
-                  width: 125,
-                  height: 105,
+                  width: cardGlowW,
+                  height: cardGlowH,
                   child: Container(
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(55),
@@ -691,10 +701,12 @@ class _DashboardPageState extends State<DashboardPage> {
                 Positioned(
                   right: -2,
                   bottom: 0,
-                  width: 122,
-                  height: 98,
+                  width: cardImgW,
+                  height: cardImgH,
                   child: Image.asset(
                     imageAsset,
+                    cacheWidth: 480,
+                    gaplessPlayback: true,
                     fit: BoxFit.contain,
                     alignment: Alignment.bottomRight,
                     filterQuality: FilterQuality.high,
@@ -1344,7 +1356,10 @@ class _DashboardPageState extends State<DashboardPage> {
     required BuildContext context,
     required bool isRu,
     required dynamic lang,
+    double height = 132,
   }) {
+    final double wheelW = (height * 1.07).clamp(138.0, 175.0);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: GestureDetector(
@@ -1353,7 +1368,7 @@ class _DashboardPageState extends State<DashboardPage> {
           LuckyWheelDialog.show(context);
         },
         child: Container(
-          height: 132,
+          height: height,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
             gradient: const LinearGradient(
@@ -1386,8 +1401,8 @@ class _DashboardPageState extends State<DashboardPage> {
                 Positioned(
                   right: -10,
                   top: -20,
-                  width: 155,
-                  height: 155,
+                  width: wheelW + 14,
+                  height: wheelW + 14,
                   child: Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
@@ -1413,10 +1428,12 @@ class _DashboardPageState extends State<DashboardPage> {
                   right: 2,
                   top: 2,
                   bottom: 2,
-                  width: 142,
+                  width: wheelW,
                   child: Center(
                     child: Image.asset(
                       'assets/images/lucky_wheel_3d_hd.png',
+                      cacheWidth: 420,
+                      gaplessPlayback: true,
                       fit: BoxFit.contain,
                       filterQuality: FilterQuality.high,
                     ),
@@ -1428,7 +1445,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   left: 16,
                   top: 12,
                   bottom: 12,
-                  right: 145,
+                  right: wheelW + 3,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1562,12 +1579,12 @@ class _DashboardPageState extends State<DashboardPage> {
         titleSpacing: 0,
         toolbarHeight: 52,
         systemOverlayStyle: const SystemUiOverlayStyle(
-          statusBarColor: Color(0xFF531ABF),
+          statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.light,
           statusBarBrightness: Brightness.dark,
-          systemNavigationBarColor: Colors.white,
+          systemNavigationBarColor: Colors.transparent,
           systemNavigationBarIconBrightness: Brightness.dark,
-          systemNavigationBarDividerColor: Colors.white,
+          systemNavigationBarDividerColor: Colors.transparent,
         ),
         title: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1709,167 +1726,202 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        physics: const ClampingScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 2. HERO PROMO BANNER SLIDER (Açık renkli, modern ve hatasız nativ bannerlar)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: SizedBox(
-                  height: 168,
-                  width: double.infinity,
-                  child: PageView.builder(
-                    controller: _bannerController,
-                    onPageChanged: (index) {
-                      _currentBannerIndex.value = index % _bannerCount;
-                    },
-                    itemBuilder: (context, index) {
-                      if (_liveBanners.isNotEmpty) {
-                        final realIdx = index % _liveBanners.length;
-                        return _buildDynamicBannerItem(_liveBanners[realIdx], context, realIdx);
-                      }
-                      return _buildLightHeroBannerItem(index, context, lang);
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final double availH = constraints.maxHeight;
+          final bool isShortScreen = availH < 630;
+          final double scaleH = availH > 665 ? (availH / 665.0).clamp(1.0, 1.32) : 1.0;
+
+          final double topPad = (8.0 * scaleH).clamp(8.0, 14.0);
+          final double gapAfterBanner = (6.0 * scaleH).clamp(6.0, 10.0);
+          final double gapAfterDots = (10.0 * scaleH).clamp(8.0, 16.0);
+          final double gridRowGap = (10.0 * scaleH).clamp(10.0, 16.0);
+          final double gapBeforeWheel = (12.0 * scaleH).clamp(10.0, 18.0);
+          final double bottomPad = (8.0 * scaleH).clamp(8.0, 14.0);
+          const double dotsH = 5.0;
+          final double fixedVerticalChrome =
+              topPad + gapAfterBanner + dotsH + gapAfterDots + gridRowGap + gapBeforeWheel + bottomPad;
+
+          final double heroHeight = isShortScreen
+              ? 162.0
+              : (availH * 0.252).clamp(158.0, 215.0);
+          final double wheelHeight = isShortScreen
+              ? 128.0
+              : (availH * 0.198).clamp(124.0, 170.0);
+          final double serviceCardHeight = isShortScreen
+              ? 154.0
+              : ((availH - fixedVerticalChrome - heroHeight - wheelHeight) / 2)
+                  .clamp(152.0, 230.0);
+
+          return SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            padding: EdgeInsets.only(bottom: bottomPad),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: availH - bottomPad),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // 2. HERO PROMO BANNER SLIDER (Açık renkli, modern ve hatasız nativ bannerlar)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(16, topPad, 16, 0),
+                    child: SizedBox(
+                      height: heroHeight,
+                      width: double.infinity,
+                      child: PageView.builder(
+                        controller: _bannerController,
+                        onPageChanged: (index) {
+                          _currentBannerIndex.value = index % _bannerCount;
+                        },
+                        itemBuilder: (context, index) {
+                          if (_liveBanners.isNotEmpty) {
+                            final realIdx = index % _liveBanners.length;
+                            return _buildDynamicBannerItem(_liveBanners[realIdx], context, realIdx, height: heroHeight);
+                          }
+                          return _buildLightHeroBannerItem(index, context, lang, height: heroHeight);
+                        },
+                      ),
+                    ),
+                  ),
+
+                  SizedBox(height: gapAfterBanner),
+
+                  // Nokta Göstergeleri (Canlı bannerlar veya varsayılan bannerlar ile tam senkronize)
+                  ValueListenableBuilder<int>(
+                    valueListenable: _currentBannerIndex,
+                    builder: (context, activeIdx, _) {
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(_bannerCount, (i) {
+                          final isActive = (activeIdx % _bannerCount) == i;
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 250),
+                            margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                            width: isActive ? 16 : 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: isActive ? const Color(0xFFFFCC00) : const Color(0xFFDDD6ED),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          );
+                        }),
+                      );
                     },
                   ),
-                ),
-              ),
 
-              const SizedBox(height: 6),
+                  SizedBox(height: gapAfterDots),
 
-              // Nokta Göstergeleri (Canlı bannerlar veya varsayılan bannerlar ile tam senkronize)
-              ValueListenableBuilder<int>(
-                valueListenable: _currentBannerIndex,
-                builder: (context, activeIdx, _) {
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(_bannerCount, (i) {
-                      final isActive = (activeIdx % _bannerCount) == i;
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                        width: isActive ? 16 : 5,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: isActive ? const Color(0xFFFFCC00) : const Color(0xFFDDD6ED),
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      );
-                    }),
-                  );
-                },
-              ),
-
-              const SizedBox(height: 10),
-
-              // 3. 2x2 HİZMETLER ALANI (Kullanıcının Yüklediği HD Görseller ve Birebir Tasarım)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    // Satır 1: Restoranlar & Market
-                    Row(
+                  // 3. 2x2 HİZMETLER ALANI (Kullanıcının Yüklediği HD Görseller ve Birebir Tasarım)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
                       children: [
-                        _buildSuperServiceCard(
-                          context: context,
-                          title: isRu ? "Рестораны" : (lang.selectedLang == 'TR' ? "Restoranlar" : "Restoranlar"),
-                          subtitle: isRu
-                              ? "Любимые блюда"
-                              : (lang.selectedLang == 'TR' ? "Sevdiğin lezzetler" : "Siziň halaýan naharlaryňyz"),
-                          icon: Icons.restaurant_rounded,
-                          imageAsset: 'assets/images/clean_hd_food.png',
-                          bgGradients: [
-                            const Color(0xFFFEF3C7).withValues(alpha: 0.7),
-                            const Color(0xFFEDE9FE).withValues(alpha: 0.8),
+                        // Satır 1: Restoranlar & Market
+                        Row(
+                          children: [
+                            _buildSuperServiceCard(
+                              context: context,
+                              height: serviceCardHeight,
+                              title: isRu ? "Рестораны" : (lang.selectedLang == 'TR' ? "Restoranlar" : "Restoranlar"),
+                              subtitle: isRu
+                                  ? "Любимые блюда"
+                                  : (lang.selectedLang == 'TR' ? "Sevdiğin lezzetler" : "Siziň halaýan naharlaryňyz"),
+                              icon: Icons.restaurant_rounded,
+                              imageAsset: 'assets/images/clean_hd_food.png',
+                              bgGradients: [
+                                const Color(0xFFFEF3C7).withValues(alpha: 0.7),
+                                const Color(0xFFEDE9FE).withValues(alpha: 0.8),
+                              ],
+                              onTap: () {
+                                context.read<NavigationProvider>().switchToHomeNormal();
+                              },
+                            ),
+                            const SizedBox(width: 12),
+                            _buildSuperServiceCard(
+                              context: context,
+                              height: serviceCardHeight,
+                              title: isRu ? "Маркет" : (lang.selectedLang == 'TR' ? "Market" : "Market"),
+                              subtitle: isRu
+                                  ? "Товары с доставкой на дом"
+                                  : (lang.selectedLang == 'TR' ? "Evinize gelsin" : "Gündelik harytlar öýüňize gelsin"),
+                              icon: Icons.shopping_cart_rounded,
+                              imageAsset: 'assets/images/clean_hd_market.png',
+                              bgGradients: [
+                                const Color(0xFFF3E8FF).withValues(alpha: 0.7),
+                                const Color(0xFFDDD6FE).withValues(alpha: 0.8),
+                              ],
+                              onTap: () {
+                                _openGelsinMarket(context);
+                              },
+                            ),
                           ],
-                          onTap: () {
-                            context.read<NavigationProvider>().switchToHomeNormal();
-                          },
                         ),
-                        const SizedBox(width: 12),
-                        _buildSuperServiceCard(
-                          context: context,
-                          title: isRu ? "Маркет" : (lang.selectedLang == 'TR' ? "Market" : "Market"),
-                          subtitle: isRu
-                              ? "Товары с доставкой на дом"
-                              : (lang.selectedLang == 'TR' ? "Evinize gelsin" : "Gündelik harytlar öýüňize gelsin"),
-                          icon: Icons.shopping_cart_rounded,
-                          imageAsset: 'assets/images/clean_hd_market.png',
-                          bgGradients: [
-                            const Color(0xFFF3E8FF).withValues(alpha: 0.7),
-                            const Color(0xFFDDD6FE).withValues(alpha: 0.8),
+                        SizedBox(height: gridRowGap),
+
+                        // Satır 2: Su & Taksi
+                        Row(
+                          children: [
+                            _buildSuperServiceCard(
+                              context: context,
+                              height: serviceCardHeight,
+                              title: isRu ? "Вода" : (lang.selectedLang == 'TR' ? "Su" : "Su"),
+                              subtitle: isRu
+                                  ? "Чистая вода"
+                                  : (lang.selectedLang == 'TR' ? "Temiz içme suyu" : "Arassa we dury"),
+                              icon: Icons.water_drop_rounded,
+                              imageAsset: 'assets/images/clean_hd_su.png',
+                              bgGradients: [
+                                const Color(0xFFE0F2FE).withValues(alpha: 0.7),
+                                const Color(0xFFBAE6FD).withValues(alpha: 0.8),
+                              ],
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const GelsinSuPage()),
+                                );
+                              },
+                            ),
+                            const SizedBox(width: 12),
+                            _buildSuperServiceCard(
+                              context: context,
+                              height: serviceCardHeight,
+                              title: isRu ? "Такси" : (lang.selectedLang == 'TR' ? "Taksi" : "Taksi"),
+                              subtitle: isRu
+                                  ? "Быстро и удобно"
+                                  : (lang.selectedLang == 'TR' ? "Hızlı ve konforlu" : "Çalt we amatly"),
+                              icon: Icons.local_taxi_rounded,
+                              imageAsset: 'assets/images/clean_hd_taxi.png',
+                              bgGradients: [
+                                const Color(0xFFFEF9C3).withValues(alpha: 0.7),
+                                const Color(0xFFFDE047).withValues(alpha: 0.6),
+                              ],
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const GelsinTaxiPage()),
+                                );
+                              },
+                            ),
                           ],
-                          onTap: () {
-                            _openGelsinMarket(context);
-                          },
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                  ),
 
-                    // Satır 2: Su & Taksi
-                    Row(
-                      children: [
-                        _buildSuperServiceCard(
-                          context: context,
-                          title: isRu ? "Вода" : (lang.selectedLang == 'TR' ? "Su" : "Su"),
-                          subtitle: isRu
-                              ? "Чистая вода"
-                              : (lang.selectedLang == 'TR' ? "Temiz içme suyu" : "Arassa we dury"),
-                          icon: Icons.water_drop_rounded,
-                          imageAsset: 'assets/images/clean_hd_su.png',
-                          bgGradients: [
-                            const Color(0xFFE0F2FE).withValues(alpha: 0.7),
-                            const Color(0xFFBAE6FD).withValues(alpha: 0.8),
-                          ],
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const GelsinSuPage()),
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 12),
-                        _buildSuperServiceCard(
-                          context: context,
-                          title: isRu ? "Такси" : (lang.selectedLang == 'TR' ? "Taksi" : "Taksi"),
-                          subtitle: isRu
-                              ? "Быстро и удобно"
-                              : (lang.selectedLang == 'TR' ? "Hızlı ve konforlu" : "Çalt we amatly"),
-                          icon: Icons.local_taxi_rounded,
-                          imageAsset: 'assets/images/clean_hd_taxi.png',
-                          bgGradients: [
-                            const Color(0xFFFEF9C3).withValues(alpha: 0.7),
-                            const Color(0xFFFDE047).withValues(alpha: 0.6),
-                          ],
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const GelsinTaxiPage()),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                  SizedBox(height: gapBeforeWheel),
+
+                  // 4. "GÜNÜŇ TEKLİBİ" & BAGT ÇARHY (Yeni 3D Görselli Premium Kart)
+                  _buildDailyOffersLuckyWheelCard(
+                    context: context,
+                    isRu: isRu,
+                    lang: lang,
+                    height: wheelHeight,
+                  ),
+                ],
               ),
-
-              const SizedBox(height: 12),
-
-              // 4. "GÜNÜŇ TEKLİBİ" & BAGT ÇARHY (Yeni 3D Görselli Premium Kart)
-              _buildDailyOffersLuckyWheelCard(
-                context: context,
-                isRu: isRu,
-                lang: lang,
-              ),
-
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
+      ),
       );
   }
 }

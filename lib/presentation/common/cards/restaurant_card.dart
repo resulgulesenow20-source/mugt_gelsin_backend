@@ -100,8 +100,7 @@ class RestaurantCard extends StatelessWidget {
 
     return InkWell(
       onTap: () {
-        Navigator.push(
-          context,
+        Navigator.of(context, rootNavigator: true).push(
           MaterialPageRoute(
             builder: (context) => RestaurantDetailPage(restaurant: res),
           ),
@@ -110,6 +109,7 @@ class RestaurantCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       child: HoverWrapper(
         child: Container(
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
@@ -125,127 +125,123 @@ class RestaurantCard extends StatelessWidget {
               ),
             ],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Stack(
             children: [
-              // --- Image Section ---
-              Padding(
-                padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
-                child: Stack(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Builder(
-                        builder: (context) {
-                          final rawUrl = res.imageUrl.trim();
-                          final isHttp = rawUrl.startsWith('http://') || rawUrl.startsWith('https://');
-                          final isAsset = rawUrl.startsWith('assets/');
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+              // --- Image Section (Full-bleed up to top/left/right card corners) ---
+              Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                    child: Builder(
+                      builder: (context) {
+                        final rawUrl = res.imageUrl.trim();
+                        final isHttp = rawUrl.startsWith('http://') || rawUrl.startsWith('https://');
+                        final isAsset = rawUrl.startsWith('assets/');
+                        final double fullHeight = (imageHeight ?? 94) + 4;
+                        Widget emptyCover() => Container(
+                          height: fullHeight,
+                          width: double.infinity,
+                          color: const Color(0xFFF8FAFC),
+                          child: const Center(
+                            child: Icon(Icons.storefront_rounded, color: Color(0xFFCBD5E1), size: 32),
+                          ),
+                        );
 
-                          Widget imgWidget;
-                          if (isHttp) {
-                            imgWidget = kIsWeb
-                                ? Image.network(
-                                    rawUrl,
-                                    height: imageHeight ?? 94,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                    loadingBuilder: (context, child, progress) {
-                                      if (progress == null) return child;
-                                      return Container(
-                                        height: imageHeight ?? 94,
-                                        color: Colors.white,
-                                        child: const Center(
-                                          child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
-                                        ),
-                                      );
-                                    },
-                                    errorBuilder: (context, error, stackTrace) => Container(
-                                      height: imageHeight ?? 94,
-                                      color: Colors.white,
-                                      child: const Icon(Icons.fastfood_rounded, color: Color(0xFFE2E8F0), size: 32),
-                                    ),
-                                  )
-                                : CachedNetworkImage(
-                                    imageUrl: rawUrl,
-                                    height: imageHeight ?? 94,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                    memCacheWidth: 400,
-                                    placeholder: (context, url) => Container(
-                                      height: imageHeight ?? 94,
+                        Widget imgWidget;
+                        if (isHttp) {
+                          imgWidget = kIsWeb
+                              ? Image.network(
+                                  rawUrl,
+                                  height: fullHeight,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                  cacheWidth: 400,
+                                  loadingBuilder: (context, child, progress) {
+                                    if (progress == null) return child;
+                                    return Container(
+                                      height: fullHeight,
                                       color: Colors.white,
                                       child: const Center(
                                         child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
                                       ),
+                                    );
+                                  },
+                                  errorBuilder: (context, error, stackTrace) => emptyCover(),
+                                )
+                              : CachedNetworkImage(
+                                  imageUrl: rawUrl,
+                                  height: fullHeight,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                  memCacheWidth: 400,
+                                  placeholder: (context, url) => Container(
+                                    height: fullHeight,
+                                    color: Colors.white,
+                                    child: const Center(
+                                      child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
                                     ),
-                                    errorWidget: (context, url, error) => Container(
-                                      height: imageHeight ?? 94,
-                                      color: Colors.white,
-                                      child: const Icon(Icons.fastfood_rounded, color: Color(0xFFE2E8F0), size: 32),
-                                    ),
-                                  );
-                          } else if (isAsset) {
-                            imgWidget = Image.asset(
-                              rawUrl,
-                              height: imageHeight ?? 94,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                              cacheWidth: kIsWeb ? null : 400,
-                              errorBuilder: (context, error, stackTrace) => Container(
-                                height: imageHeight ?? 94,
-                                color: Colors.white,
-                                child: const Icon(Icons.fastfood_rounded, color: Color(0xFFE2E8F0), size: 32),
-                              ),
-                            );
-                          } else {
-                            imgWidget = Image.asset(
-                              'assets/images/mugt_restoran_logo.png',
-                              height: imageHeight ?? 94,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                            );
-                          }
+                                  ),
+                                  errorWidget: (context, url, error) => emptyCover(),
+                                );
+                        } else if (isAsset) {
+                          imgWidget = Image.asset(
+                            rawUrl,
+                            height: fullHeight,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            cacheWidth: kIsWeb ? null : 400,
+                            errorBuilder: (context, error, stackTrace) => emptyCover(),
+                          );
+                        } else {
+                          imgWidget = emptyCover();
+                        }
 
-                          if (res.isOpen) {
-                            return imgWidget;
-                          } else {
-                            return Opacity(
-                              opacity: 0.55,
-                              child: imgWidget,
-                            );
-                          }
-                        },
-                      ),
+                        if (res.isOpen) {
+                          return imgWidget;
+                        } else {
+                          return Opacity(
+                            opacity: 0.55,
+                            child: imgWidget,
+                          );
+                        }
+                      },
                     ),
+                  ),
 
-                  // Distance Badge (Bottom Left)
+                  // Distance Badge (Soft lavender #F5F3FF — no BackdropFilter blur pass for 60/120fps scrolling)
                   Positioned(
-                    bottom: 6,
-                    left: 6,
+                    bottom: 0,
+                    left: 0,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2B0E68).withValues(alpha: 0.88),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.18),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
+                        color: const Color(0xFFF5F3FF).withValues(alpha: 0.94),
+                        borderRadius: const BorderRadius.only(
+                          topRight: Radius.circular(11),
+                        ),
+                        border: Border(
+                          top: BorderSide(color: Colors.white.withValues(alpha: 0.75), width: 0.8),
+                          right: BorderSide(color: Colors.white.withValues(alpha: 0.60), width: 0.8),
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.location_on_rounded, color: Colors.white, size: 11),
+                          const Icon(
+                            Icons.location_on_rounded,
+                            color: Color(0xFF6D28D9),
+                            size: 11.5,
+                          ),
                           const SizedBox(width: 2.5),
                           Text(
-                            distance < 1.0 
+                            distance < 1.0
                                 ? "${(distance * 1000).toStringAsFixed(0)} m"
                                 : "${distance.toStringAsFixed(1)} km",
                             style: GoogleFonts.nunito(
-                              color: Colors.white,
+                              color: const Color(0xFF6D28D9),
                               fontSize: 9.5,
                               fontWeight: FontWeight.w800,
                             ),
@@ -255,16 +251,20 @@ class RestaurantCard extends StatelessWidget {
                     ),
                   ),
 
-                  // Campaign / Discount Sticker Badge (Top Right - Görsel 2)
+                  // Campaign / Discount Sticker Badge (Top Right - slightly smaller & unclipped)
                   if (campaignText.isNotEmpty && res.isOpen)
                     Positioned(
-                      top: 4,
-                      right: 4,
-                      child: DiscountStickerBadge(
-                        text: campaignText,
-                        maxDiscount: maxDiscount,
-                        isRu: isRu,
-                        isTr: langProvider.selectedLang == 'TR',
+                      top: 7,
+                      right: 9,
+                      child: Transform.scale(
+                        scale: 0.78,
+                        alignment: Alignment.topRight,
+                        child: DiscountStickerBadge(
+                          text: campaignText,
+                          maxDiscount: maxDiscount,
+                          isRu: isRu,
+                          isTr: langProvider.selectedLang == 'TR',
+                        ),
                       ),
                     ),
 
@@ -274,7 +274,7 @@ class RestaurantCard extends StatelessWidget {
                       child: Container(
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.48),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
                         ),
                         child: Center(
                           child: Container(
@@ -312,11 +312,10 @@ class RestaurantCard extends StatelessWidget {
                     ),
                 ],
               ),
-              ),
 
               // --- Details Section ---
               Padding(
-                padding: detailsPadding ?? const EdgeInsets.fromLTRB(6, 2.5, 6, 2),
+                padding: detailsPadding ?? const EdgeInsets.fromLTRB(8, 3, 8, 2),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -358,140 +357,125 @@ class RestaurantCard extends StatelessWidget {
                     
                     SizedBox(height: detailsSpacing ?? 1.5),
 
-                    // Row 2: Delivery & Min Order with Icons (Görsel 2)
+                    // Row 2: Delivery Time & Min Order with Icons
                     Builder(
                       builder: (context) {
-                        final addressProvider = Provider.of<AddressProvider>(context, listen: false);
-                        final defaultAddress = addressProvider.defaultAddress;
-                        double? userLat = defaultAddress?.latitude;
-                        double? userLng = defaultAddress?.longitude;
-                        
-                        final authProvider = Provider.of<AuthProvider>(context, listen: false);
-                        final regionProvider = Provider.of<RegionProvider>(context, listen: false);
-                        String? currentRegion;
-                        String? currentDistrict;
-                        if (authProvider.isLoggedIn && defaultAddress != null) {
-                          currentRegion = defaultAddress.city;
-                          currentDistrict = defaultAddress.district;
-                        } else {
-                          currentRegion = regionProvider.selectedGuestRegion;
-                        }
-
-                        final activeZone = res.getActiveZone(userLat, userLng, userRegion: currentRegion, userDistrict: currentDistrict);
-                        double displayMinOrder = activeZone != null ? activeZone.minOrder : res.minOrderAmount;
-                        String displayDeliveryTime = activeZone != null && activeZone.deliveryTime.isNotEmpty
-                            ? activeZone.deliveryTime 
+                        final meta = _resolveDeliveryMeta(context);
+                        final activeZone = res.getActiveZone(meta.lat, meta.lng, userRegion: meta.region, userDistrict: meta.district);
+                        final double displayMinOrder = activeZone != null ? activeZone.minOrder : res.minOrderAmount;
+                        final String displayDeliveryTime = activeZone != null && activeZone.deliveryTime.isNotEmpty
+                            ? activeZone.deliveryTime
                             : res.deliveryTime;
-                        final lang = Provider.of<LanguageProvider>(context, listen: false).selectedLang;
-                        final String formattedDeliveryTime = Restaurant.formatDeliveryTime(displayDeliveryTime, lang);
-                        final String minLabel = lang == 'RU' ? 'Мин' : 'Min';
-                        final double effectiveFee = res.getEffectiveDeliveryFee(userLat, userLng, userRegion: currentRegion, userDistrict: currentDistrict);
-                        final String feeText = effectiveFee <= 0.0
-                            ? (lang == 'RU' ? '0 TMT' : (lang == 'TR' ? 'Ücretsiz' : 'Mugt'))
-                            : '${effectiveFee.toStringAsFixed(0)} TMT';
+                        final String formattedDeliveryTime = Restaurant.formatDeliveryTime(displayDeliveryTime, meta.lang);
+                        final String minLabel = meta.lang == 'RU' ? 'Мин' : 'Min';
 
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // 1. Time & Min Order
-                            Row(
-                              children: [
-                                Icon(
-                                  res.isOpen ? Icons.access_time_rounded : Icons.lock_clock_rounded,
-                                  size: 11,
-                                  color: res.isOpen ? const Color(0xFF64748B) : const Color(0xFFDC2626),
-                                ),
-                                const SizedBox(width: 2),
-                                Text(
-                                  res.isOpen
-                                      ? formattedDeliveryTime
-                                      : (isRu ? 'Закрыто' : (langProvider.selectedLang == 'TR' ? 'Kapalı' : 'Ýapyk')),
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 9.0,
-                                    fontWeight: FontWeight.w700,
-                                    color: res.isOpen ? const Color(0xFF334155) : const Color(0xFFDC2626),
-                                  ),
-                                ),
-                                const SizedBox(width: 3.5),
-                                const Text("•", style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 8.5, height: 1.0)),
-                                const SizedBox(width: 3.5),
-                                const Icon(Icons.shopping_bag_outlined, size: 11, color: Color(0xFF64748B)),
-                                const SizedBox(width: 2),
-                                Text(
-                                  "$minLabel ${displayMinOrder.toStringAsFixed(0)} TMT",
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 9.0,
-                                    fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF334155),
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            SizedBox(height: detailsSpacing != null ? (detailsSpacing! + 0.5) : 2.0),
-
-                            // 2. Delivery Fee (40 Aksiya renkleri: Canlı sarı degrade, yuvarlak hap rozet, 1E0A4E yazı)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 1.8),
-                              decoration: BoxDecoration(
-                                gradient: effectiveFee <= 0
-                                    ? const LinearGradient(
-                                        colors: [Color(0xFFFFD400), Color(0xFFFFB300)],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      )
-                                    : null,
-                                color: effectiveFee <= 0 ? null : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(20), // Yuvarlak kapsül / pill
-                                border: Border.all(
-                                  color: effectiveFee <= 0 
-                                      ? Colors.white 
-                                      : const Color(0xFFCBD5E1),
-                                  width: 1.2,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: effectiveFee <= 0 
-                                        ? const Color(0xFF2C0F66).withValues(alpha: 0.22)
-                                        : Colors.black.withValues(alpha: 0.04),
-                                    blurRadius: 3,
-                                    offset: const Offset(0, 1.5),
-                                  ),
-                                ],
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 20),
+                          child: Row(
+                            children: [
+                              Icon(
+                                res.isOpen ? Icons.access_time_rounded : Icons.lock_clock_rounded,
+                                size: 11,
+                                color: res.isOpen ? const Color(0xFF64748B) : const Color(0xFFDC2626),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.delivery_dining_rounded, 
-                                    size: 11.5, 
-                                    color: effectiveFee <= 0 ? const Color(0xFF1E0A4E) : const Color(0xFF64748B),
-                                  ),
-                                  const SizedBox(width: 3.0),
-                                  Text(
-                                    effectiveFee <= 0 
-                                        ? (lang == 'TR' ? "Ücretsiz Teslimat" : "Mugt eltip bermek")
-                                        : feeText,
-                                    style: GoogleFonts.nunito(
-                                      fontSize: 9.0,
-                                      fontWeight: FontWeight.w900,
-                                      color: effectiveFee <= 0 ? const Color(0xFF1E0A4E) : const Color(0xFF334155),
-                                    ),
-                                  ),
-                                ],
+                              const SizedBox(width: 2),
+                              Text(
+                                res.isOpen
+                                    ? formattedDeliveryTime
+                                    : (isRu ? 'Закрыто' : (langProvider.selectedLang == 'TR' ? 'Kapalı' : 'Ýapyk')),
+                                style: GoogleFonts.nunito(
+                                  fontSize: 9.0,
+                                  fontWeight: FontWeight.w700,
+                                  color: res.isOpen ? const Color(0xFF334155) : const Color(0xFFDC2626),
+                                ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 3.5),
+                              const Text("•", style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 8.5, height: 1.0)),
+                              const SizedBox(width: 3.5),
+                              const Icon(Icons.shopping_bag_outlined, size: 11, color: Color(0xFF64748B)),
+                              const SizedBox(width: 2),
+                              Text(
+                                "$minLabel ${displayMinOrder.toStringAsFixed(0)} TMT",
+                                style: GoogleFonts.nunito(
+                                  fontSize: 9.0,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF334155),
+                                ),
+                              ),
+                            ],
+                          ),
                         );
-                      }
+                      },
                     ),
                   ],
                 ),
               ),
             ],
           ),
+
+          // Row 3: Delivery Fee Badge pinned flush at bottom-left edge (purple-white style)
+          Positioned(
+            bottom: 0,
+            left: 0,
+            child: Builder(
+              builder: (context) {
+                final meta = _resolveDeliveryMeta(context);
+                final double effectiveFee = res.getEffectiveDeliveryFee(meta.lat, meta.lng, userRegion: meta.region, userDistrict: meta.district);
+                final bool isFree = effectiveFee <= 0.0;
+                final String feeText = isFree
+                    ? (meta.lang == 'RU' ? 'Бесплатная доставка' : (meta.lang == 'TR' ? 'Ücretsiz Teslimat' : 'Mugt eltip bermek'))
+                    : '${effectiveFee.toStringAsFixed(0)} TMT';
+
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF5F3FF),
+                    borderRadius: BorderRadius.only(
+                      topRight: Radius.circular(11),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.delivery_dining_rounded,
+                        size: 12.5,
+                        color: Color(0xFF6D28D9),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        feeText,
+                        style: GoogleFonts.nunito(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF6D28D9),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
         ),
       ),
+    );
+  }
+
+  ({double? lat, double? lng, String? region, String? district, String lang}) _resolveDeliveryMeta(BuildContext context) {
+    final defaultAddress = Provider.of<AddressProvider>(context, listen: false).defaultAddress;
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final regionProvider = Provider.of<RegionProvider>(context, listen: false);
+    final lang = Provider.of<LanguageProvider>(context, listen: false).selectedLang;
+    final bool useAddr = authProvider.isLoggedIn && defaultAddress != null;
+    return (
+      lat: defaultAddress?.latitude,
+      lng: defaultAddress?.longitude,
+      region: useAddr ? defaultAddress.city : regionProvider.selectedGuestRegion,
+      district: useAddr ? defaultAddress.district : null,
+      lang: lang,
     );
   }
 }

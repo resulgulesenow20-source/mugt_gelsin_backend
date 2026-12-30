@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:mugut_gelsin/services/chat_service.dart';
 import 'package:mugut_gelsin/services/analytics_service.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
@@ -18,6 +20,7 @@ class LiveSupportPage extends StatefulWidget {
 class _LiveSupportPageState extends State<LiveSupportPage>
     with TickerProviderStateMixin {
   final TextEditingController _messageController = TextEditingController();
+  Timer? _typingTimer;
   final ScrollController _scrollController = ScrollController();
   final ChatService _chatService = ChatService();
   final User? currentUser = FirebaseAuth.instance.currentUser;
@@ -73,11 +76,33 @@ class _LiveSupportPageState extends State<LiveSupportPage>
     _dot3Controller.stop();
   }
 
+  void _setCustomerTyping(bool typing) {
+    final uid = currentUser?.uid ?? Provider.of<app_auth.AuthProvider>(context, listen: false).userId;
+    if (uid == null) return;
+    FirebaseFirestore.instance.collection('support_chats').doc(uid).set({
+      'customerTyping': typing,
+    }, SetOptions(merge: true)).catchError((_) {});
+  }
+
+  void _onTextChanged(String val) {
+    if (val.trim().isNotEmpty) {
+      _setCustomerTyping(true);
+      _typingTimer?.cancel();
+      _typingTimer = Timer(const Duration(seconds: 3), () => _setCustomerTyping(false));
+    } else {
+      _typingTimer?.cancel();
+      _setCustomerTyping(false);
+    }
+  }
+
   void _sendMessage() async {
     final text = _messageController.text.trim();
-    if (text.isEmpty || currentUser == null) return;
+    final uid = currentUser?.uid ?? Provider.of<app_auth.AuthProvider>(context, listen: false).userId;
+    if (text.isEmpty || uid == null) return;
+    _typingTimer?.cancel();
+    _setCustomerTyping(false);
     _messageController.clear();
-    await _chatService.sendMessage(currentUser?.uid ?? 'guest', text,
+    await _chatService.sendMessage(uid, text,
         type: 'customer');
     _scrollToBottom();
     
@@ -117,9 +142,11 @@ class _LiveSupportPageState extends State<LiveSupportPage>
   @override
   Widget build(BuildContext context) {
     final langProvider = Provider.of<LanguageProvider>(context);
+    final authProvider = context.watch<app_auth.AuthProvider>();
+    final uid = currentUser?.uid ?? authProvider.userId;
     final isRu = langProvider.selectedLang == 'RU';
 
-    if (currentUser == null) {
+    if (uid == null) {
       return Scaffold(
         appBar: AppBar(title: const Text("Operator")),
         body: Center(
@@ -170,7 +197,7 @@ class _LiveSupportPageState extends State<LiveSupportPage>
         children: [
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
-              stream: _chatService.getMessages(currentUser?.uid ?? 'guest'),
+              stream: _chatService.getMessages(uid),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -203,20 +230,26 @@ class _LiveSupportPageState extends State<LiveSupportPage>
                 return ValueListenableBuilder<bool>(
                   valueListenable: _isOperatorTypingNotifier,
                   builder: (context, isOperatorTyping, _) {
-                    return ListView.builder(
+                    return StreamBuilder<DocumentSnapshot>(
+                      stream: FirebaseFirestore.instance.collection('support_chats').doc(uid).snapshots(),
+                      builder: (context, chatDocSnap) {
+                        final docData = chatDocSnap.data?.data() as Map<String, dynamic>?;
+                        final bool remoteTyping = docData?['operatorTyping'] == true || docData?['adminTyping'] == true;
+                        final bool showTyping = isOperatorTyping || remoteTyping;
+                        return ListView.builder(
                       controller: _scrollController,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 20),
-                      itemCount: messages.length + (isOperatorTyping ? 1 : 0),
+                      itemCount: messages.length + (showTyping ? 1 : 0),
                       itemBuilder: (context, index) {
                         // Last item: admin typing dots
-                        if (isOperatorTyping && index == messages.length) {
+                        if (showTyping && index == messages.length) {
                           return _buildTypingIndicator();
                         }
                         final data = messages[index].data()
                             as Map<String, dynamic>;
-                        final bool isMe = data['senderId'] ==
-                            (currentUser?.uid ?? 'guest');
+                        final String msgType = (data['type'] ?? data['senderType'] ?? data['sender'] ?? '').toString().toLowerCase();
+                        final bool isMe = msgType == 'admin' || msgType == 'operator' || data['isAdmin'] == true;
                         
                         // If there is an admin message, cancel our fake typing indicator
                         if (!isMe && isOperatorTyping) {
@@ -233,6 +266,8 @@ class _LiveSupportPageState extends State<LiveSupportPage>
                                   .format(timestamp.toDate())
                               : "",
                         );
+                      },
+                    );
                       },
                     );
                   },
@@ -364,11 +399,12 @@ class _LiveSupportPageState extends State<LiveSupportPage>
   }
 
   Widget _buildInputArea(bool isRu) {
-    // Sits right above the bottom nav bar with clean, minimal padding
-    final bottomPadding = MediaQuery.of(context).viewInsets.bottom > 0 ? 8.0 : 8.0;
+    final media = MediaQuery.of(context);
+    final bool keyboardOpen = media.viewInsets.bottom > 0;
+    final double bottomPadding = keyboardOpen ? 10.0 : (media.padding.bottom + 42.0);
 
     return Container(
-      padding: EdgeInsets.only(left: 12, right: 12, top: 8, bottom: bottomPadding),
+      padding: EdgeInsets.only(left: 12, right: 12, top: 10, bottom: bottomPadding),
       decoration: BoxDecoration(
         color: Colors.white,
         border: const Border(
@@ -397,6 +433,7 @@ class _LiveSupportPageState extends State<LiveSupportPage>
                 ),
                 child: TextField(
                   controller: _messageController,
+                  onChanged: _onTextChanged,
                   style: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14.5,
@@ -409,6 +446,7 @@ class _LiveSupportPageState extends State<LiveSupportPage>
                       fontSize: 13.5,
                       color: Color(0xFF9CA3AF),
                     ),
+                    filled: false,
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 10),

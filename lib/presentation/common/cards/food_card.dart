@@ -9,6 +9,7 @@ import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/presentation/common/widgets/hover_wrapper.dart';
+import 'package:mugut_gelsin/core/utils/app_navigator.dart';
 import 'package:mugut_gelsin/pages/restaurant/food_detail_page.dart';
 import 'package:mugut_gelsin/widgets/cart_dialogs.dart';
 
@@ -23,6 +24,7 @@ class FoodCard extends StatelessWidget {
   final VoidCallback? onTap;
   final bool showRestaurantName;
   final double imageSize;
+  final bool goToCartOnAdd;
 
   final GlobalKey _imageKey = GlobalKey();
 
@@ -38,7 +40,30 @@ class FoodCard extends StatelessWidget {
     this.onTap,
     this.showRestaurantName = false,
     this.imageSize = 94,
+    this.goToCartOnAdd = false,
   });
+
+  void _showAddedToCartSnackBar(BuildContext context, LanguageProvider langProvider) {
+    final lang = langProvider.selectedLang;
+    final messenger = ScaffoldMessenger.of(context);
+    final rootNav = Navigator.of(context, rootNavigator: true);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(lang == 'RU' ? "Добавлено в корзину!" : (lang == 'TR' ? "Sepete eklendi!" : "Sebede goşuldy!")),
+        duration: const Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF703DEB),
+        action: SnackBarAction(
+          label: lang == 'RU' ? "В корзину" : (lang == 'TR' ? "Sepete git" : "Sebede git"),
+          textColor: const Color(0xFFFFD500),
+          onPressed: () {
+            AppNavigator.openCart(context, rootNavigator: rootNav, messenger: messenger);
+          },
+        ),
+      ),
+    );
+  }
 
   Widget _buildSmartImage(String url) {
     final cleanUrl = url.trim();
@@ -92,16 +117,18 @@ class FoodCard extends StatelessWidget {
                   ),
                 ),
               ))
-        : Image.asset(
-            isAsset ? cleanUrl : 'assets/images/mugt_restoran_logo.png',
-            width: imageSize,
-            height: imageSize,
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-            cacheWidth: kIsWeb ? null : 200,
-            cacheHeight: kIsWeb ? null : 200,
-            errorBuilder: (context, error, stackTrace) => _errorWidget(),
-          );
+        : (isAsset
+            ? Image.asset(
+                cleanUrl,
+                width: imageSize,
+                height: imageSize,
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                cacheWidth: kIsWeb ? null : 200,
+                cacheHeight: kIsWeb ? null : 200,
+                errorBuilder: (context, error, stackTrace) => _errorWidget(),
+              )
+            : _errorWidget());
 
     final bool canDisplayActive = restaurantIsOpen && food.isAvailable && food.inStock;
     if (canDisplayActive) {
@@ -118,8 +145,10 @@ class FoodCard extends StatelessWidget {
     return Container(
       width: imageSize,
       height: imageSize,
-      color: Colors.white,
-      child: const Icon(Icons.fastfood_rounded, color: Color(0xFFE2E8F0), size: 28),
+      color: const Color(0xFFF8FAFC),
+      child: const Center(
+        child: Icon(Icons.lunch_dining_rounded, color: Color(0xFFCBD5E1), size: 34),
+      ),
     );
   }
 
@@ -160,6 +189,7 @@ class FoodCard extends StatelessWidget {
                       deliveryFee: deliveryFee,
                       restaurantIsOpen: restaurantIsOpen,
                       deliveryTime: deliveryTime,
+                      goToCartOnAdd: goToCartOnAdd,
                     ),
                   ),
                 );
@@ -257,7 +287,53 @@ class FoodCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (food.isCampaign)
+                          if (food.isGelsinExclusive && food.exclusiveApproved)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 3),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF4312A8), Color(0xFF5E23D8)],
+                                ),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.workspace_premium_rounded, size: 11, color: Color(0xFFFFD500)),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    langProvider.selectedLang == 'RU'
+                                        ? "Только в Gelsin"
+                                        : (langProvider.selectedLang == 'TR' ? "Sadece Gelsin'de" : "Diňe Gelsin'de"),
+                                    style: GoogleFonts.nunito(
+                                      color: Colors.white,
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  if (food.discountPercent > 0) ...[
+                                    const SizedBox(width: 4),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFD500),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        "-%${food.discountPercent}",
+                                        style: GoogleFonts.nunito(
+                                          color: const Color(0xFF2B0F6B),
+                                          fontSize: 8.5,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            )
+                          else if (food.isCampaign)
                             Container(
                               margin: const EdgeInsets.only(bottom: 2),
                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
@@ -385,54 +461,48 @@ class FoodCard extends StatelessWidget {
                                   }
 
                                   final cartProvider = context.read<CartProvider>();
-                                  
+                                  final rootNav = Navigator.of(context, rootNavigator: true);
+                                  final messenger = ScaffoldMessenger.of(context);
+
                                   if (cartProvider.canAddToCart(restaurantId)) {
-                                    cartProvider.addToCart(
-                                      food,
-                                      restaurantId: restaurantId,
-                                      restaurantName: restaurantName,
-                                      minOrderAmount: minOrderAmount,
-                                      deliveryFee: deliveryFee,
-                                    );
-                                    
-                                    final navProvider = context.read<NavigationProvider>();
-                                    if (navProvider.runAddToCartAnimation != null) {
-                                      navProvider.runAddToCartAnimation!(_imageKey);
-                                    }
-                                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(langProvider.selectedLang == 'RU' ? "Добавлено в корзину!" : "Sebede goşuldy!"),
-                                        duration: const Duration(seconds: 1),
-                                        behavior: SnackBarBehavior.floating,
-                                        backgroundColor: const Color(0xFF5D3EBC),
-                                      ),
-                                    );
-                                  } else {
-                                    CartDialogs.showDifferentRestaurantDialog(
-                                      context: context,
-                                      food: food,
-                                      restaurantId: restaurantId,
-                                      restaurantName: restaurantName,
-                                      minOrderAmount: minOrderAmount,
-                                      deliveryFee: deliveryFee,
-                                      onSuccess: () {
+                                      cartProvider.addToCart(
+                                        food,
+                                        restaurantId: restaurantId,
+                                        restaurantName: restaurantName,
+                                        minOrderAmount: minOrderAmount,
+                                        deliveryFee: deliveryFee,
+                                      );
+
+                                      if (goToCartOnAdd) {
+                                        AppNavigator.openCart(context, rootNavigator: rootNav, messenger: messenger);
+                                      } else {
                                         final navProvider = context.read<NavigationProvider>();
                                         if (navProvider.runAddToCartAnimation != null) {
                                           navProvider.runAddToCartAnimation!(_imageKey);
                                         }
-                                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text(langProvider.selectedLang == 'RU' ? "Добавлено в корзину!" : "Sebede goşuldy!"),
-                                            duration: const Duration(seconds: 1),
-                                            behavior: SnackBarBehavior.floating,
-                                            backgroundColor: const Color(0xFF5D3EBC),
-                                          ),
-                                        );
-                                      },
-                                    );
-                                  }
+                                        _showAddedToCartSnackBar(context, langProvider);
+                                      }
+                                    } else {
+                                      CartDialogs.showDifferentRestaurantDialog(
+                                        context: context,
+                                        food: food,
+                                        restaurantId: restaurantId,
+                                        restaurantName: restaurantName,
+                                        minOrderAmount: minOrderAmount,
+                                        deliveryFee: deliveryFee,
+                                        onSuccess: () {
+                                          if (goToCartOnAdd) {
+                                            AppNavigator.openCart(context, rootNavigator: rootNav, messenger: messenger);
+                                          } else {
+                                            final navProvider = context.read<NavigationProvider>();
+                                            if (navProvider.runAddToCartAnimation != null) {
+                                              navProvider.runAddToCartAnimation!(_imageKey);
+                                            }
+                                            _showAddedToCartSnackBar(context, langProvider);
+                                          }
+                                        },
+                                      );
+                                    }
                                 },
                                 child: Container(
                                   padding: const EdgeInsets.all(4.5),

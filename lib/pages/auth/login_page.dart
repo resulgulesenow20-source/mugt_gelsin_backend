@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mugut_gelsin/pages/auth/register_page.dart';
+import 'package:mugut_gelsin/pages/profile/privacy_policy_page.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:mugut_gelsin/providers/language_provider.dart';
@@ -154,10 +156,10 @@ class _LoginPageState extends State<LoginPage> {
         } catch (_) {}
         SystemChrome.setSystemUIOverlayStyle(
           const SystemUiOverlayStyle(
-            statusBarColor: Color(0xFF531ABF),
+            statusBarColor: Colors.transparent,
             statusBarIconBrightness: Brightness.light,
             statusBarBrightness: Brightness.dark,
-            systemNavigationBarColor: Colors.white,
+            systemNavigationBarColor: Colors.transparent,
             systemNavigationBarIconBrightness: Brightness.dark,
           ),
         );
@@ -201,12 +203,12 @@ class _LoginPageState extends State<LoginPage> {
       backgroundColor: const Color(0xFF531ABF),
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: const SystemUiOverlayStyle(
-          statusBarColor: Color(0xFF531ABF),
+          statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.light,
           statusBarBrightness: Brightness.dark,
-          systemNavigationBarColor: Colors.white,
+          systemNavigationBarColor: Colors.transparent,
           systemNavigationBarIconBrightness: Brightness.dark,
-          systemNavigationBarDividerColor: Colors.white,
+          systemNavigationBarDividerColor: Colors.transparent,
         ),
         child: Stack(
           children: [
@@ -512,14 +514,33 @@ class _LoginPageState extends State<LoginPage> {
                         children: [
                           Icon(Icons.verified_user_outlined, size: 16, color: Colors.grey[500]),
                           const SizedBox(width: 6),
-                          RichText(
-                            text: TextSpan(
-                              style: TextStyle(fontFamily: 'Nunito', fontSize: 12, color: Colors.grey[600]),
-                              children: [
-                                TextSpan(text: langProvider.selectedLang == 'RU' ? "Продолжая, вы принимаете " : "Dowam etmek bilen "),
-                                TextSpan(text: langProvider.selectedLang == 'RU' ? "условия" : "şertleri", style: const TextStyle(fontWeight: FontWeight.bold)),
-                                TextSpan(text: langProvider.selectedLang == 'RU' ? " соглашения." : " kabul edýärsiňiz."),
-                              ],
+                          Flexible(
+                            child: RichText(
+                              textAlign: TextAlign.center,
+                              text: TextSpan(
+                                style: TextStyle(fontFamily: 'Nunito', fontSize: 12, color: Colors.grey[600]),
+                                children: [
+                                  TextSpan(text: langProvider.selectedLang == 'RU' ? "Продолжая, вы принимаете " : "Dowam etmek bilen "),
+                                  TextSpan(
+                                    text: langProvider.selectedLang == 'RU'
+                                        ? "Политику конфиденциальности"
+                                        : (langProvider.selectedLang == 'TR' ? "Gizlilik Politikası" : "Gizlinlik syýasaty"),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF531ABF),
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                    recognizer: TapGestureRecognizer()
+                                      ..onTap = () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(builder: (_) => const PrivacyPolicyPage()),
+                                        );
+                                      },
+                                  ),
+                                  TextSpan(text: langProvider.selectedLang == 'RU' ? "." : " şertlerini kabul edýärsiňiz."),
+                                ],
+                              ),
                             ),
                           ),
                         ],

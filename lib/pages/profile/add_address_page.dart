@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +8,7 @@ import '../../providers/region_provider.dart';
 import '../../models/address_model.dart';
 import '../../models/region_model.dart';
 import '../../providers/language_provider.dart';
+import '../../providers/navigation_provider.dart';
 import 'location_picker_page.dart';
 
 class AddAddressPage extends StatefulWidget {
@@ -38,6 +40,9 @@ class AddAddressPage extends StatefulWidget {
 
 class _AddAddressPageState extends State<AddAddressPage> {
   final _formKey = GlobalKey<FormState>();
+  final FocusNode _buildingFocusNode = FocusNode();
+  final FocusNode _floorFocusNode = FocusNode();
+  final FocusNode _doorFocusNode = FocusNode();
   final FocusNode _detailsFocusNode = FocusNode();
   late TextEditingController _streetController;
   late TextEditingController _buildingNoController;
@@ -68,6 +73,9 @@ class _AddAddressPageState extends State<AddAddressPage> {
     _detailsController = TextEditingController(
       text: widget.existingAddress?.fullAddress ?? (map?['address'] as String? ?? ''),
     );
+    _buildingNoController.addListener(_onDetailFieldChanged);
+    _floorController.addListener(_onDetailFieldChanged);
+    _doorNoController.addListener(_onDetailFieldChanged);
 
     _selectedCity = widget.existingAddress?.city ?? (map?['city'] as String?);
     _selectedDistrict = widget.existingAddress?.district ?? (map?['district'] as String?);
@@ -163,8 +171,27 @@ class _AddAddressPageState extends State<AddAddressPage> {
     }
   }
 
+  void _onDetailFieldChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  int get _activeDetailHighlightIndex {
+    if (_buildingNoController.text.trim().isEmpty) return 0;
+    if (_floorController.text.trim().isEmpty) return 1;
+    if (_doorNoController.text.trim().isEmpty) return 2;
+    return -1;
+  }
+
   @override
   void dispose() {
+    _buildingNoController.removeListener(_onDetailFieldChanged);
+    _floorController.removeListener(_onDetailFieldChanged);
+    _doorNoController.removeListener(_onDetailFieldChanged);
+    _buildingFocusNode.dispose();
+    _floorFocusNode.dispose();
+    _doorFocusNode.dispose();
     _detailsFocusNode.dispose();
     _streetController.dispose();
     _buildingNoController.dispose();
@@ -304,7 +331,10 @@ class _AddAddressPageState extends State<AddAddressPage> {
       double? lat = _latitude;
       double? lng = _longitude;
       if (lat == null || lng == null || lat == 0.0) {
-        final def = _getDefaultCityCoords(_selectedCity ?? '');
+        final def = _getDefaultCityCoords(
+          (_selectedDistrict ?? '').isNotEmpty ? _selectedDistrict! : (_selectedCity ?? ''),
+          fallbackRegion: _selectedCity ?? '',
+        );
         lat = def.latitude;
         lng = def.longitude;
       }
@@ -335,9 +365,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
       try {
         if (widget.existingAddress == null) {
           await addressProvider.addAddress(newAddress);
-          if (addressProvider.addresses.length == 1) {
-             await addressProvider.setDefaultAddress(newAddress.id);
-          }
+          await addressProvider.setDefaultAddress(newAddress.id);
         } else {
           await addressProvider.updateAddress(widget.existingAddress!.id, newAddress);
         }
@@ -349,7 +377,12 @@ class _AddAddressPageState extends State<AddAddressPage> {
               backgroundColor: Colors.green,
             ),
           );
-          Navigator.pop(context, true);
+          if (widget.existingAddress == null) {
+            context.read<NavigationProvider>().triggerHomeReset();
+            Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+          } else {
+            Navigator.pop(context, true);
+          }
         }
       } catch (e) {
         if (mounted) {
@@ -386,15 +419,14 @@ class _AddAddressPageState extends State<AddAddressPage> {
     final lang = context.watch<LanguageProvider>();
 
     final formContent = SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
+      physics: const ClampingScrollPhysics(),
       child: Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 10),
                   _buildMapSelector(lang),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -457,57 +489,93 @@ class _AddAddressPageState extends State<AddAddressPage> {
                           }
                         ),
                         
-                        _buildInput(_streetController, lang.translate('street_hint'), Icons.add_road_rounded),
-                        
-                        Row(
-                          children: [
-                            Expanded(flex: 3, child: _buildInput(_buildingNoController, lang.translate('building_hint'), Icons.business_rounded)),
-                            const SizedBox(width: 10),
-                            Expanded(flex: 3, child: _buildInput(_floorController, lang.translate('floor_hint'), Icons.layers_outlined)),
-                            const SizedBox(width: 10),
-                            Expanded(flex: 3, child: _buildInput(_doorNoController, lang.translate('door_hint'), Icons.door_front_door_outlined)),
-                          ],
-                        ),
-
                         _buildInput(
                           _detailsController,
                           lang.translate('address_detail_hint'),
                           Icons.description_outlined,
                           maxLines: 2,
-                          height: 72,
+                          height: 64,
                           focusNode: _detailsFocusNode,
+                          textInputAction: TextInputAction.next,
+                          onFieldSubmitted: (_) => _buildingFocusNode.requestFocus(),
+                        ),
+                        
+                        Builder(
+                          builder: (context) {
+                            final activeIdx = _activeDetailHighlightIndex;
+                            return Row(
+                              children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: _buildInput(
+                                    _buildingNoController,
+                                    lang.translate('building_hint'),
+                                    Icons.business_rounded,
+                                    focusNode: _buildingFocusNode,
+                                    highlightRed: activeIdx == 0,
+                                    textInputAction: TextInputAction.next,
+                                    onFieldSubmitted: (_) => _floorFocusNode.requestFocus(),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  flex: 3,
+                                  child: _buildInput(
+                                    _floorController,
+                                    lang.translate('floor_hint'),
+                                    Icons.layers_outlined,
+                                    focusNode: _floorFocusNode,
+                                    highlightRed: activeIdx == 1,
+                                    textInputAction: TextInputAction.next,
+                                    onFieldSubmitted: (_) => _doorFocusNode.requestFocus(),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  flex: 3,
+                                  child: _buildInput(
+                                    _doorNoController,
+                                    lang.translate('door_hint'),
+                                    Icons.door_front_door_outlined,
+                                    focusNode: _doorFocusNode,
+                                    highlightRed: activeIdx == 2,
+                                    textInputAction: TextInputAction.done,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
 
-                        // 🌟 "Hayyş, salgyňyzy doly ýazyň ýa-da düşündiriň" Button
+                        // "Haýyş, salgyňyzy doly ýazyň ýa-da düşündiriň" White Card Button
                         InkWell(
                           onTap: () => _showAddressDescriptionDialog(lang),
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                           child: Container(
-                            margin: const EdgeInsets.only(bottom: 14),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFFFBEB), // Soft warm amber / yellow
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: const Color(0xFFFFD500), width: 1.5),
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFFFFD500).withValues(alpha: 0.2),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
+                                  color: Colors.black.withValues(alpha: 0.04),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
                                 ),
                               ],
                             ),
                             child: Row(
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.all(7),
+                                  padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFFD500).withValues(alpha: 0.35),
-                                    shape: BoxShape.circle,
+                                    color: const Color(0xFFF5F3FF),
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: const Icon(Icons.edit_note_rounded, color: Color(0xFF2B0F6B), size: 22),
+                                  child: const Icon(Icons.edit_note_rounded, color: Color(0xFF531ABF), size: 21),
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -516,31 +584,33 @@ class _AddAddressPageState extends State<AddAddressPage> {
                                         lang.translate('please_describe_address'),
                                         style: const TextStyle(
                                           fontFamily: 'Nunito',
-                                          fontSize: 13,
+                                          fontSize: 13.5,
                                           fontWeight: FontWeight.w800,
                                           color: Color(0xFF2B0F6B),
+                                          height: 1.25,
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
+                                      const SizedBox(height: 3),
                                       Text(
                                         lang.translate('describe_address_subtitle'),
-                                        style: TextStyle(
+                                        style: const TextStyle(
                                           fontFamily: 'Nunito',
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w500,
-                                          color: Colors.grey[700],
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF64748B),
+                                          height: 1.25,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF2B0F6B)),
+                                const SizedBox(width: 6),
+                                const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF531ABF)),
                               ],
                             ),
                           ),
                         ),
                         
-                        const SizedBox(height: 4),
                         _buildSectionTitle(lang.translate('address_type')),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -550,33 +620,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
                             _buildTypeChip(lang.translate('other'), Icons.place_rounded, "other"),
                           ],
                         ),
-                        
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: ElevatedButton(
-                            onPressed: _isLoading ? null : _submitForm,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFFFD500),
-                              foregroundColor: const Color(0xFF2B0F6B),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                              elevation: 0,
-                            ),
-                            child: _isLoading 
-                              ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFF2B0F6B)))
-                              : Text(lang.translate('save_address'), style: const TextStyle(fontFamily: 'Nunito', fontSize: 16, fontWeight: FontWeight.w900)),
-                          ),
-                        ),
-                        
-                        const SizedBox(height: 16),
-                        Center(
-                          child: Text(
-                            lang.translate('delivery_ready_note'),
-                            style: TextStyle(fontFamily: 'Nunito', fontSize: 12, color: Colors.grey[600], fontWeight: FontWeight.w500),
-                          ),
-                        ),
-                        const SizedBox(height: 40),
+                        const SizedBox(height: 12),
                       ],
                     ),
                   ),
@@ -584,6 +628,44 @@ class _AddAddressPageState extends State<AddAddressPage> {
               ),
             ),
           );
+
+    final bottomSaveSection = Container(
+      color: const Color(0xFFF3EDFA),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : _submitForm,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFFD500),
+                    foregroundColor: const Color(0xFF2B0F6B),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    elevation: 0,
+                  ),
+                  child: _isLoading
+                      ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(strokeWidth: 3, color: Color(0xFF2B0F6B)))
+                      : Text(lang.translate('save_address'), style: const TextStyle(fontFamily: 'Nunito', fontSize: 16, fontWeight: FontWeight.w900)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Center(
+                child: Text(
+                  lang.translate('delivery_ready_note'),
+                  style: TextStyle(fontFamily: 'Nunito', fontSize: 12, color: Colors.grey[600], fontWeight: FontWeight.w500),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
     if (widget.isBottomSheet) {
       return Container(
@@ -597,7 +679,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
           child: Column(
             children: [
               Container(
-                color: const Color(0xFF2B0F6B),
+                color: const Color(0xFF531ABF),
                 padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
                 child: Column(
                   children: [
@@ -627,6 +709,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
                 ),
               ),
               Expanded(child: formContent),
+              bottomSaveSection,
             ],
           ),
         ),
@@ -641,8 +724,15 @@ class _AddAddressPageState extends State<AddAddressPage> {
           style: const TextStyle(fontFamily: 'Nunito', fontWeight: FontWeight.w900, color: Colors.white, fontSize: 18),
         ),
         centerTitle: true,
-        backgroundColor: const Color(0xFF3D1B87),
+        backgroundColor: const Color(0xFF531ABF),
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Color(0xFF531ABF),
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
           IconButton(
@@ -651,21 +741,14 @@ class _AddAddressPageState extends State<AddAddressPage> {
           )
         ],
       ),
-      body: Stack(
-        children: [
-          Container(
-            height: 100,
-            color: const Color(0xFF2B0F6B),
-          ),
-          formContent,
-        ],
-      ),
+      body: formContent,
+      bottomNavigationBar: bottomSaveSection,
     );
   }
 
   Widget _buildSectionTitle(String title) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12, left: 4, top: 12),
+      padding: const EdgeInsets.only(bottom: 8, left: 4, top: 8),
       child: Text(
         title,
         style: const TextStyle(fontFamily: 'Nunito', fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF2B0F6B), letterSpacing: 1.0),
@@ -680,7 +763,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
         onTap: () => setState(() => _selectedType = value),
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 4),
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: isSelected ? const Color(0xFFFFD500) : Colors.white,
             borderRadius: BorderRadius.circular(16),
@@ -719,16 +802,27 @@ class _AddAddressPageState extends State<AddAddressPage> {
     double? height,
     int maxLines = 1,
     FocusNode? focusNode,
+    bool highlightRed = false,
+    TextInputAction? textInputAction,
+    ValueChanged<String>? onFieldSubmitted,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      constraints: BoxConstraints(minHeight: height ?? 56),
+    const redHighlight = Color(0xFFEF4444);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      margin: const EdgeInsets.only(bottom: 10),
+      constraints: BoxConstraints(minHeight: height ?? 50),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: highlightRed ? const Color(0xFFFEF2F2) : Colors.white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: highlightRed ? redHighlight : Colors.transparent,
+          width: 1.8,
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
+            color: highlightRed
+                ? redHighlight.withValues(alpha: 0.16)
+                : Colors.black.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           )
@@ -737,6 +831,8 @@ class _AddAddressPageState extends State<AddAddressPage> {
       child: TextFormField(
         controller: controller,
         focusNode: focusNode,
+        textInputAction: textInputAction,
+        onFieldSubmitted: onFieldSubmitted,
         style: const TextStyle(
           fontFamily: 'Nunito',
           fontWeight: FontWeight.w700,
@@ -745,19 +841,23 @@ class _AddAddressPageState extends State<AddAddressPage> {
         ),
         maxLines: maxLines,
         textAlignVertical: maxLines > 1 ? TextAlignVertical.top : TextAlignVertical.center,
-        cursorColor: const Color(0xFF2B0F6B),
+        cursorColor: highlightRed ? redHighlight : const Color(0xFF2B0F6B),
         decoration: InputDecoration(
           isDense: true,
           hintText: label,
-          hintStyle: const TextStyle(
+          hintStyle: TextStyle(
             fontFamily: 'Nunito',
-            color: Colors.black54,
+            color: highlightRed ? const Color(0xFFDC2626).withValues(alpha: 0.85) : Colors.black54,
             fontWeight: FontWeight.w600,
             fontSize: 13.5,
           ),
           prefixIcon: Padding(
             padding: EdgeInsets.only(bottom: maxLines > 1 ? 24 : 0),
-            child: Icon(icon, color: const Color(0xFF2B0F6B), size: 20),
+            child: Icon(
+              icon,
+              color: highlightRed ? redHighlight : const Color(0xFF2B0F6B),
+              size: 20,
+            ),
           ),
           border: InputBorder.none,
           contentPadding: EdgeInsets.symmetric(
@@ -780,8 +880,8 @@ class _AddAddressPageState extends State<AddAddressPage> {
     final String? safeValue = items.contains(value) ? value : null;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      constraints: const BoxConstraints(minHeight: 56),
+      margin: const EdgeInsets.only(bottom: 10),
+      constraints: const BoxConstraints(minHeight: 50),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -826,75 +926,99 @@ class _AddAddressPageState extends State<AddAddressPage> {
     );
   }
 
-  LatLng _getDefaultCityCoords(String city) {
-    final c = city.toLowerCase();
-    if (c.contains('aşgabat') || c.contains('asgabat')) {
-      return const LatLng(37.96, 58.32);
-    } else if (c.contains('türkmenbaşy') || c.contains('turkmenbasy') || c.contains('awaza')) {
+  LatLng _getDefaultCityCoords(String primary, {String fallbackRegion = ''}) {
+    final c = '${primary.toLowerCase()} ${fallbackRegion.toLowerCase()}'
+        .replaceAll('ş', 's')
+        .replaceAll('ý', 'y')
+        .replaceAll('ı', 'i')
+        .replaceAll('ö', 'o')
+        .replaceAll('ü', 'u')
+        .replaceAll('ç', 'c')
+        .replaceAll('ä', 'a')
+        .replaceAll('ň', 'n')
+        .replaceAll('ž', 'z');
+    if (c.contains('turkmenbasy') || c.contains('turkmenbasi') || c.contains('awaza') || c.contains('hazar') || c.contains('kenar') || c.contains('sagadam')) {
       return const LatLng(40.02, 52.96);
-    } else if (c.contains('mary')) {
-      return const LatLng(37.60, 61.83);
-    } else if (c.contains('türkmenabat') || c.contains('turkmenabat')) {
-      return const LatLng(39.07, 63.58);
-    } else if (c.contains('daşoguz') || c.contains('dasoguz')) {
-      return const LatLng(41.83, 59.96);
-    } else if (c.contains('änew') || c.contains('anew')) {
+    } else if (c.contains('serdar') || c.contains('gyzylarbat')) {
+      return const LatLng(38.97, 56.27);
+    } else if (c.contains('bereket') || c.contains('gazanjyk')) {
+      return const LatLng(39.24, 55.51);
+    } else if (c.contains('etrek') || c.contains('gyzyletrek')) {
+      return const LatLng(37.65, 54.76);
+    } else if (c.contains('magtymguly') || c.contains('garagala')) {
+      return const LatLng(38.43, 56.28);
+    } else if (c.contains('balkanabat') || c.contains('nebitdag') || c.contains('balkan')) {
+      return const LatLng(39.51, 54.36);
+    } else if (c.contains('anew') || c.contains('ak bugday') || c.contains('gokdepe') || c.contains('baherden') || c.contains('tejen') || c.contains('kaka') || c.contains('sarahs') || c.contains('ahal')) {
       return const LatLng(37.89, 58.53);
+    } else if (c.contains('asgabat') || c.contains('askabat') || c.contains('ashgabat') || c.contains('bagtyyarlyk') || c.contains('berkararlyk') || c.contains('buzmeyin') || c.contains('kopetdag')) {
+      return const LatLng(37.96, 58.32);
+    } else if (c.contains('mary') || c.contains('bayramaly') || c.contains('murgap') || c.contains('yoloten') || c.contains('sakarcage')) {
+      return const LatLng(37.60, 61.83);
+    } else if (c.contains('turkmenabat') || c.contains('lebap') || c.contains('carjew') || c.contains('kerki') || c.contains('sayat') || c.contains('halac') || c.contains('danew')) {
+      return const LatLng(39.07, 63.58);
+    } else if (c.contains('dasoguz') || c.contains('boldumsaz') || c.contains('gubadag') || c.contains('akdepe') || c.contains('koneurgenc')) {
+      return const LatLng(41.83, 59.96);
     }
-    return const LatLng(39.51, 54.36); // Default: Balkanabat
+    return const LatLng(39.51, 54.36);
   }
 
   Widget _buildMapSelector(LanguageProvider lang) {
     final bool hasLocation = _latitude != null && _longitude != null;
     final LatLng mapCenter = hasLocation
         ? LatLng(_latitude!, _longitude!)
-        : _getDefaultCityCoords(_selectedCity ?? '');
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: GestureDetector(
-        onTap: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => LocationPickerPage(
-                initialLocation: hasLocation ? mapCenter : null,
-              ),
-            ),
+        : _getDefaultCityCoords(
+            (_selectedDistrict ?? '').isNotEmpty ? _selectedDistrict! : (_selectedCity ?? ''),
+            fallbackRegion: _selectedCity ?? '',
           );
 
-          if (result != null && result is Map<String, dynamic>) {
-            setState(() {
-              _latitude = result['lat'];
-              _longitude = result['lng'];
-              if (result['street'] != null) _streetController.text = result['street'];
-              if (result['buildingNo'] != null && (result['buildingNo'] as String).isNotEmpty) {
-                _buildingNoController.text = result['buildingNo'];
-              }
-              if (result['address'] != null) _detailsController.text = result['address'];
-              _autoResolveRegionAndDistrict(context.read<RegionProvider>().regions, result);
-            });
-          }
-        },
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: Container(
-            height: 180,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
+    return GestureDetector(
+      onTap: () async {
+        final result = await Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute(
+            builder: (context) => LocationPickerPage(
+              initialLocation: (hasLocation || (_selectedCity != null && _selectedCity!.isNotEmpty))
+                  ? mapCenter
+                  : null,
             ),
-            child: Stack(
-              children: [
-                // 🗺️ Live Mini Map
-                IgnorePointer(
+          ),
+        );
+
+        if (result != null && result is Map<String, dynamic>) {
+          setState(() {
+            _latitude = result['lat'];
+            _longitude = result['lng'];
+            if (result['street'] != null) _streetController.text = result['street'];
+            if (result['buildingNo'] != null && (result['buildingNo'] as String).isNotEmpty) {
+              _buildingNoController.text = result['buildingNo'];
+            }
+            if (result['address'] != null) _detailsController.text = result['address'];
+            _autoResolveRegionAndDistrict(context.read<RegionProvider>().regions, result);
+          });
+        }
+      },
+      child: Container(
+        height: 196,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF531ABF).withValues(alpha: 0.12),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
+          child: Stack(
+            children: [
+              // 🗺️ Live Mini Map
+              Positioned.fill(
+                child: IgnorePointer(
                   child: FlutterMap(
+                    key: ValueKey('mini_map_${mapCenter.latitude.toStringAsFixed(5)}_${mapCenter.longitude.toStringAsFixed(5)}'),
                     options: MapOptions(
                       initialCenter: mapCenter,
                       initialZoom: hasLocation ? 16.0 : 13.0,
@@ -904,10 +1028,14 @@ class _AddAddressPageState extends State<AddAddressPage> {
                     ),
                     children: [
                       TileLayer(
-                        urlTemplate: 'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+                        urlTemplate: 'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                        subdomains: const ['0', '1', '2', '3'],
                         userAgentPackageName: 'com.mugut.gelsin.app',
-                        tileDisplay: const TileDisplay.fadeIn(),
-                        maxZoom: 19,
+                        tileDisplay: const TileDisplay.instantaneous(),
+                        panBuffer: 0,
+                        keepBuffer: 2,
+                        maxNativeZoom: 19,
+                        maxZoom: 20,
                       ),
                       if (hasLocation)
                         MarkerLayer(
@@ -927,6 +1055,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
                     ],
                   ),
                 ),
+              ),
 
                 // Gradient overlay so badge stays readable
                 Positioned.fill(
@@ -1019,8 +1148,7 @@ class _AddAddressPageState extends State<AddAddressPage> {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }
 

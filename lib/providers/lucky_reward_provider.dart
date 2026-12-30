@@ -106,6 +106,7 @@ class LuckyRewardProvider with ChangeNotifier {
   DateTime? _nextSpinTime;
   Timer? _countdownTimer;
   StreamSubscription<DocumentSnapshot>? _wheelConfigSubscription;
+  final ValueNotifier<int> ticker = ValueNotifier<int>(0);
 
   // Admin Paneli Senkronize Verileri
   Map<String, int> _dailyLimits = {};
@@ -440,32 +441,26 @@ class LuckyRewardProvider with ChangeNotifier {
   void _startTimer() {
     _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      bool needNotify = false;
+      bool stateChanged = false;
 
-      if (_reward != null) {
-        if (_reward!.isExpired || _reward!.isUsed) {
-          _cleanUpReward();
-          needNotify = true;
-        } else {
-          needNotify = true;
-        }
+      if (_reward != null && (_reward!.isExpired || _reward!.isUsed)) {
+        _cleanUpReward();
+        stateChanged = true;
       }
 
-      if (_nextSpinTime != null) {
-        if (DateTime.now().isAfter(_nextSpinTime!)) {
-          _nextSpinTime = null;
-          _clearNextSpinPref();
-          needNotify = true;
-        } else {
-          needNotify = true;
-        }
+      if (_nextSpinTime != null && DateTime.now().isAfter(_nextSpinTime!)) {
+        _nextSpinTime = null;
+        _clearNextSpinPref();
+        stateChanged = true;
       }
 
       if (_reward == null && _nextSpinTime == null) {
         timer.cancel();
+      } else {
+        ticker.value++;
       }
 
-      if (needNotify) {
+      if (stateChanged) {
         notifyListeners();
       }
     });
@@ -563,6 +558,7 @@ class LuckyRewardProvider with ChangeNotifier {
   void dispose() {
     _wheelConfigSubscription?.cancel();
     _countdownTimer?.cancel();
+    ticker.dispose();
     super.dispose();
   }
 }

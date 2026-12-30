@@ -23,22 +23,22 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="gelsin - Aşgabat we ähli welaýatlarda iň amatly naharlary sargaň! 25 TMT sowgat balans we tiz eltip bermek.">
 
-  <!-- Viewport settings for consistent mobile & iPhone rendering -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#531ABF">
-  <meta name="theme-color" content="#531ABF" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#531ABF" media="(prefers-color-scheme: dark)">
-  <meta name="msapplication-navbutton-color" content="#531ABF">
+  <!-- Viewport settings for consistent mobile & iPhone rendering (without viewport-fit=cover so iOS PWA never shifts under status bar) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#2F1076">
+  <meta name="theme-color" content="#2F1076" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2F1076" media="(prefers-color-scheme: dark)">
+  <meta name="msapplication-navbutton-color" content="#2F1076">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="gelsin">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png?v=2">
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180x180.png?v=2">
-  <link rel="apple-touch-icon-precomposed" href="apple-touch-icon-precomposed.png?v=2">
-  <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png?v=2">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180x180.png?v=4">
+  <link rel="apple-touch-icon-precomposed" href="apple-touch-icon-precomposed.png?v=4">
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-maskable-192.png?v=4">
   
   <!-- Open Graph / Facebook / IMO / WhatsApp / Telegram Large Rich Preview -->
   <meta property="og:type" content="website">
@@ -58,10 +58,11 @@
   <meta name="twitter:title" content="gelsin - 25 TMT Sowgat Balans we Tiz Eltip Bermek! 🎁">
   <meta name="twitter:description" content="gelsin bilen iň tagamly naharlary sargaň we 25 TMT sowgat balans gazanyň! Tiz we amatly eltip bermek.">
   <meta name="twitter:image" content="https://mugut-gelsin-com.web.app/banner.png">
-  <!-- Google Fonts - Nunito (Özel gelsin Yazı Tipi) -->
+  <!-- Google Fonts - Nunito + Dancing Script (Render-blocking olmadan arka planda yüklenir; splash içi fontlar inline) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Dancing+Script:wght@500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Dancing+Script:wght@500;600&display=swap" rel="stylesheet"></noscript>
   
   <!-- Native Web Share Script for IMO / Mobile System Share Sheet -->
   <script>
@@ -95,21 +96,27 @@
       -webkit-touch-callout: none;
     }
 
-    :root {
-      background-color: #531ABF !important;
-      background: #531ABF !important;
-      color-scheme: dark;
-    }
-
+    :root,
     html {
-      background-color: #531ABF !important;
-      background: #531ABF !important;
+      background-color: #2F1076 !important;
+      background-image:
+        url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22270%22 height=%22180%22 viewBox=%220 0 270 180%22%3E%3Cg fill=%22none%22 stroke=%22rgba(255,255,255,0.16)%22 stroke-width=%221.75%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cg transform=%22translate(45,44) scale(1.18) rotate(-10)%22%3E%3Cpath d=%22M-12.5,-8.5 L-8.5,-8.5 L-5.0,4.5 L9.0,4.5 L12.0,-4.0 L-7.2,-4.0%22/%3E%3Cline x1=%22-6.2%22 y1=%220.2%22 x2=%2210.6%22 y2=%220.2%22/%3E%3Cline x1=%22-1.8%22 y1=%22-4.0%22 x2=%22-1.2%22 y2=%224.5%22/%3E%3Cline x1=%223.8%22 y1=%22-4.0%22 x2=%223.4%22 y2=%224.5%22/%3E%3Ccircle cx=%22-4.0%22 cy=%228.6%22 r=%222.1%22/%3E%3Ccircle cx=%227.2%22 cy=%228.6%22 r=%222.1%22/%3E%3C/g%3E%3Cg transform=%22translate(135,44) scale(1.18) rotate(8)%22%3E%3Cpath d=%22M-11.0,-2.5 Q-11.0,-11.0 0,-11.0 Q11.0,-11.0 11.0,-2.5 Z%22/%3E%3Ccircle cx=%22-3.8%22 cy=%22-6.8%22 r=%220.7%22/%3E%3Ccircle cx=%220.5%22 cy=%22-8.0%22 r=%220.7%22/%3E%3Ccircle cx=%224.2%22 cy=%22-6.4%22 r=%220.7%22/%3E%3Cpath d=%22M-11.5,0.5 Q-7.5,2.6 -3.8,0.5 Q0,-1.6 3.8,0.5 Q7.5,2.6 11.5,0.5%22/%3E%3Crect x=%22-10.8%22 y=%222.8%22 width=%2221.6%22 height=%223.4%22 rx=%221.7%22/%3E%3Cpath d=%22M-10.0,7.6 L10.0,7.6 Q10.0,11.2 6.0,11.2 L-6.0,11.2 Q-10.0,11.2 -10.0,7.6%22/%3E%3C/g%3E%3Cg transform=%22translate(225,44) scale(1.18) rotate(-8)%22%3E%3Crect x=%22-3.0%22 y=%22-12.0%22 width=%226.0%22 height=%222.8%22 rx=%221.0%22/%3E%3Cpath d=%22M-3.2,-9.2 L-7.5,-4.5 L-7.5,9.5 Q-7.5,11.5 -5.5,11.5 L5.5,11.5 Q7.5,11.5 7.5,9.5 L7.5,-4.5 L3.2,-9.2%22/%3E%3Cline x1=%22-7.2%22 y1=%22-0.5%22 x2=%227.2%22 y2=%22-0.5%22/%3E%3Cpath d=%22M-7.2,4.8 Q-3.6,2.8 0,4.8 Q3.6,6.8 7.2,4.8%22/%3E%3C/g%3E%3Cg transform=%22translate(68,134) scale(1.18) rotate(-9)%22%3E%3Crect x=%22-3.6%22 y=%22-10.8%22 width=%227.2%22 height=%223.4%22 rx=%221.2%22/%3E%3Cpath d=%22M-8.2,-1.6 L-5.5,-7.4 L5.5,-7.4 L8.2,-1.6 L11.6,-1.6 Q13.0,-1.6 13.0,0.0 L13.0,5.2 L-13.0,5.2 L-13.0,0.0 Q-13.0,-1.6 -11.6,-1.6 Z%22/%3E%3Cline x1=%220%22 y1=%22-7.4%22 x2=%220%22 y2=%22-1.6%22/%3E%3Cline x1=%22-8.2%22 y1=%22-1.6%22 x2=%228.2%22 y2=%22-1.6%22/%3E%3Ccircle cx=%22-7.2%22 cy=%227.8%22 r=%222.4%22/%3E%3Ccircle cx=%227.2%22 cy=%227.8%22 r=%222.4%22/%3E%3C/g%3E%3Cg transform=%22translate(158,134) scale(1.18) rotate(10)%22%3E%3Cpath d=%22M-9.0,-7.5 Q0,-11.5 9.5,-7.5 L0.2,11.5 Z%22/%3E%3Cpath d=%22M-7.6,-5.0 Q0,-8.2 8.0,-5.0%22/%3E%3Ccircle cx=%22-2.2%22 cy=%22-2.0%22 r=%221.6%22/%3E%3Ccircle cx=%222.8%22 cy=%22-1.5%22 r=%221.5%22/%3E%3Ccircle cx=%220.0%22 cy=%223.8%22 r=%221.6%22/%3E%3C/g%3E%3Cg transform=%22translate(246,134) scale(1.18) rotate(7)%22%3E%3Cpath d=%22M0,-11.5 C6.8,-3.2 8.8,1.2 8.8,4.2 A8.8,8.8 0 0,1 -8.8,4.2 C-8.8,1.2 -6.8,-3.2 0,-11.5 Z%22/%3E%3Cpath d=%22M-4.4,2.4 Q-4.4,6.8 -1.0,7.8%22/%3E%3Cpath d=%22M-10.5,10.8 Q0,13.5 10.5,10.8%22/%3E%3C/g%3E%3Cline x1=%2286%22 y1=%2288%22 x2=%2294%22 y2=%2288%22 stroke-width=%221.35%22/%3E%3Cline x1=%2290%22 y1=%2284%22 x2=%2290%22 y2=%2292%22 stroke-width=%221.35%22/%3E%3Ccircle cx=%22180%22 cy=%2290%22 r=%222.1%22 stroke-width=%221.35%22/%3E%3Cline x1=%22252%22 y1=%2286%22 x2=%22258%22 y2=%2286%22 stroke-width=%221.35%22/%3E%3Cline x1=%22255%22 y1=%2283%22 x2=%22255%22 y2=%2289%22 stroke-width=%221.35%22/%3E%3C/g%3E%3C/svg%3E'),
+        radial-gradient(ellipse 92% 62% at 50% 48%, #4B1CB5 0%, #3A158E 52%, #2F1076 90%, #2F1076 100%) !important;
+      background-repeat: repeat, no-repeat !important;
+      background-position: 0 0, center center !important;
+      background-size: 270px 180px, 100% 100% !important;
       color-scheme: dark;
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
+    }
+
+    html.splash-done,
+    html.splash-done:root {
+      background-image: none !important;
+      background: #531ABF !important;
     }
 
     body {
@@ -120,16 +127,19 @@
       bottom: 0;
       width: 100%;
       height: 100%;
-      height: 100vh;
-      height: 100dvh;
       margin: 0;
       padding: 0;
       overflow: hidden;
       overscroll-behavior: none;
-      background-color: #531ABF !important;
-      background: #531ABF !important;
+      background-color: transparent !important;
+      background: transparent !important;
       -webkit-tap-highlight-color: transparent;
       color-scheme: dark;
+    }
+
+    html.splash-done body {
+      background-color: #531ABF !important;
+      background: #531ABF !important;
     }
 
     flutter-view, flt-glass-pane, flt-scene-host {
@@ -138,9 +148,10 @@
       left: 0 !important;
       width: 100% !important;
       height: 100% !important;
+      z-index: 2 !important;
       touch-action: none !important;
-      background-color: #531ABF !important;
-      background: #531ABF !important;
+      background-color: transparent !important;
+      background: transparent !important;
     }
 
     video {
@@ -169,25 +180,164 @@
       -webkit-focus-ring-color: transparent !important;
     }
 
-    /* Prevent Firebase Web reCAPTCHA badge / iframes from shifting the mobile layout */
-    iframe[src*="recaptcha"],
-    .grecaptcha-badge,
-    div[style*="position: fixed"][style*="z-index: 2000000000"] {
-      display: none !important;
+    /* Açılışta tam ortadan kalın gelsin, bitince en altta büyük S harfli Seniň üçin animasyonlu yazılır (sıfır düşüş) */
+    @font-face {
+      font-family: 'GelsinLogoFont';
+      font-style: normal;
+      font-weight: 900;
+      font-display: block;
+      src: url(data:font/woff2;base64,d09GMgABAAAAAAV4AA8AAAAACfAAAAUdAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbgXgcZAZgP1NUQVREAGQRCAqGbIU7CxgAATYCJAMsBCAFhCAHIBsoCMjEINys2QQNVD0VS9JSMaViRgV7Ufh3OBdr30T4n2OpF6WRnl58inf/rv91W1QuwKZ7s9k0i6I4DcajvQHqQGWbeBV7CK2HXC6DGkEAKDG3UJMwAT0LiyGbgfp6BhxSQBcUVdTDte9JnYYLND2GCQ9E9sZhIz02oJuY2PAhhAhUlsICMBIr3A61Du2QQIy93/aPMIIjA+mZHqSdgh6nIVI4KSB2MUd7CHkKIXB3Rlqp4f12EMMZEti52b0wc7NQQeaoYeMAqa8tZ8Egh72RCK3YrJns06z1N4CIEugwy4mocfolIoSUhWq2ld92IJ3wJUFcZR0oWzXY8gerq9SFOAcWevqX/9cCokQisCBL1WnyKXVeOFlSAD+6XgghmceHhg3FyI0YejTEBNUHTlGKBMa1k1MRRE6/1BgQRKPrFG5MEaqjjnBUnc1iAEMYgQYT0COf9XOL7SvbKttK2wrbCtty22KiJvb1BMRmgwNHhbS5N0YGcXGTIu60b5xAm67ydZTrm+brE5FIEOztlfbeIfHKBqmdpNdOquyxzMwQ8xtvKKzT09MwbWOUROFq3nOCsRzbxz7DdF9hvRq+9fD21btCDj3qscwkbdmzdu/R0OPTCutDQhSrHjGh1oeTx/j5EvNZhfU0KNOjVuvJg8T8IMavMN1vsFwgtPmiwnoelOlcp+UOMd9VWG/DdEtZarDMEHp7/G6FdamHdTtMu0IWbeK0M1H47y0qATKnGMsZQsKM5dz0ZQ2WmbQte9buPBp6eFph3UnMW8IaryB7furm3au2HQo7coWxHINpe2jD5WmYHoktZ+D+o02nYg8a5xk7YgUnAdlM6wtZhfqqijydIac8uSUoO4/tSHOt9Yyrf//f0Mwhv4Bbj3Py4m/z3C3Ll7er3RNGVGoHhJ9J7rKPum70ys1q2l/MeGVeSMqWfdWWkJTXk5E0XpYS0DK3Oig2pTn+q2UC/x3H3eZbTXNNz6n9V+hCktIF3xO9IUnpsMq4+6oM1X2O/0iVobrPF6h4LpJXxfpEcj6wyrj7mj8Rvme6WweHdwnvcfx3wpbQ8x7Sj01O8ojgA5emHsIq494TyvnbHHeaV217rjk2Nb1cCO0seSC8x/PvCTejPvOP+Jk/14o/GKFVmfN6rlgtNK3JUwaE/urkUBU04fR2fkFKQlrZYER+VKmSbXZKUKc9ruTdI92c7ByDJpz/KshLrXm6GXmRx8PDjkVy28IitkESBhEAKRjMAkQAkGD7A59TH/+zDgQAvcLP+nf1510OGb/JaPpLAHjHY/M0ALwftznx/2//f188IooEIAEFoJXpW++uxYb/v/3/oXikZTxOQX5FHMXDj9LBj3iBI15IOBHaGVRnDfkR/sTfzmvbGbg7BXohxSTE6ej7n4gSS9qwWySfxTfgy5eYwBP3xBTscUFMIxqL1orMYjG88ZRYAk/0iuyRBMFK8rGzgkiormI5GDDEwPsDtZjEOHowgTxo0IM+jKEUhmm3BiPoQxMGpvkhDMNw6jZgCnqkQTW9SY8+6DCCKRigRzSHPudnozEJHYagQhWKUAE1jJjACAyYRFQO+UYMQOf+1UlMgEU8opGEGMQ95NOhRhXUKFwgDWJtdAjGz/U6B3XWks+jU3gSqh7Jd2IRhxjEIgEs6jGMAbCB3dXQYRKjGBDgGs2FkQDAtr0eLCLIwKGw/mEY0Yto9NEKivAkJmVegwEMIgWqNqowkRNG9uXaxZa2ffAdnQEAAAA=) format('woff2');
+    }
+    @keyframes gCharG {
+      0% {
+        opacity: 0;
+        -webkit-transform: translate3d(-22px, 10px, 0) scale(0.84);
+        transform: translate3d(-22px, 10px, 0) scale(0.84);
+      }
+      100% {
+        opacity: 1;
+        -webkit-transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+    @keyframes gCharE {
+      0% {
+        opacity: 0;
+        -webkit-transform: translate3d(44px, 2px, 0) scale(0.82);
+        transform: translate3d(44px, 2px, 0) scale(0.82);
+      }
+      100% {
+        opacity: 1;
+        -webkit-transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+    @keyframes gCharL {
+      0% {
+        opacity: 0;
+        -webkit-transform: translate3d(-16px, 10px, 0) scale(0.82);
+        transform: translate3d(-16px, 10px, 0) scale(0.82);
+      }
+      100% {
+        opacity: 1;
+        -webkit-transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+    @keyframes gCharS {
+      0% {
+        opacity: 0;
+        -webkit-transform: translate3d(-2px, -58px, 0) scale(0.76);
+        transform: translate3d(-2px, -58px, 0) scale(0.76);
+      }
+      100% {
+        opacity: 1;
+        -webkit-transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+    @keyframes gCharI {
+      0% {
+        opacity: 0;
+        -webkit-transform: translate3d(46px, 4px, 0) scale(0.82);
+        transform: translate3d(46px, 4px, 0) scale(0.82);
+      }
+      100% {
+        opacity: 1;
+        -webkit-transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+    @keyframes gCharN {
+      0% {
+        opacity: 0;
+        -webkit-transform: translate3d(-14px, 16px, 0) scale(0.82);
+        transform: translate3d(-14px, 16px, 0) scale(0.82);
+      }
+      100% {
+        opacity: 1;
+        -webkit-transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+    @keyframes gSloganChar {
+      0% {
+        opacity: 0;
+        -webkit-transform: translate3d(var(--sx, 0px), var(--sy, 14px), 0) scale(var(--ss, 0.84));
+        transform: translate3d(var(--sx, 0px), var(--sy, 14px), 0) scale(var(--ss, 0.84));
+      }
+      100% {
+        opacity: 1;
+        -webkit-transform: translate3d(0, 0, 0) scale(1);
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+    }
+    .g-ch {
+      display: inline-block;
+      opacity: 0;
+      -webkit-transform-origin: 50% 60%;
+      transform-origin: 50% 60%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      will-change: transform, opacity;
+    }
+    .g-ch-g {
+      -webkit-animation: gCharG 560ms cubic-bezier(0.16, 1, 0.3, 1) 460ms both;
+      animation: gCharG 560ms cubic-bezier(0.16, 1, 0.3, 1) 460ms both;
+    }
+    .g-ch-e {
+      -webkit-animation: gCharE 580ms cubic-bezier(0.16, 1, 0.3, 1) 575ms both;
+      animation: gCharE 580ms cubic-bezier(0.16, 1, 0.3, 1) 575ms both;
+    }
+    .g-ch-l {
+      -webkit-animation: gCharL 560ms cubic-bezier(0.16, 1, 0.3, 1) 690ms both;
+      animation: gCharL 560ms cubic-bezier(0.16, 1, 0.3, 1) 690ms both;
+    }
+    .g-ch-s {
+      -webkit-animation: gCharS 620ms cubic-bezier(0.16, 1, 0.3, 1) 790ms both;
+      animation: gCharS 620ms cubic-bezier(0.16, 1, 0.3, 1) 790ms both;
+    }
+    .g-ch-i {
+      -webkit-animation: gCharI 580ms cubic-bezier(0.16, 1, 0.3, 1) 910ms both;
+      animation: gCharI 580ms cubic-bezier(0.16, 1, 0.3, 1) 910ms both;
+    }
+    .g-ch-n {
+      -webkit-animation: gCharN 580ms cubic-bezier(0.16, 1, 0.3, 1) 1030ms both;
+      animation: gCharN 580ms cubic-bezier(0.16, 1, 0.3, 1) 1030ms both;
+    }
+    .g-sc {
+      display: inline-block;
+      opacity: 0;
+      -webkit-transform-origin: 50% 60%;
+      transform-origin: 50% 60%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      will-change: transform, opacity;
+      -webkit-animation: gSloganChar 460ms cubic-bezier(0.16, 1, 0.3, 1) var(--sd, 960ms) both;
+      animation: gSloganChar 460ms cubic-bezier(0.16, 1, 0.3, 1) var(--sd, 960ms) both;
+    }
+    @font-face {
+      font-family: 'GelsinSloganFont';
+      font-style: normal;
+      font-weight: 600;
+      font-display: block;
+      src: url(data:font/woff2;base64,d09GMgABAAAAAAi8AA8AAAAAD/gAAAhiAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhobgUYcglQGYD9TVEFUKgCBTBEICo50jF0LPgABNgIkA2wEIAWFKAcgG5wNyMTgadN+3i4QgmkE6MYMooZGtAmRmsSk5uF/J3deVaHlxJX382uu/rubxQ3NonGhEhtt904mbw91Sc0kzaRBYkQt1UMjxEqIvMLtYWVU4cuKYSTnaBAAEtSqCHgRkm15HFqEaKSDcbiq3ZD1TprZ74rBO039XIzoaZveDyFV9jUxEPYIwUDBl3M0EiFAUL8YDNhPTVQEQwo5lNCCgIF2H8x7BWABfrFOfFZi1pEtUg0DDQvsF/jEHlN9iEyJEZC4En9o//G0cxFkHe3k0G1vcHOYWGUdzaG5pq6aQ3VDXQ0Hm9vq5pDrbqjiYJYKWRQEzfUCPV/P07N6ZitRzbuwt6tjEsb2DkzpRfNYqBcqBYdQLORSulCVQ71BMiuyY0FAQdIXCpGPWMRC1ZfJKCSh1Hsrf1sgJOIGINW0jwcdmMfCxoNm8gvTWowixgsWcFbB8WQ80nEDPdtGMCwpza/aClFbV+vERXBsHLsy8JmbwSsn6QB59XqZqpmHxN1eyLAG0IyvMYCZ09E5k9zMGhA20wLceNT4wNTEw8mqRHDJU4rAoRFT0IYu9GMWPsWX+BZ/CAU+62mRAP2UvEveo6fJVvSRQfqYvIVWxkGfpvYvScm55qdGWKm9XQtc1/dPlo/4Q8jhfI1FCCiJBTzwg5p9p+io4Ae8ZG6+nljGTOnf6x3zFHRU8G9e8nfNoifdGuHekgmngySP/kfK6C/4lf5LAvRdcgwLcYv+t9nssd0GhdG43xLwg0e/0Q3OKcwe+gtAT9PH9Gl6EoroBfp0zk2taIEAR0zLgLZuAjJFWDfpwQ0BiJZwo1CCWLwbykCG26EcjMIr47m7Q3kwYkkoH9Fwh8iQDr2bmGeSOJ45CyjBNEzFLCzFXNRC01mYgZlY0mu4BAswDEnhXovRiEWYhQVY4lyJDRs+vAmJmI9FmIEklCIPbuSgHvPQaEhwhjkx6RMT8uBrcBH/p/MxDyxSkYhkJCNlEnU4PCiFB7mjIslXuGbgYk2oxyLGRDayZptmYz4WYOUOXTmUB0rwWTLBogozMQ2slKvMNZ2P2ZiGxsUsJ5aeQTg7rsUuLvps0uIoawZm7cxYioZ6VSPmY+6GjPmY36hqwjRMPzdwtqebpL9lDOLBYrkQsg1cfHZxmb4cFnkSGSw8Ic5VMv3wKDcciX8pSXS7mR+8DQA=) format('woff2');
+    }
+
+    /* Keep corner reCAPTCHA badge unobtrusive without hiding interactive reCAPTCHA challenges */
+    .grecaptcha-badge {
       visibility: hidden !important;
       opacity: 0 !important;
       pointer-events: none !important;
-      width: 0 !important;
-      height: 0 !important;
     }
   </style>
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png?v=2"/>
+  <link rel="icon" type="image/png" href="favicon.png?v=3"/>
 
   <title>gelsin</title>
   <link rel="manifest" href="manifest.json">
-  <script src="customer_alerts.js?v=20260908_v1"></script>
+  <script src="customer_alerts.js?v=20261221_v2"></script>
   <script>
     // Dikey yönlendirme kilidi (Yana çevrilmeyi engelle)
     function lockPortrait() {
@@ -205,6 +355,7 @@
 
     // iOS Standalone PWA touch & viewport coordinate resync & reflow snap
     function fixIOSViewportOffset() {
+      if (!document.documentElement.classList.contains('splash-done')) return;
       window.scrollTo(0, 0);
       if (document.body) {
         document.body.scrollTop = 0;
@@ -212,7 +363,6 @@
       if (document.documentElement) {
         document.documentElement.scrollTop = 0;
       }
-      // Force repaint/reflow to snap WebKit layout viewport back to top
       var f = document.querySelector('flutter-view') || document.querySelector('flt-glass-pane') || document.body;
       if (f) {
         var prevTransform = f.style.transform;
@@ -244,7 +394,7 @@
     });
 
     window.addEventListener('scroll', function() {
-      if (window.scrollY !== 0 || window.scrollX !== 0) {
+      if (document.documentElement.classList.contains('splash-done') && (window.scrollY !== 0 || window.scrollX !== 0)) {
         window.scrollTo(0, 0);
       }
     });
@@ -312,6 +462,61 @@
   </script>
 </head>
 <body>
+  <!-- Açılış ekranı: referans video tasarımı (#2F1076/#4B1CB5 gradyan, net altın #FFD000 gelsin ve alt Seniň üçin harf bazlı GPU animasyonu) -->
+  <div id="splash-logo-pre" style="position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;">
+    <div id="splash-g-logo" style="position:fixed;left:0;right:0;top:calc(50% - 60px);height:120px;box-sizing:border-box;padding:20px 20px;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-family:'GelsinLogoFont','Nunito',sans-serif;font-weight:900;font-size:62px;line-height:74px;color:#FFD000;text-shadow:0 3px 10px rgba(0,0,0,0.22);letter-spacing:0.4px;user-select:none;">
+      <span class="g-ch g-ch-g">g</span><span class="g-ch g-ch-e">e</span><span class="g-ch g-ch-l">l</span><span class="g-ch g-ch-s">s</span><span class="g-ch g-ch-i">i</span><span class="g-ch g-ch-n">n</span>
+    </div>
+    <div id="splash-g-slogan" style="position:fixed;left:0;right:0;bottom:24px;height:64px;box-sizing:border-box;padding:8px 24px;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-family:'GelsinSloganFont',cursive;font-weight:600;font-size:38px;line-height:48px;color:rgba(255,255,255,0.96);text-shadow:0 2px 8px rgba(0,0,0,0.14);user-select:none;">
+      <span class="g-sc" style="--sd:960ms;--sx:-16px;--sy:8px;--ss:0.84;">S</span><span class="g-sc" style="--sd:1018ms;--sx:20px;--sy:2px;--ss:0.84;">e</span><span class="g-sc" style="--sd:1076ms;--sx:-10px;--sy:8px;--ss:0.84;">n</span><span class="g-sc" style="--sd:1134ms;--sx:0px;--sy:-24px;--ss:0.80;">i</span><span class="g-sc" style="--sd:1192ms;--sx:22px;--sy:4px;--ss:0.84;">&#328;</span><span style="display:inline-block;width:10px;"></span><span class="g-sc" style="--sd:1250ms;--sx:-12px;--sy:12px;--ss:0.84;">&#252;</span><span class="g-sc" style="--sd:1308ms;--sx:18px;--sy:-18px;--ss:0.82;">&#231;</span><span class="g-sc" style="--sd:1366ms;--sx:-10px;--sy:10px;--ss:0.84;">i</span><span class="g-sc" style="--sd:1424ms;--sx:16px;--sy:8px;--ss:0.84;">n</span>
+    </div>
+  </div>
+  <script>
+    (function() {
+      var gl = document.getElementById('splash-g-logo');
+      var h = Math.max(window.innerHeight || document.documentElement.clientHeight || 844, 480);
+      var lp = document.getElementById('splash-logo-pre');
+      if (gl) { gl.style.top = Math.round((h - 120) / 2) + 'px'; }
+
+      window.__gelsinSplashEndMs = Date.now() + 2140;
+      window.getGelsinSplashRemainingMs = function() {
+        if (!window.__gelsinSplashEndMs) return 0;
+        return Math.max(0, Math.round(window.__gelsinSplashEndMs - Date.now()));
+      };
+
+      function enforceHeadMeta() {
+        var targetTheme = document.documentElement.classList.contains('splash-done') ? '#531ABF' : '#2F1076';
+        var vp = document.querySelector('meta[name="viewport"]');
+        var desiredVp = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content';
+        if (vp && vp.getAttribute('content') !== desiredVp) {
+          vp.setAttribute('content', desiredVp);
+        }
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) {
+          if (metas[i].getAttribute('content') !== targetTheme) {
+            metas[i].setAttribute('content', targetTheme);
+          }
+        }
+      }
+      if (window.MutationObserver && document.head) {
+        new MutationObserver(enforceHeadMeta).observe(document.head, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['content']
+        });
+      }
+
+      function finishSplash() {
+        document.documentElement.classList.add('splash-done');
+        enforceHeadMeta();
+        if (lp && lp.parentNode) lp.parentNode.removeChild(lp);
+      }
+      window.finishGelsinSplash = finishSplash;
+      setTimeout(finishSplash, 6000);
+    })();
+  </script>
+
   <!-- Özel Kampanya & Sipariş Alarm Sesi -->
   <audio id="customerAlarmAudio" src="/order_ringtone.wav" preload="auto"></audio>
 
@@ -391,6 +596,28 @@
   </script>
 
   <script>
+    (function() {
+      // Unregister legacy Flutter offline cache service workers so web/PWA always loads newest JS
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function(regs) {
+          regs.forEach(function(r) {
+            var url = (r.active && r.active.scriptURL) || (r.installing && r.installing.scriptURL) || (r.waiting && r.waiting.scriptURL) || '';
+            if (url.indexOf('flutter_service_worker.js') !== -1) {
+              r.unregister();
+            }
+          });
+        }).catch(function() {});
+      }
+      if ('caches' in window) {
+        caches.keys().then(function(names) {
+          names.forEach(function(n) {
+            if (n.indexOf('flutter') !== -1) {
+              caches.delete(n);
+            }
+          });
+        }).catch(function() {});
+      }
+    })();
     const s = document.createElement('script');
     s.src = 'flutter_bootstrap.js?t=' + Date.now();
     s.async = true;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:mugut_gelsin/presentation/common/cards/food_card.dart';
+import 'package:mugut_gelsin/presentation/common/widgets/floating_cart_bar.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -22,6 +23,7 @@ class AllFoodsPage extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
+      bottomNavigationBar: const FloatingCartBar(),
       appBar: AppBar(
         title: Text(
           pageTitle,

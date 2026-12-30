@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:mugut_gelsin/presentation/common/cards/food_card.dart';
+import 'package:mugut_gelsin/presentation/common/widgets/floating_cart_bar.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/services/api_service.dart';
 import 'package:provider/provider.dart';
@@ -93,6 +94,7 @@ class _DailyOffersPageState extends State<DailyOffersPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
+      bottomNavigationBar: const FloatingCartBar(),
       appBar: AppBar(
         title: Text(
           pageTitle,

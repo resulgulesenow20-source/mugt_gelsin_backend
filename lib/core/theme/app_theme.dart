@@ -1,10 +1,14 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 
-class SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
-  const SmoothPageTransitionsBuilder();
+/// Fast, hardware-composited page transition for Android & Web that eliminates
+/// heavy dual-page offscreen parallax stutter during navigation.
+class SmoothSlideFadePageTransitionsBuilder extends PageTransitionsBuilder {
+  const SmoothSlideFadePageTransitionsBuilder();
 
   @override
   Widget buildTransitions<T>(
@@ -19,13 +23,34 @@ class SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
-    return ClipRect(
-      child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(1.0, 0.0),
-          end: Offset.zero,
-        ).animate(curved),
-        child: child,
+
+    final outCurved = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: Offset.zero,
+        end: const Offset(-0.04, 0.0),
+      ).animate(outCurved),
+      child: FadeTransition(
+        opacity: Tween<double>(begin: 1.0, end: 0.94).animate(outCurved),
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.06, 0.0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: const Interval(0.0, 0.72, curve: Curves.easeOut),
+              reverseCurve: Curves.easeIn,
+            ),
+            child: child,
+          ),
+        ),
       ),
     );
   }
@@ -36,14 +61,16 @@ class AppTheme {
     useMaterial3: true,
     primaryColor: AppColors.primary,
     scaffoldBackgroundColor: AppColors.background,
-    pageTransitionsTheme: const PageTransitionsTheme(
+    pageTransitionsTheme: PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: SmoothPageTransitionsBuilder(),
-        TargetPlatform.iOS: SmoothPageTransitionsBuilder(),
-        TargetPlatform.macOS: SmoothPageTransitionsBuilder(),
-        TargetPlatform.windows: SmoothPageTransitionsBuilder(),
-        TargetPlatform.linux: SmoothPageTransitionsBuilder(),
-        TargetPlatform.fuchsia: SmoothPageTransitionsBuilder(),
+        TargetPlatform.android: const SmoothSlideFadePageTransitionsBuilder(),
+        TargetPlatform.iOS: kIsWeb
+            ? const SmoothSlideFadePageTransitionsBuilder()
+            : const CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: const SmoothSlideFadePageTransitionsBuilder(),
+        TargetPlatform.windows: const SmoothSlideFadePageTransitionsBuilder(),
+        TargetPlatform.linux: const SmoothSlideFadePageTransitionsBuilder(),
+        TargetPlatform.fuchsia: const SmoothSlideFadePageTransitionsBuilder(),
       },
     ),
     colorScheme: ColorScheme.fromSeed(
@@ -70,12 +97,12 @@ class AppTheme {
       centerTitle: true,
       scrolledUnderElevation: 0,
       systemOverlayStyle: const SystemUiOverlayStyle(
-        statusBarColor: Color(0xFF531ABF),
+        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.white,
+        systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
-        systemNavigationBarDividerColor: Colors.white,
+        systemNavigationBarDividerColor: Colors.transparent,
       ),
       titleTextStyle: GoogleFonts.nunito(
         color: AppColors.textTitle,

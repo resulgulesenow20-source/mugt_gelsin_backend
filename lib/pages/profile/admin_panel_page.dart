@@ -1816,13 +1816,14 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
                                     Align(
                                       alignment: Alignment.centerRight,
                                       child: ElevatedButton.icon(
-                                        onPressed: _isSavingReply 
-                                            ? null 
+                                        onPressed: _isSavingReply
+                                            ? null
                                             : () => _saveReply(
                                                   isRu,
-                                                  doc.id, 
-                                                  comment, 
-                                                  userId, 
+                                                  doc.id,
+                                                  data,
+                                                  comment,
+                                                  userId,
                                                   _replyControllers[doc.id]!.text.trim(),
                                                 ),
                                         icon: const Icon(Icons.send_rounded, size: 16),
@@ -1853,7 +1854,14 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     );
   }
 
-  Future<void> _saveReply(bool isRu, String reviewDocId, String comment, String userId, String replyText) async {
+  Future<void> _saveReply(
+    bool isRu,
+    String reviewDocId,
+    Map<String, dynamic> reviewData,
+    String comment,
+    String userId,
+    String replyText,
+  ) async {
     if (replyText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(isRu ? "Пожалуйста, не отправляйте пустой ответ." : "Boş jogap ugratmaň."), backgroundColor: Colors.orange),
@@ -1866,10 +1874,21 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
     });
 
     try {
-      // 1. Yorumlar Koleksiyonunu Güncelle
-      await _firestore.collection('Yorumlar').doc(reviewDocId).update({
+      final shopName = (reviewData['shopName'] ?? reviewData['shop_name'] ?? 'Restoran').toString().trim();
+      final orderId = (reviewData['orderId'] ?? '').toString().trim();
+      final now = DateTime.now();
+      final nowStr = '${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.${now.year} ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+
+      final updateData = <String, dynamic>{
         'reply': replyText,
-      });
+        'replyDate': nowStr,
+        'repliedAt': FieldValue.serverTimestamp(),
+        'repliedBy': shopName.isNotEmpty ? shopName : 'Restoran',
+        'isReplied': true,
+      };
+
+      // 1. Yorumlar Koleksiyonunu Güncelle
+      await _firestore.collection('Yorumlar').doc(reviewDocId).update(updateData);
 
       // 2. Reviews Koleksiyonundaki Eşleşen Yorumu Güncelle
       final reviewsQuery = await _firestore
@@ -1879,9 +1898,18 @@ class _AdminPanelPageState extends State<AdminPanelPage> with SingleTickerProvid
           .get();
 
       for (var doc in reviewsQuery.docs) {
-        await doc.reference.update({
-          'reply': replyText,
-        });
+        await doc.reference.update(updateData);
+      }
+
+      // 3. Sipariş (Emirler) belgesine yaz (sadece sipariş takip sayfasında gösterilsin, bildirim zil ikonuna düşmesin)
+      if (orderId.isNotEmpty) {
+        await _firestore.collection('Emirler').doc(orderId).set({
+          'restaurantReply': replyText,
+          'restaurantReplyDate': nowStr,
+          'restaurantRepliedAt': FieldValue.serverTimestamp(),
+          'restaurantRepliedBy': shopName.isNotEmpty ? shopName : 'Restoran',
+          if (comment.trim().isNotEmpty) 'customerReviewComment': comment.trim(),
+        }, SetOptions(merge: true));
       }
 
       if (mounted) {

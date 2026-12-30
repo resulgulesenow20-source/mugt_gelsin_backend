@@ -65,23 +65,46 @@ class DistanceHelper {
     }
   }
 
-  /// Ray-Casting algoritması: Verilen noktanın çokgenin içinde olup olmadığını kontrol eder.
+  /// Non-Zero Winding Number algoritması: Verilen noktanın çokgenin içinde olup olmadığını kontrol eder.
+  /// İç içe geçmiş / sarmal (çift tur) poligonlarda Even-Odd yöntemindeki orta boşluk hatasını önler.
+  static double _isLeft(
+    double p0Lat,
+    double p0Lng,
+    double p1Lat,
+    double p1Lng,
+    double pLat,
+    double pLng,
+  ) {
+    return (p1Lng - p0Lng) * (pLat - p0Lat) - (pLng - p0Lng) * (p1Lat - p0Lat);
+  }
+
   static bool isPointInPolygon(double lat, double lng, List<Map<String, double>> polygon) {
-    if (polygon.isEmpty) return false;
+    if (polygon.length < 3) return false;
 
-    bool isInside = false;
-    for (int i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-      double xi = polygon[i]['lat'] ?? 0;
-      double yi = polygon[i]['lng'] ?? 0;
-      double xj = polygon[j]['lat'] ?? 0;
-      double yj = polygon[j]['lng'] ?? 0;
+    int windingNumber = 0;
+    final int n = polygon.length;
+    for (int i = 0; i < n; i++) {
+      final double p0Lat = polygon[i]['lat'] ?? 0.0;
+      final double p0Lng = polygon[i]['lng'] ?? 0.0;
+      final double p1Lat = polygon[(i + 1) % n]['lat'] ?? 0.0;
+      final double p1Lng = polygon[(i + 1) % n]['lng'] ?? 0.0;
 
-      bool intersect = ((yi > lng) != (yj > lng)) &&
-          (lat < (xj - xi) * (lng - yi) / (yj - yi) + xi);
-      if (intersect) isInside = !isInside;
+      if (p0Lat <= lat) {
+        if (p1Lat > lat) {
+          if (_isLeft(p0Lat, p0Lng, p1Lat, p1Lng, lat, lng) > 0) {
+            windingNumber++;
+          }
+        }
+      } else {
+        if (p1Lat <= lat) {
+          if (_isLeft(p0Lat, p0Lng, p1Lat, p1Lng, lat, lng) < 0) {
+            windingNumber--;
+          }
+        }
+      }
     }
 
-    return isInside;
+    return windingNumber != 0;
   }
 
   /// Türkmenistan şehir/etrap koordinat varsayılanları (GPS konumu olmadığında hatalı 170-400 km hesaplamasını önler)
@@ -97,7 +120,7 @@ class DistanceHelper {
         .replaceAll('ä', 'a');
     
     if (norm.contains('serdar') || norm.contains('gyzylarbat')) return (38.97, 56.27);
-    if (norm.contains('balkanabat') || norm.contains('nebitdag')) return (39.51, 54.36);
+    if (norm.contains('balkanabat') || norm.contains('nebitdag') || norm.contains('nefitdag') || norm.contains('nebltdag')) return (39.51, 54.36);
     if (norm.contains('turkmenbasi') || norm.contains('awaza') || norm.contains('hazar')) return (40.02, 52.96);
     if (norm.contains('bereket') || norm.contains('gazanjyk')) return (39.24, 55.51);
     if (norm.contains('etrek') || norm.contains('gyzyletrek')) return (37.65, 54.76);

@@ -1,171 +1,239 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
-import 'package:mugut_gelsin/core/constants/app_colors.dart';
 
 import 'package:provider/provider.dart';
-import 'package:mugut_gelsin/providers/auth_provider.dart';
+import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
+import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/pages/profile/profile_page.dart';
 
 import 'package:google_fonts/google_fonts.dart';
 
 class WalletProgressWidget extends StatelessWidget {
   const WalletProgressWidget({super.key});
 
+  static const List<int> _milestones = [10, 15, 20, 30];
+
+  double _computeTrackFill(double balance) {
+    if (balance <= 10.0) return 0.0;
+    if (balance < 15.0) {
+      return ((balance - 10.0) / 5.0) * (1.0 / 3.0);
+    }
+    if (balance < 20.0) {
+      return (1.0 / 3.0) + ((balance - 15.0) / 5.0) * (1.0 / 3.0);
+    }
+    if (balance < 30.0) {
+      return (2.0 / 3.0) + ((balance - 20.0) / 10.0) * (1.0 / 3.0);
+    }
+    return 1.0;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    if (!auth.isLoggedIn) return const SizedBox.shrink();
-    final double balance = auth.walletBalance;
+    final auth = context.watch<app_auth.AuthProvider>();
+    final lang = context.watch<LanguageProvider>();
+    final double balance = auth.isLoggedIn ? auth.walletBalance : 0.0;
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE8DEF8), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 15,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF2B0F6B), size: 14),
-                        const SizedBox(width: 4),
-                        Text(
-                          "GAZANAN TMT",
-                          style: GoogleFonts.nunito(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w900,
-                            color: const Color(0xFF2B0F6B),
+    final String line1;
+    final String line2;
+    switch (lang.selectedLang) {
+      case 'RU':
+        line1 = "Заказывайте,";
+        line2 = "копите баланс!";
+        break;
+      case 'TR':
+        line1 = "Sipariş verin,";
+        line2 = "para kazanın!";
+        break;
+      case 'EN':
+        line1 = "Order now,";
+        line2 = "earn cash!";
+        break;
+      default:
+        line1 = "Sargyt ediň,";
+        line2 = "pul gazanyň!";
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => ProfilePage.showWalletSheet(context, lang, balance),
+          borderRadius: BorderRadius.circular(18),
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFF6F1FF),
+                  Color(0xFFEDE4FF),
+                  Color(0xFFF5EFFF),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.white, width: 1.6),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF4B1BBF).withValues(alpha: 0.09),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    'assets/images/wallet_g_3d.png',
+                    width: 40,
+                    height: 40,
+                    fit: BoxFit.contain,
+                  ),
+                  const SizedBox(width: 7),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 88),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            line1,
+                            maxLines: 1,
+                            style: GoogleFonts.nunito(
+                              fontSize: 11,
+                              height: 1.15,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF3E1C8A),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      "Bonus balansyňyz",
-                      style: GoogleFonts.nunito(
-                        fontSize: 10,
-                        color: const Color(0xFF6B7280),
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF22C55E).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF22C55E).withValues(alpha: 0.3)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.monetization_on_rounded, color: Color(0xFF15803D), size: 12),
-                    const SizedBox(width: 3),
-                    Text(
-                      "${balance.toInt()} TMT",
-                      style: GoogleFonts.nunito(
-                        color: const Color(0xFF15803D),
-                        fontWeight: FontWeight.w900,
-                        fontSize: 11.5,
+                          Text(
+                            line2,
+                            maxLines: 1,
+                            style: GoogleFonts.nunito(
+                              fontSize: 13.5,
+                              height: 1.18,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF2B0F6B),
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Container(
+                      width: 1,
+                      height: 34,
+                      color: const Color(0xFF6B3FD0).withValues(alpha: 0.35),
+                    ),
+                  ),
+                  Expanded(
+                    child: _buildMilestoneTrack(balance),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Color(0xFF4B1BBF),
+                    size: 20,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 12),
-          _buildProgressBar(balance),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildProgressBar(double currentBalance) {
-    final List<int> steps = [10, 20, 30, 50];
-    
+  Widget _buildMilestoneTrack(double balance) {
+    final double fillRatio = _computeTrackFill(balance);
+    int highestReached = -1;
+    for (int i = 0; i < _milestones.length; i++) {
+      if (balance >= _milestones[i]) highestReached = _milestones[i];
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final double progressRatio = (currentBalance.clamp(0, 50) / 50);
+        const double coinSize = 23.0;
+        final double trackSpan = (constraints.maxWidth - coinSize).clamp(0.0, double.infinity);
 
-        return Stack(
-          alignment: Alignment.center,
+        return Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Background line
-            Container(
-              height: 4,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE5E7EB),
-                borderRadius: BorderRadius.circular(2),
+            SizedBox(
+              height: coinSize + 2,
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  Positioned(
+                    left: coinSize / 2,
+                    right: coinSize / 2,
+                    child: Container(
+                      height: 4.5,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE0D6F6),
+                        borderRadius: BorderRadius.circular(3),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.7),
+                          width: 0.6,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (fillRatio > 0)
+                    Positioned(
+                      left: coinSize / 2,
+                      child: Container(
+                        height: 4.5,
+                        width: trackSpan * fillRatio,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFFD500), Color(0xFFF59E0B)],
+                          ),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: _milestones.map((step) {
+                      final bool isReached = balance >= step;
+                      return _buildCoinBadge(size: coinSize, active: isReached);
+                    }).toList(),
+                  ),
+                ],
               ),
             ),
-            // Active progress fill
-            Positioned(
-              left: 0,
-              child: Container(
-                height: 4,
-                width: constraints.maxWidth * progressRatio,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2B0F6B),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            // Milestone circles
+            const SizedBox(height: 3),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: steps.map((step) {
-                final bool isReached = currentBalance >= step;
-                
-                return Container(
-                  width: 24,
-                  height: 24,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: isReached ? const Color(0xFF2B0F6B) : Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isReached ? const Color(0xFF2B0F6B) : const Color(0xFFD1D5DB),
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      if (isReached)
-                        BoxShadow(
-                          color: const Color(0xFF2B0F6B).withValues(alpha: 0.2),
-                          blurRadius: 4,
-                          offset: const Offset(0, 2),
-                        ),
-                    ],
-                  ),
-                  child: Text(
-                    step.toString(),
-                    style: GoogleFonts.nunito(
-                      color: isReached ? Colors.white : const Color(0xFF6B7280),
-                      fontWeight: FontWeight.w800,
-                      fontSize: 9.5,
+              children: _milestones.map((step) {
+                final bool isCurrentTarget = step == highestReached;
+                final bool isReached = balance >= step;
+                return Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      "$step TMT",
+                      maxLines: 1,
+                      style: GoogleFonts.nunito(
+                        fontSize: 9.5,
+                        height: 1.1,
+                        fontWeight: isCurrentTarget
+                            ? FontWeight.w900
+                            : (isReached ? FontWeight.w700 : FontWeight.w600),
+                        color: isCurrentTarget
+                            ? const Color(0xFF2B0F6B)
+                            : const Color(0xFF4C2D99),
+                      ),
                     ),
                   ),
                 );
@@ -173,7 +241,68 @@ class WalletProgressWidget extends StatelessWidget {
             ),
           ],
         );
-      }
+      },
+    );
+  }
+
+  Widget _buildCoinBadge({required double size, required bool active}) {
+    if (active) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFEA61), Color(0xFFFFC700), Color(0xFFF59E0B)],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.1),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Center(
+          child: Text(
+            "g",
+            style: GoogleFonts.nunito(
+              fontSize: 13.5,
+              height: 1.0,
+              fontWeight: FontWeight.w900,
+              color: const Color(0xFFB45309),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFC5B9E2), Color(0xFFA393C9)],
+        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 1.1),
+      ),
+      child: Center(
+        child: Text(
+          "g",
+          style: GoogleFonts.nunito(
+            fontSize: 13.5,
+            height: 1.0,
+            fontWeight: FontWeight.w900,
+            color: Colors.white.withValues(alpha: 0.92),
+          ),
+        ),
+      ),
     );
   }
 }

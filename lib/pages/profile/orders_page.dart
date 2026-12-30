@@ -1,4 +1,3 @@
-import 'package:mugut_gelsin/utils/cancel_reason_translator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -7,10 +6,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'package:mugut_gelsin/pages/orders/order_tracking_page.dart';
 import 'package:mugut_gelsin/pages/orders/widgets/premium_review_dialog.dart';
+import 'package:mugut_gelsin/utils/cancel_reason_translator.dart';
 import 'package:mugut_gelsin/models/order_model.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:mugut_gelsin/pages/home/widgets/guest_welcome_overlay.dart';
+import 'package:mugut_gelsin/core/utils/app_navigator.dart';
 import 'package:mugut_gelsin/providers/cart_provider.dart';
+import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -30,21 +33,23 @@ class _OrdersPageState extends State<OrdersPage> {
   @override
   Widget build(BuildContext context) {
     final currentUser = FirebaseAuth.instance.currentUser;
+    final authProvider = context.watch<app_auth.AuthProvider>();
+    final String? effectiveUid = currentUser?.uid ?? authProvider.userId;
     final langProvider = context.watch<LanguageProvider>();
     final isTr = langProvider.selectedLang == 'TR';
     final isRu = langProvider.selectedLang == 'RU';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
-        statusBarColor: Color(0xFF531ABF),
+        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.white,
+        systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
-        systemNavigationBarDividerColor: Colors.white,
+        systemNavigationBarDividerColor: Colors.transparent,
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFF531ABF),
+        backgroundColor: const Color(0xFFF8F9FA),
         body: Column(
           children: [
             // Üst Orijinal Gelsin Mor Başlık Alanı (Kararma olmadan temiz mor)
@@ -116,12 +121,12 @@ class _OrdersPageState extends State<OrdersPage> {
 
             // Order List Area
             Expanded(
-              child: currentUser == null
+              child: effectiveUid == null
                   ? _buildGuestView(context, isTr, isRu)
                   : StreamBuilder<QuerySnapshot>(
                       stream: FirebaseFirestore.instance
                           .collection('Emirler')
-                          .where('customerUid', isEqualTo: currentUser.uid)
+                          .where('customerUid', isEqualTo: effectiveUid)
                           .snapshots(),
                       builder: (context, snapshot) {
                         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -174,50 +179,79 @@ class _OrdersPageState extends State<OrdersPage> {
                             order.timestamp.month == now.month &&
                             order.timestamp.day == now.day)).toList();
 
-                        return ListView(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                          physics: const BouncingScrollPhysics(),
-                          children: [
-                            // 🌟 Highlight Active Order Card (If active order exists and not in completed tab)
-                            if (activeHighlightOrder != null && _selectedFilter != 'completed') ...[
-                              _buildActiveOrderBanner(context, activeHighlightOrder, isTr, isRu),
-                              const SizedBox(height: 6),
-                            ],
+                        return StreamBuilder<QuerySnapshot>(
+                          stream: FirebaseFirestore.instance
+                              .collection('Yorumlar')
+                              .where('userId', isEqualTo: effectiveUid)
+                              .snapshots(),
+                          builder: (context, reviewSnap) {
+                            final Map<String, Map<String, dynamic>> reviewByOrderId = {};
+                            for (final rDoc in reviewSnap.data?.docs ?? const []) {
+                              final rData = rDoc.data() as Map<String, dynamic>? ?? {};
+                              final rOrderId = (rData['orderId'] ?? '').toString().trim();
+                              if (rOrderId.isNotEmpty) {
+                                reviewByOrderId[rOrderId] = rData;
+                              }
+                            }
 
-                            // Bugün Section
-                            if (todayOrders.isNotEmpty) ...[
-                              Padding(
-                                padding: const EdgeInsets.only(top: 8, bottom: 10),
-                                child: Text(
-                                  isTr ? "Bugün" : (isRu ? "Сегодня" : "Şugün"),
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF111827),
+                            return ListView(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                              physics: const BouncingScrollPhysics(),
+                              children: [
+                                // 🌟 Highlight Active Order Card (If active order exists and not in completed tab)
+                                if (activeHighlightOrder != null && _selectedFilter != 'completed') ...[
+                                  _buildActiveOrderBanner(context, activeHighlightOrder, isTr, isRu),
+                                  const SizedBox(height: 6),
+                                ],
+
+                                // Bugün Section
+                                if (todayOrders.isNotEmpty) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8, bottom: 10),
+                                    child: Text(
+                                      isTr ? "Bugün" : (isRu ? "Сегодня" : "Şugün"),
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF111827),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              ...todayOrders.map((order) => _OrderCard(order: order, isTr: isTr, isRu: isRu)),
-                            ],
+                                  ...todayOrders.map((order) => _OrderCard(
+                                        order: order,
+                                        isTr: isTr,
+                                        isRu: isRu,
+                                        hasExistingReview: reviewByOrderId.containsKey(order.id),
+                                        reviewData: reviewByOrderId[order.id],
+                                      )),
+                                ],
 
-                            // Son Siparişler Section
-                            if (olderOrders.isNotEmpty) ...[
-                              Padding(
-                                padding: EdgeInsets.only(top: todayOrders.isNotEmpty ? 12 : 8, bottom: 10),
-                                child: Text(
-                                  isTr ? "Son siparişler" : (isRu ? "Недавние заказы" : "Soňky sargytlar"),
-                                  style: GoogleFonts.nunito(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: const Color(0xFF111827),
+                                // Son Siparişler Section
+                                if (olderOrders.isNotEmpty) ...[
+                                  Padding(
+                                    padding: EdgeInsets.only(top: todayOrders.isNotEmpty ? 12 : 8, bottom: 10),
+                                    child: Text(
+                                      isTr ? "Son siparişler" : (isRu ? "Недавние заказы" : "Soňky sargytlar"),
+                                      style: GoogleFonts.nunito(
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF111827),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              ...olderOrders.map((order) => _OrderCard(order: order, isTr: isTr, isRu: isRu)),
-                            ],
+                                  ...olderOrders.map((order) => _OrderCard(
+                                        order: order,
+                                        isTr: isTr,
+                                        isRu: isRu,
+                                        hasExistingReview: reviewByOrderId.containsKey(order.id),
+                                        reviewData: reviewByOrderId[order.id],
+                                      )),
+                                ],
 
-                            const SizedBox(height: 100), // Bottom padding for navigation bar
-                          ],
+                                const SizedBox(height: 100), // Bottom padding for navigation bar
+                              ],
+                            );
+                          },
                         );
                       },
                     ),
@@ -610,8 +644,16 @@ class _OrderCard extends StatefulWidget {
   final OrderModel order;
   final bool isTr;
   final bool isRu;
+  final bool hasExistingReview;
+  final Map<String, dynamic>? reviewData;
 
-  const _OrderCard({required this.order, required this.isTr, required this.isRu});
+  const _OrderCard({
+    required this.order,
+    required this.isTr,
+    required this.isRu,
+    this.hasExistingReview = false,
+    this.reviewData,
+  });
 
   @override
   State<_OrderCard> createState() => _OrderCardState();
@@ -692,28 +734,27 @@ class _OrderCardState extends State<_OrderCard> {
       );
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                isRu
-                    ? "Товары добавлены в корзину!"
-                    : (isTr ? "Ürünler sepete eklendi!" : "Harytlar sebete goşuldy!"),
-                style: GoogleFonts.nunito(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            isRu
+                ? "Товары добавлены в корзину!"
+                : (isTr ? "Ürünler sepete eklendi!" : "Harytlar sebete goşuldy!"),
+          ),
+          backgroundColor: const Color(0xFF16A34A),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
         ),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        backgroundColor: const Color(0xFF10B981),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      );
+
+    final rootNav = Navigator.of(context, rootNavigator: true);
+    if (rootNav.canPop()) {
+      AppNavigator.openCart(context, rootNavigator: rootNav);
+    } else {
+      context.read<NavigationProvider>().switchToCart();
+    }
   }
 
   @override
@@ -725,6 +766,28 @@ class _OrderCardState extends State<_OrderCard> {
     final itemsSummary = order.items.isNotEmpty
         ? order.items.map((e) => "${e.quantity}x ${e.name}").join(', ')
         : (isTr ? "Sipariş detayları" : (isRu ? "Детали заказа" : "Sargyt maglumaty"));
+
+    final String reviewComment = (widget.reviewData?['comment'] ??
+            widget.reviewData?['text'] ??
+            order.customerReviewComment ??
+            '')
+        .toString()
+        .trim();
+    final double reviewRating =
+        double.tryParse((widget.reviewData?['rating'] ?? '0').toString()) ?? 0.0;
+    final String reviewReply =
+        (widget.reviewData?['reply'] ?? order.restaurantReply ?? '')
+            .toString()
+            .trim();
+    final String reviewReplyDate =
+        (widget.reviewData?['replyDate'] ?? order.restaurantReplyDate ?? '')
+            .toString()
+            .trim();
+    final String reviewRepliedBy = (widget.reviewData?['repliedBy'] ??
+            order.restaurantRepliedBy ??
+            order.shopName)
+        .toString()
+        .trim();
 
     final priceStr = "${order.totalPrice.toStringAsFixed(order.totalPrice % 1 == 0 ? 0 : 2)} TMT";
     final totalItemsCount = order.items.fold<int>(0, (total, item) => total + (item.quantity > 0 ? item.quantity : 1));
@@ -862,7 +925,7 @@ class _OrderCardState extends State<_OrderCard> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          isRu ? "Детали" : (isTr ? "Detaylar" : "Jikme-jiklikler"),
+                          isRu ? "Детали" : (isTr ? "Detaylar" : "Sargydy gör"),
                           style: GoogleFonts.nunito(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -926,50 +989,39 @@ class _OrderCardState extends State<_OrderCard> {
 
                     const SizedBox(width: 10),
 
-                    // Right Button: Değerlendir (if delivered) OR Takip Et (if active)
+                    // Right Button: Değerlendir (if delivered, once per order) OR Takip Et (if active)
                     if (order.status == OrderStatus.delivered) ...[
                       Expanded(
                         child: SizedBox(
                           height: 38,
-                          child: order.isRated
+                          child: (order.isRated || widget.hasExistingReview)
                               ? Container(
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFF5F3FF),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(color: const Color(0xFFDDD6FE)),
                                   ),
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      onTap: () {
-                                        showDialog(
-                                          context: context,
-                                          builder: (ctx) => PremiumReviewDialog(order: order),
-                                        );
-                                      },
-                                      borderRadius: BorderRadius.circular(10),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          const Icon(Icons.check_circle_rounded, size: 15, color: Color(0xFF5D3EBC)),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            isRu ? "Оценен" : (isTr ? "Değerlendirildi" : "Bahalandyryldy"),
-                                            style: GoogleFonts.nunito(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: const Color(0xFF5D3EBC),
-                                            ),
-                                          ),
-                                        ],
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(Icons.check_circle_rounded, size: 15, color: Color(0xFF5D3EBC)),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        isRu ? "Оценен" : (isTr ? "Değerlendirildi" : "Bahalandyryldy"),
+                                        style: GoogleFonts.nunito(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF5D3EBC),
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                   ),
                                 )
                               : ElevatedButton(
                                   onPressed: () {
                                     showDialog(
                                       context: context,
+                                      barrierColor: Colors.transparent,
                                       builder: (ctx) => PremiumReviewDialog(order: order),
                                     );
                                   },
@@ -1068,7 +1120,7 @@ class _OrderCardState extends State<_OrderCard> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            "${isRu ? 'Причина:' : (isTr ? 'İptal Nedeni:' : 'Sebäp:')} ${CancelReasonTranslator.translate(order.cancelReason!, isRu ? 'RU' : (isTr ? 'TR' : 'TM'))}",
+                            "${isRu ? 'Причина:' : (isTr ? 'İptal Nedeni:' : 'Sebäp:')} ${CancelReasonTranslator.translate(order.cancelReason!, context.watch<LanguageProvider>().selectedLang)}",
                             style: GoogleFonts.nunito(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
@@ -1089,29 +1141,127 @@ class _OrderCardState extends State<_OrderCard> {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFFDE68A)),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFF0FDF4), Color(0xFFDCFCE7)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF86EFAC)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 13),
-                            const SizedBox(width: 4),
+                            const Icon(Icons.stars_rounded, color: Color(0xFF16A34A), size: 14),
+                            const SizedBox(width: 5),
                             Text(
                               isRu ? "+2 TMT Бонус" : (isTr ? "+2 TMT Hediye" : "+2 TMT Sowgat"),
                               style: GoogleFonts.nunito(
-                                fontSize: 11,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
-                                color: const Color(0xFF92400E),
+                                color: const Color(0xFF15803D),
                               ),
                             ),
                           ],
                         ),
                       ),
                     ],
+                  ),
+                ],
+
+                // Restaurant Reply to Customer Review (visible directly on Sargytlarym card)
+                if (reviewReply.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFF5F3FF), Color(0xFFEDE9FE)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFDDD6FE)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (reviewComment.isNotEmpty) ...[
+                          Row(
+                            children: [
+                              if (reviewRating > 0) ...[
+                                const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
+                                const SizedBox(width: 2),
+                                Text(
+                                  reviewRating.toStringAsFixed(1),
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: const Color(0xFF92400E),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  '"$reviewComment"',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF475569),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                        ],
+                        Row(
+                          children: [
+                            const Icon(Icons.reply_rounded, size: 14, color: Color(0xFF531ABF)),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                isRu
+                                    ? "${reviewRepliedBy.isNotEmpty ? reviewRepliedBy : 'Ресторан'} ответил(а):"
+                                    : (isTr
+                                        ? "${reviewRepliedBy.isNotEmpty ? reviewRepliedBy : 'Restoran'} yanıt verdi:"
+                                        : "${reviewRepliedBy.isNotEmpty ? reviewRepliedBy : 'Restoran'} jogap berdi:"),
+                                style: GoogleFonts.nunito(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF531ABF),
+                                ),
+                              ),
+                            ),
+                            if (reviewReplyDate.isNotEmpty)
+                              Text(
+                                reviewReplyDate,
+                                style: GoogleFonts.nunito(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF7C3AED),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          reviewReply,
+                          style: GoogleFonts.nunito(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1E0A45),
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ],
@@ -1229,11 +1379,26 @@ class _RestaurantAvatar extends StatelessWidget {
     }
 
     try {
-      // 2. Direct lookup in Dukkanlar
+      // 2. Direct lookup in Dukkanlar (ignore deleted stub documents)
       if (shopId.isNotEmpty) {
         final doc = await FirebaseFirestore.instance.collection('Dukkanlar').doc(shopId).get();
-        if (doc.exists && doc.data() != null) {
+        if (doc.exists && doc.data() != null && doc.data()!['deleted'] != true) {
           final data = doc.data()!;
+          final img = data['logoUrl'] ?? data['Resim'] ?? data['imageUrl'] ?? data['image_url'] ?? data['photoUrl'];
+          if (img != null && img.toString().isNotEmpty) {
+            final res = img.toString();
+            _cachedShopImages[shopId] = res;
+            _cachedShopImages[shopName] = res;
+            return res;
+          }
+        }
+        final qByMugut = await FirebaseFirestore.instance
+            .collection('Dukkanlar')
+            .where('mugut_id', isEqualTo: shopId)
+            .get();
+        for (final d in qByMugut.docs) {
+          final data = d.data();
+          if (data['deleted'] == true) continue;
           final img = data['logoUrl'] ?? data['Resim'] ?? data['imageUrl'] ?? data['image_url'] ?? data['photoUrl'];
           if (img != null && img.toString().isNotEmpty) {
             final res = img.toString();

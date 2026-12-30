@@ -132,19 +132,27 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
       return 0;
     });
 
+    final commentedReviews = list
+        .map((m) => Review.fromMap(m))
+        .where((r) => r.comment.trim().isNotEmpty)
+        .toList();
+
+    if (commentedReviews.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return SizedBox(
-      height: 104,
+      height: 94,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        itemCount: list.length,
+        itemCount: commentedReviews.length,
         itemBuilder: (context, index) {
-          final reviewData = list[index];
-          final review = Review.fromMap(reviewData);
+          final review = commentedReviews[index];
 
           return Container(
             width: MediaQuery.of(context).size.width * 0.78,
-            margin: EdgeInsets.only(right: index == list.length - 1 ? 0 : 10),
+            margin: EdgeInsets.only(right: index == commentedReviews.length - 1 ? 0 : 10),
             child: _buildReviewCard(context, review),
           );
         },
@@ -195,16 +203,16 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
   Widget _buildEmptyState(bool isRu) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 20),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
       decoration: BoxDecoration(
         color: Colors.grey[50],
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFF3F4F6)),
       ),
       child: Text(
         isRu ? "Комментариев пока нет. Будьте первым!" : "Heniz komentariýa ýazylmady. Ilkinji komentariýany siz ýazyň!",
         textAlign: TextAlign.center,
-        style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w600),
+        style: const TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -261,7 +269,7 @@ class _ReviewSectionState extends State<ReviewSection> with AutomaticKeepAliveCl
               ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         content,
       ],
     );

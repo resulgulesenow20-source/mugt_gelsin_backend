@@ -29,10 +29,24 @@ class _SplashScreenState extends State<SplashScreen> {
         width: double.infinity,
         height: double.infinity,
         decoration: const BoxDecoration(
-          color: Color(0xFF533EB9), // Mor arka plan rengi yedeği
-          image: DecorationImage(
-            image: AssetImage('assets/images/splash_logo.png'),
-            fit: BoxFit.cover,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF531ABF),
+              Color(0xFF3B1488),
+              Color(0xFF240954),
+            ],
+            stops: [0.0, 0.55, 1.0],
+          ),
+        ),
+        child: Center(
+          child: Image.asset(
+            'assets/images/app_logo.png',
+            width: 140,
+            height: 140,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
           ),
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mugut_gelsin/models/delivery_zone_model.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
+import 'package:mugut_gelsin/services/api_service.dart';
 
 void main() {
   group('Restaurant canDeliverTo & DeliveryZone Tests', () {
@@ -193,7 +194,7 @@ void main() {
         isTrue,
       );
 
-      // ~20 km away
+      // ~22.3 km away
       expect(
         resDefault.canDeliverTo(
           userLat: 39.6800,
@@ -202,6 +203,124 @@ void main() {
           userRegion: 'Balkanabat',
         ),
         isFalse,
+      );
+    });
+
+    test('Balkanabat market edge cases: missing GPS, nebitdag aliases, 211 kv hazar, street names', () {
+      final azykHarytlar = Restaurant(
+        id: 'mugut_1658',
+        name: 'azyk harytlar',
+        imageUrl: '',
+        rating: '5.0',
+        deliveryTime: '30-45 min',
+        category: 'Market',
+        minOrderAmount: 0.0,
+        menu: [],
+        latitude: 39.5233,
+        longitude: 54.3541,
+        city: 'Balkan',
+        address: '211 kv hazar',
+        deliveryDistricts: ['Balkanabat'],
+        businessType: 'market',
+      );
+
+      final nurMarket = Restaurant(
+        id: 'mugut_1895',
+        name: 'nur market',
+        imageUrl: '',
+        rating: '5.0',
+        deliveryTime: '30-45 min',
+        category: 'Market',
+        minOrderAmount: 50.0,
+        menu: [],
+        latitude: 39.5219,
+        longitude: 54.3590,
+        city: 'Balkan',
+        address: '232',
+        businessType: 'market',
+        deliveryZones: [
+          DeliveryZone(
+            id: 'z_nur',
+            name: 'Balkan merkezi',
+            radius: 10.0,
+            deliveryTime: '30-45 min',
+            minOrder: 50.0,
+            shopId: 'mugut_1895',
+            fee: 15.0,
+            polygonPoints: [
+              {'lat': 39.5359, 'lng': 54.3320},
+              {'lat': 39.5444, 'lng': 54.3472},
+              {'lat': 39.5338, 'lng': 54.3854},
+              {'lat': 39.5037, 'lng': 54.4081},
+              {'lat': 39.4766, 'lng': 54.3898},
+              {'lat': 39.4891, 'lng': 54.3514},
+              {'lat': 39.5038, 'lng': 54.3228},
+              {'lat': 39.5173, 'lng': 54.3202},
+            ],
+          ),
+        ],
+      );
+
+      // 211 kv hazar shop + Balkanabat customer with street name containing Ashgabat
+      expect(
+        azykHarytlar.canDeliverTo(
+          userLat: 39.5238,
+          userLng: 54.3585,
+          userRegion: 'Balkan',
+          userDistrict: 'Balkanabat',
+          userAddress: 'Aşgabat köçesi, 233 kv',
+        ),
+        isTrue,
+      );
+
+      // Polygon market + customer address saved without GPS coordinates (lat/lng null) and nefitdag/nebltdag typo
+      expect(
+        nurMarket.canDeliverTo(
+          userRegion: 'Balkan',
+          userDistrict: 'nefitdag',
+          userAddress: '233 kwartal',
+        ),
+        isTrue,
+      );
+      expect(
+        nurMarket.canDeliverTo(
+          userLat: 39.5237,
+          userLng: 54.3562,
+          userRegion: 'Balkan',
+          userDistrict: 'nebltdag',
+          userAddress: '211 kwartal, Balkanabat',
+        ),
+        isTrue,
+      );
+      expect(nurMarket.isMarket, isTrue);
+      expect(
+        nurMarket.canDeliverTo(
+          userLat: 39.51010748140817,
+          userLng: 54.359715986408695,
+          userRegion: 'Balkan',
+          userDistrict: 'Balkanabat',
+          userAddress: '205a kwartal, 6-nji jaý',
+        ),
+        isTrue,
+      );
+    });
+
+    test('Deleted or empty Dukkanlar stub docs must be rejected as active shops', () {
+      expect(
+        ApiService.isValidActiveShopData({'deleted': true, 'updatedAt': '2026-12-26'}),
+        isFalse,
+      );
+      expect(
+        ApiService.isValidActiveShopData({'deleted': false, 'updatedAt': '2026-12-26'}),
+        isFalse,
+      );
+      expect(
+        ApiService.isValidActiveShopData({
+          'deleted': false,
+          'restaurantName': 'nur market',
+          'businessType': 'market',
+        }),
+        isTrue,
       );
     });
   });

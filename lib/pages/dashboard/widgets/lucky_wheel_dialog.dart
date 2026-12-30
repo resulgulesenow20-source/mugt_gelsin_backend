@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/providers/lucky_reward_provider.dart';
+import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 
 class LuckyWheelDialog extends StatefulWidget {
@@ -300,6 +301,12 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
   String? _getUserPhone() {
     final auth = Provider.of<app_auth.AuthProvider>(context, listen: false);
     return auth.phone ?? auth.userData?['phoneNumber']?.toString() ?? auth.userData?['phone']?.toString() ?? auth.user?.phoneNumber;
+  }
+
+  void _goToOrderScreen(BuildContext context) {
+    final nav = context.read<NavigationProvider>();
+    Navigator.of(context).pop();
+    nav.switchToHomeNormal();
   }
 
   void _spin() {
@@ -734,29 +741,14 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
                                       color: const Color(0xFFFFD500),
                                     ),
                                   )
-                                : Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        "g",
-                                        style: GoogleFonts.nunito(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: isCompact ? 19 : 23,
-                                          color: const Color(0xFFFFD500),
-                                          height: 0.95,
-                                        ),
-                                      ),
-                                      Text(
-                                        "Gelsin",
-                                        style: GoogleFonts.nunito(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: isCompact ? 8.5 : 9.5,
-                                          color: Colors.white,
-                                          letterSpacing: -0.2,
-                                          height: 1.0,
-                                        ),
-                                      ),
-                                    ],
+                                : Text(
+                                    "g",
+                                    style: GoogleFonts.nunito(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: isCompact ? 26 : 30,
+                                      color: const Color(0xFFFFD500),
+                                      height: 1.0,
+                                    ),
                                   ),
                           ),
                         ),
@@ -897,15 +889,18 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
                             ],
                           ),
                           SizedBox(height: isCompact ? 3 : 5),
-                          Text(
-                            canSpinNow
-                                ? (isRu ? "ГОТОВО К ВРАЩЕНИЮ" : "HÄZIR AÝLAP BILERSINIZ")
-                                : (luckyProv.remainingSpinFormatted == "00:00:00" ? "11 : 18 : 16" : luckyProv.remainingSpinFormatted.replaceAll(":", " : ")),
-                            style: GoogleFonts.nunito(
-                              color: canSpinNow ? const Color(0xFF10B981) : const Color(0xFF531ABF),
-                              fontSize: canSpinNow ? (isCompact ? 16 : 18) : (isCompact ? 24 : 28),
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: canSpinNow ? 0.5 : 2,
+                          ValueListenableBuilder<int>(
+                            valueListenable: luckyProv.ticker,
+                            builder: (_, _, _) => Text(
+                              canSpinNow
+                                  ? (isRu ? "ГОТОВО К ВРАЩЕНИЮ" : "HÄZIR AÝLAP BILERSINIZ")
+                                  : (luckyProv.remainingSpinFormatted == "00:00:00" ? "11 : 18 : 16" : luckyProv.remainingSpinFormatted.replaceAll(":", " : ")),
+                              style: GoogleFonts.nunito(
+                                color: canSpinNow ? const Color(0xFF10B981) : const Color(0xFF531ABF),
+                                fontSize: canSpinNow ? (isCompact ? 16 : 18) : (isCompact ? 24 : 28),
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: canSpinNow ? 0.5 : 2,
+                              ),
                             ),
                           ),
                           SizedBox(height: isCompact ? 2 : 4),
@@ -986,7 +981,7 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
                                   child: SizedBox(
                                     height: 50,
                                     child: ElevatedButton(
-                                      onPressed: () => Navigator.pop(context),
+                                      onPressed: () => _goToOrderScreen(context),
                                       style: ElevatedButton.styleFrom(
                                         backgroundColor: const Color(0xFF531ABF),
                                         foregroundColor: Colors.white,
@@ -996,7 +991,7 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
                                         ),
                                       ),
                                       child: Text(
-                                        isRu ? "Готово" : "Dowam et",
+                                        isRu ? "Продолжить" : "Dowam et",
                                         style: GoogleFonts.nunito(
                                           fontWeight: FontWeight.w900,
                                           fontSize: 14.5,
@@ -1015,7 +1010,7 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
                                     ? null
                                     : () {
                                         if (_wonPrize != null) {
-                                          Navigator.pop(context);
+                                          _goToOrderScreen(context);
                                         } else {
                                           _spin();
                                         }
@@ -1035,7 +1030,9 @@ class _LuckyWheelDialogState extends State<LuckyWheelDialog> with SingleTickerPr
                                     Text(
                                       _isSpinning
                                           ? (isRu ? "Вращается..." : "Aýlanýar...")
-                                          : (isRu ? "Крутить колесо" : "Çarhy aýla"),
+                                          : (_wonPrize != null
+                                              ? (isRu ? "Продолжить" : "Dowam et")
+                                              : (isRu ? "Крутить колесо" : "Çarhy aýla")),
                                       style: GoogleFonts.nunito(
                                         fontWeight: FontWeight.w900,
                                         fontSize: 16.5,

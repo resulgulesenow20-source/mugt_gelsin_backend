@@ -16,7 +16,6 @@ import 'package:mugut_gelsin/providers/region_provider.dart';
 import 'package:mugut_gelsin/services/api_service.dart';
 import 'package:mugut_gelsin/pages/cart/cart_page.dart';
 import 'package:mugut_gelsin/pages/market/gelsin_market_page.dart';
-import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:mugut_gelsin/utils/region_filter_helper.dart';
 
 class MarketDirectoryPage extends StatefulWidget {
@@ -48,7 +47,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
     },
     {
       'id': 'supermarket',
-      'labelTm': 'Süpermarketler',
+      'labelTm': 'Supermarketler',
       'labelRu': 'Супермаркеты',
       'labelTr': 'Süpermarketler',
       'icon': Icons.shopping_cart_outlined,
@@ -56,7 +55,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
     },
     {
       'id': 'dukkan',
-      'labelTm': 'Dükkanlar',
+      'labelTm': 'Dükanlar',
       'labelRu': 'Магазины',
       'labelTr': 'Dükkanlar',
       'icon': Icons.storefront_outlined,
@@ -64,7 +63,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
     },
     {
       'id': 'bakim',
-      'labelTm': 'Kişisel Bakım',
+      'labelTm': 'Şahsy ideg',
       'labelRu': 'Личная гигиена',
       'labelTr': 'Kişisel Bakım',
       'icon': Icons.sanitizer_outlined,
@@ -161,11 +160,28 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
         final shopData = Map<String, dynamic>.from(data);
 
         // Bolgeler koleksiyonundan bu markete ait harita poligonlarını ve zolakları iliştir
-        List<Map<String, dynamic>> shopZones = [];
-        if (phone.isNotEmpty && _zoneMap.containsKey(phone)) shopZones.addAll(_zoneMap[phone]!);
-        if (mugutId.isNotEmpty && mugutId != phone && _zoneMap.containsKey(mugutId)) shopZones.addAll(_zoneMap[mugutId]!);
-        if (docId != mugutId && docId != phone && _zoneMap.containsKey(docId)) shopZones.addAll(_zoneMap[docId]!);
-        shopData['deliveryZones'] = shopZones;
+        final String phoneNoPlus = phone.replaceAll('+', '').trim();
+        final String phoneWithPlus = phoneNoPlus.isNotEmpty ? '+$phoneNoPlus' : '';
+        final String dataId = (data['id'] ?? '').toString().trim();
+        final Set<String> zoneKeys = {
+          phone,
+          phoneNoPlus,
+          phoneWithPlus,
+          mugutId,
+          docId,
+          dataId,
+        }..removeWhere((k) => k.isEmpty);
+        final Map<String, Map<String, dynamic>> uniqueZones = {};
+        for (final key in zoneKeys) {
+          final listForKey = _zoneMap[key];
+          if (listForKey != null) {
+            for (final z in listForKey) {
+              final zId = (z['id'] ?? z['name'] ?? '').toString();
+              uniqueZones[zId] = z;
+            }
+          }
+        }
+        shopData['deliveryZones'] = uniqueZones.values.toList();
 
         final res = ApiService().mapFirestoreToRestaurant(shopData, doc.id);
         list.add(res);
@@ -313,16 +329,15 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
             : (regionProvider.selectedGuestDistrict ?? regionProvider.selectedGuestRegion ?? 'Balkanabat'));
 
     final filteredList = _filteredMarkets;
-    final navProvider = context.watch<NavigationProvider>();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
-        statusBarColor: Color(0xFF531ABF),
+        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.white,
+        systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
-        systemNavigationBarDividerColor: Colors.white,
+        systemNavigationBarDividerColor: Colors.transparent,
       ),
       child: Scaffold(
         backgroundColor: const Color(0xFFF7F5FC),
@@ -345,7 +360,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
               _buildAppBar(context, userAddress, cart),
 
               // 🔍 2. SEARCH BAR
-              _buildSearchBar(userAddress),
+              _buildSearchBar(userAddress, lang),
 
             // 🚀 3. DIRECTORY BODY (Banner + Filter Chips + Market List)
             Expanded(
@@ -356,10 +371,10 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
                   : CustomScrollView(
                       physics: const BouncingScrollPhysics(),
                       slivers: [
-                        // Filter Chips (Ählisi / Supermarket / Dükkanlar)
+                        // Filter Chips (Ählisi / Supermarket / Dükanlar)
                         SliverToBoxAdapter(child: _buildFilterChipsRow(lang)),
 
-                        // Title & Counter & Sıralama
+                        // Title & Counter & Tertiple
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
@@ -367,12 +382,12 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
                               children: [
                                 Text(
                                   _selectedFilter == 'dukkan'
-                                      ? 'Dükkanlar'
+                                      ? (lang.isRu ? 'Магазины' : (lang.selectedLang == 'TR' ? 'Dükkanlar' : 'Dükanlar'))
                                       : (_selectedFilter == 'supermarket'
-                                          ? 'Süpermarketler'
+                                          ? (lang.isRu ? 'Супермаркеты' : (lang.selectedLang == 'TR' ? 'Süpermarketler' : 'Supermarketler'))
                                           : (_selectedFilter == 'bakim'
-                                              ? 'Kişisel Bakım'
-                                              : '$userAddress Marketleri')),
+                                              ? (lang.isRu ? 'Личная гигиена' : (lang.selectedLang == 'TR' ? 'Kişisel Bakım' : 'Şahsy ideg'))
+                                              : (lang.isRu ? 'Маркеты: $userAddress' : '$userAddress Marketleri'))),
                                   style: GoogleFonts.nunito(
                                     fontSize: 20,
                                     fontWeight: FontWeight.w900,
@@ -397,7 +412,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
                                   ),
                                 ),
                                 const Spacer(),
-                                // Sıralama Butonu (Görsel 1:1)
+                                // Tertiple Butonu
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                   decoration: BoxDecoration(
@@ -418,7 +433,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
                                       const Icon(Icons.tune_rounded, size: 14, color: Color(0xFF4A1896)),
                                       const SizedBox(width: 4),
                                       Text(
-                                        lang.isRu ? 'Сортировка' : 'Sıralama',
+                                        lang.isRu ? 'Сортировка' : (lang.selectedLang == 'TR' ? 'Sıralama' : 'Tertiple'),
                                         style: GoogleFonts.nunito(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w800,
@@ -456,7 +471,9 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
                                   ),
                                   const SizedBox(height: 16),
                                   Text(
-                                    'Market tapylmady',
+                                    lang.isRu
+                                        ? 'Маркеты не найдены'
+                                        : (lang.selectedLang == 'TR' ? 'Market bulunamadı' : 'Market tapylmady'),
                                     style: GoogleFonts.nunito(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w800,
@@ -465,7 +482,11 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    'Gözleg sözüňizi üýtgedip ýa-da başga kategoriýa saýlap görüň.',
+                                    lang.isRu
+                                        ? 'Попробуйте изменить запрос или выбрать другую категорию.'
+                                        : (lang.selectedLang == 'TR'
+                                            ? 'Arama kelimenizi değiştirip veya başka kategori seçip deneyin.'
+                                            : 'Gözleg sözüňizi üýtgedip ýa-da başga kategoriýa saýlap görüň.'),
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.nunito(
                                       fontSize: 13,
@@ -496,15 +517,10 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
         ),
       ),
 
-        // 🛒 4. EN AŞAĞI: SARTGYT ET VE ALT BUTONLAR (MainScreen İle Aynı)
-        bottomNavigationBar: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (cart.items.isNotEmpty)
-              _buildFloatingCartBar(context, cart),
-            _buildBottomNav(context, lang, cart, navProvider),
-          ],
-        ),
+        // 🛒 Sepet doluysa ana alt menünün hemen üstünde sepet barını göster
+        bottomNavigationBar: cart.items.isNotEmpty
+            ? _buildFloatingCartBar(context, cart, lang)
+            : null,
       ),
     );
   }
@@ -635,7 +651,13 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
     );
   }
 
-  Widget _buildSearchBar(String userAddress) {
+  Widget _buildSearchBar(String userAddress, LanguageProvider lang) {
+    final String cityLabel = userAddress.isNotEmpty ? userAddress : 'Balkanabat';
+    final String hint = lang.isRu
+        ? 'Поиск маркетов ($cityLabel)...'
+        : (lang.selectedLang == 'TR'
+            ? '$cityLabel marketlerini ara...'
+            : '$cityLabel marketlerini gözle...');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
       child: Container(
@@ -670,9 +692,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
             color: const Color(0xFF0F172A),
           ),
           decoration: InputDecoration(
-            hintText: userAddress.isNotEmpty
-                ? '$userAddress marketlerini gözle...'
-                : 'Balkanabat marketlerini gözle...',
+            hintText: hint,
             hintStyle: GoogleFonts.nunito(
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
@@ -782,6 +802,28 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
     );
   }
 
+  String _translateCategoryTag(String raw, bool isRu, bool isTr) {
+    final cleaned = raw.trim();
+    if (cleaned.isEmpty) return isRu ? 'Маркет' : 'Market';
+    final lower = cleaned.toLowerCase();
+    if (lower == 'genel' || lower == 'general') {
+      return isRu ? 'Общий' : (isTr ? 'Genel' : 'Umumy');
+    }
+    if (lower == 'süpermarket' || lower == 'supermarket') {
+      return isRu ? 'Супермаркет' : (isTr ? 'Süpermarket' : 'Supermarket');
+    }
+    if (lower == 'bakkal' || lower == 'bakkaliye' || lower == 'dükkan' || lower == 'dukkan') {
+      return isRu ? 'Магазин' : (isTr ? 'Dükkan' : 'Dükan');
+    }
+    if (lower == 'kişisel bakım' || lower == 'kisisel bakim') {
+      return isRu ? 'Личная гигиена' : (isTr ? 'Kişisel Bakım' : 'Şahsy ideg');
+    }
+    if (lower == 'market') {
+      return isRu ? 'Маркет' : 'Market';
+    }
+    return cleaned;
+  }
+
   Widget _buildMarketCard(BuildContext context, Restaurant store) {
     final lang = Provider.of<LanguageProvider>(context, listen: false);
     final isRu = lang.selectedLang == 'RU';
@@ -803,7 +845,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
       badgeColor = const Color(0xFFF59E0B);
       tags = isRu
           ? ['Свежие продукты', 'Товары первой необходимости', 'Большой выбор']
-          : (isTr ? ['Taze ürünler', 'Temel ihtiyaçlar', 'Geniş çeşit'] : ['Täze önümler', 'Esasy zerurlyklar', 'Geniş görnüş']);
+          : (isTr ? ['Taze ürünler', 'Temel ihtiyaçlar', 'Geniş çeşit'] : ['Täze önümler', 'Esasy zerurlyklar', 'Giň görnüş']);
     } else if (nameLower.contains('merw')) {
       badgeText = isRu ? '👑 Самый популярный' : (isTr ? '👑 En Çok Tercih Edilen' : '👑 Iň köp saýlanan');
       badgeColor = const Color(0xFF5D3EBC);
@@ -819,7 +861,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
     } else {
       badgeText = isRu ? '🛒 Маркет' : '🛒 Market';
       badgeColor = const Color(0xFF5D3EBC);
-      tags = [store.category.isNotEmpty ? store.category : 'Market'];
+      tags = [_translateCategoryTag(store.category, isRu, isTr)];
     }
 
     final double ratingVal = double.tryParse(store.rating) != null && double.parse(store.rating) > 0
@@ -863,9 +905,13 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
     final String rawDeliveryTime = (activeZone != null && activeZone.deliveryTime.trim().isNotEmpty)
         ? activeZone.deliveryTime
         : store.deliveryTime;
-    final deliveryTimeStr = rawDeliveryTime.contains('min') || rawDeliveryTime.contains('dk')
-        ? rawDeliveryTime.replaceAll('min', 'dk').replaceAll(' ', '-')
-        : (nameLower.contains('şa') ? '15-25 dk' : (nameLower.contains('gelsin') ? '40-60 dk' : '30-45 dk'));
+    final String timeUnit = isRu ? 'мин' : (isTr ? 'dk' : 'min');
+    final String deliveryTimeStr = rawDeliveryTime.contains('min') || rawDeliveryTime.contains('dk')
+        ? rawDeliveryTime
+            .replaceAll(RegExp(r'\b(min|dk)\b', caseSensitive: false), timeUnit)
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim()
+        : (nameLower.contains('şa') ? '15-25 $timeUnit' : (nameLower.contains('gelsin') ? '40-60 $timeUnit' : '30-45 $timeUnit'));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -896,8 +942,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
           child: InkWell(
             onTap: () {
               HapticFeedback.lightImpact();
-              Navigator.push(
-                context,
+              Navigator.of(context, rootNavigator: true).push(
                 MaterialPageRoute(
                   builder: (_) => GelsinMarketPage(initialMarket: store),
                 ),
@@ -1227,9 +1272,11 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
 );
 }
 
-  Widget _buildFloatingCartBar(BuildContext context, CartProvider cart) {
+  Widget _buildFloatingCartBar(BuildContext context, CartProvider cart, LanguageProvider lang) {
     final totalCount = cart.items.fold(0, (total, i) => total + i.quantity);
     final totalPrice = cart.totalPrice;
+    final String itemWord = lang.isRu ? 'товар' : (lang.selectedLang == 'TR' ? 'ürün' : 'haryt');
+    final String orderWord = lang.isRu ? 'Оформить' : (lang.selectedLang == 'TR' ? 'Sipariş Ver' : 'Sargyt et');
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
@@ -1245,6 +1292,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
       ),
       child: SafeArea(
         top: false,
+        bottom: false,
         child: InkWell(
           onTap: () {
             Navigator.of(context, rootNavigator: true).push(
@@ -1276,7 +1324,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    '$totalCount haryt',
+                    '$totalCount $itemWord',
                     style: GoogleFonts.nunito(
                       fontSize: 12,
                       fontWeight: FontWeight.w900,
@@ -1297,7 +1345,7 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
                 Row(
                   children: [
                     Text(
-                      'Sargyt et',
+                      orderWord,
                       style: GoogleFonts.nunito(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -1310,248 +1358,6 @@ class _MarketDirectoryPageState extends State<MarketDirectoryPage> {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBottomNav(
-    BuildContext context,
-    LanguageProvider lang,
-    CartProvider cart,
-    NavigationProvider navProvider,
-  ) {
-    final selectedIndex = navProvider.selectedIndex;
-    final mq = MediaQuery.of(context);
-    final double systemBottom = [
-      mq.padding.bottom,
-      mq.viewPadding.bottom,
-    ].fold<double>(0.0, (prev, elem) => elem > prev ? elem : prev);
-    final double bottomPad = systemBottom > 0 ? (systemBottom + 14.0) : 30.0;
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          top: BorderSide(color: Color(0xFFEEEEEE), width: 1.0),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0C000000),
-            blurRadius: 10,
-            offset: Offset(0, -2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        bottom: false,
-        child: Padding(
-          padding: EdgeInsets.only(top: 8, bottom: bottomPad),
-          child: Row(
-            children: [
-              _buildBottomNavItem(
-                index: 0,
-                activeIcon: Icons.grid_view_rounded,
-                inactiveIcon: Icons.grid_view_outlined,
-                label: lang.translate('nav_deals'),
-                isSelected: selectedIndex == 0,
-                onTap: () {
-                  navProvider.setIndex(0);
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                },
-              ),
-              _buildBottomNavItem(
-                index: 1,
-                activeIcon: Icons.receipt_long_rounded,
-                inactiveIcon: Icons.receipt_long_outlined,
-                label: lang.translate('nav_orders'),
-                isSelected: selectedIndex == 1,
-                onTap: () {
-                  navProvider.setIndex(1);
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                },
-              ),
-              _buildBottomCenterItem(
-                label: lang.translate('nav_order_now'),
-                isSelected: selectedIndex == 2,
-                onTap: () {
-                  navProvider.setIndex(2);
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                },
-              ),
-              _buildBottomNavItem(
-                index: 3,
-                activeIcon: Icons.shopping_cart_rounded,
-                inactiveIcon: Icons.shopping_cart_outlined,
-                label: lang.translate('nav_cart'),
-                isSelected: selectedIndex == 3,
-                badgeCount: cart.items.fold(0, (acc, item) => acc + item.quantity),
-                onTap: () {
-                  Navigator.of(context, rootNavigator: true).push(
-                    MaterialPageRoute(builder: (_) => const CartPage()),
-                  );
-                },
-              ),
-              _buildBottomNavItem(
-                index: 4,
-                activeIcon: Icons.person_rounded,
-                inactiveIcon: Icons.person_outline_rounded,
-                label: lang.translate('nav_profile'),
-                isSelected: selectedIndex == 4,
-                onTap: () {
-                  navProvider.setIndex(4);
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBottomCenterItem({
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          color: Colors.transparent,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Transform.translate(
-                offset: const Offset(0, -6),
-                child: SizedBox(
-                  height: 52,
-                  child: Center(
-                    child: Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF521BC2).withValues(alpha: 0.45),
-                            blurRadius: 14,
-                            spreadRadius: 1.0,
-                            offset: const Offset(0, 3),
-                          ),
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.12),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Image.asset(
-                        'assets/images/nav_g_purple_button.png',
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.nunito(
-                  fontSize: 11.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  letterSpacing: -0.2,
-                  color: isSelected ? const Color(0xFF531ABF) : Colors.black,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBottomNavItem({
-    required int index,
-    required IconData activeIcon,
-    required IconData inactiveIcon,
-    required String label,
-    required bool isSelected,
-    int badgeCount = 0,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          color: Colors.transparent,
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Transform.translate(
-                offset: const Offset(0, -4),
-                child: SizedBox(
-                  height: 46,
-                  child: Center(
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Icon(
-                          isSelected ? activeIcon : inactiveIcon,
-                          color: isSelected ? const Color(0xFF531ABF) : Colors.black,
-                          size: 30,
-                        ),
-                        if (badgeCount > 0)
-                          Positioned(
-                            right: -9,
-                            top: -4,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFEE2D4B),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Text(
-                                badgeCount.toString(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.nunito(
-                  fontSize: 11.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? const Color(0xFF531ABF) : Colors.black,
-                  letterSpacing: -0.2,
-                ),
-              ),
-            ],
           ),
         ),
       ),

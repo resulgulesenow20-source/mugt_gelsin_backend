@@ -118,6 +118,7 @@ class WaterStore {
             oldPrice: item['oldPrice'] != null ? double.tryParse(item['oldPrice'].toString().replaceAll(',', '.')) : null,
             category: (item['category'] ?? '19L Damajana').toString(),
             imageAsset: itemImg,
+            isFeatured: item['isFeatured'] == true || item['is_featured'] == true,
           ));
         }
       }
@@ -180,6 +181,7 @@ class WaterItem {
   final String imageAsset;
   final String? badgeText;
   final Color? badgeColor;
+  final bool isFeatured;
 
   const WaterItem({
     required this.id,
@@ -195,6 +197,7 @@ class WaterItem {
     required this.imageAsset,
     this.badgeText,
     this.badgeColor,
+    this.isFeatured = false,
   });
 
   Food toFood() {
@@ -207,6 +210,7 @@ class WaterItem {
       category: category,
       oldPrice: oldPrice,
       isCampaign: oldPrice != null,
+      isFeatured: isFeatured,
     );
   }
 }
@@ -319,53 +323,78 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
   StreamSubscription? _dukkanSub;
   List<WaterStore> _liveWaterStores = [];
 
-  StreamSubscription? _bannerSub;
-  List<Campaign> _waterBanners = [];
+  static final List<Campaign> _defaultWaterBanners = [
+    Campaign(
+      id: 'water_promo_1',
+      shopId: '',
+      title: 'Arassa İçimlik Suw',
+      description: 'mineral',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/promo_su_01.png',
+    ),
+    Campaign(
+      id: 'water_promo_2',
+      shopId: '',
+      title: '19L Damajana Suw',
+      description: 'damacana',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/promo_su_02.png',
+    ),
+    Campaign(
+      id: 'water_promo_3',
+      shopId: '',
+      title: 'Kiçi Gaply Suw',
+      description: 'all',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/promo_su_03.png',
+    ),
+    Campaign(
+      id: 'water_promo_4',
+      shopId: '',
+      title: '15-20 Minutda Suw',
+      description: 'tiz',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/promo_su_04.png',
+    ),
+    Campaign(
+      id: 'water_promo_5',
+      shopId: '',
+      title: 'Mugt Eltip Bermek',
+      description: 'damacana',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/promo_su_05.png',
+    ),
+  ];
+
+  final List<Campaign> _waterBanners = List.from(_defaultWaterBanners);
   late PageController _bannerPageController;
-  int _currentBannerPage = 0;
+  int _currentBannerPage = _defaultWaterBanners.length * 100;
   Timer? _bannerTimer;
 
   @override
   void initState() {
     super.initState();
-    _bannerPageController = PageController(viewportFraction: 0.92);
+    _bannerPageController = PageController(
+      initialPage: _currentBannerPage,
+      viewportFraction: 0.84,
+    );
     _listenToWaterStores();
-    _listenWaterBanners();
-  }
-
-  void _listenWaterBanners() {
-    try {
-      _bannerSub = FirebaseFirestore.instance
-          .collection('Kampanyalar')
-          .snapshots()
-          .listen((snap) {
-        final List<Campaign> banners = [];
-        for (var doc in snap.docs) {
-          try {
-            final data = doc.data();
-            final bool isActive = data['isActive'] == true ||
-                data['is_active'] == true ||
-                data['isActive'] == 'true' ||
-                data['is_active'] == 'aktif';
-            final bool isAppBanner = data['is_app_banner'] == true || data['is_app_banner'] == 'true';
-            final String? img = data['imageUrl'] ?? data['image'] ?? data['image_url'];
-            final String placement = (data['placement'] ?? data['target_section'] ?? '').toString().toLowerCase().trim();
-
-            if (isActive && isAppBanner && img != null && img.isNotEmpty && (placement == 'water' || placement == 'all' || placement == 'su')) {
-              banners.add(Campaign.fromFirestore(doc));
-            }
-          } catch (_) {}
-        }
-        if (mounted) {
-          setState(() {
-            _waterBanners = banners;
-          });
-          _restartBannerAutoScroll();
-        }
-      });
-    } catch (e) {
-      debugPrint("Water banners listener error: $e");
-    }
+    _restartBannerAutoScroll();
   }
 
   void _restartBannerAutoScroll() {
@@ -373,10 +402,10 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
     if (_waterBanners.length > 1) {
       _bannerTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
         if (!mounted || !_bannerPageController.hasClients) return;
-        _currentBannerPage = (_currentBannerPage + 1) % _waterBanners.length;
+        _currentBannerPage++;
         _bannerPageController.animateToPage(
           _currentBannerPage,
-          duration: const Duration(milliseconds: 600),
+          duration: const Duration(milliseconds: 700),
           curve: Curves.easeInOutCubic,
         );
       });
@@ -415,7 +444,6 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
   @override
   void dispose() {
     _dukkanSub?.cancel();
-    _bannerSub?.cancel();
     _bannerTimer?.cancel();
     _bannerPageController.dispose();
     _searchController.dispose();
@@ -458,12 +486,7 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
         }
 
         // B. Özel bölge listesi yoksa mağazanın kendi adresi / şehri bu ilçe mi?
-        if (sAddr.contains(normDistrict) || sCity == normDistrict || sCity.contains(normDistrict) || normDistrict.contains(sCity)) {
-          return true;
-        }
-
-        // C. Genel şehir / welaýat eşleşmesi (aynı ilin ilçesiyse)
-        if (normCity.isNotEmpty && (sCity == normCity || sCity.contains(normCity) || normCity.contains(sCity) || sReg == normCity || sReg.contains(normCity))) {
+        if (sAddr.contains(normDistrict) || (sCity.isNotEmpty && (sCity == normDistrict || sCity.contains(normDistrict) || normDistrict.contains(sCity)))) {
           return true;
         }
 
@@ -543,7 +566,7 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: primaryPurple,
+        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
@@ -898,30 +921,32 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
 
   // 🏷️ 3. DİNAMİK WATER AFİŞLERİ / PROMO BANNER (GELSIN SU AFİŞLERİ)
   Widget _buildWaterBannerSection(bool isRu, bool isTr) {
-    if (_waterBanners.isEmpty) {
-      return _buildHeroPromoBanner(isRu, isTr);
+    final totalCount = _waterBanners.length;
+    if (totalCount == 0) {
+      return const SizedBox.shrink();
     }
 
-    if (_waterBanners.length == 1) {
+    if (totalCount == 1) {
       final banner = _waterBanners.first;
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         child: GestureDetector(
           onTap: () => _handleWaterBannerTap(banner),
           child: Container(
-            height: 165,
+            height: 168,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(20),
+              color: primaryPurple,
               boxShadow: [
                 BoxShadow(
-                  color: primaryPurple.withValues(alpha: 0.18),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
+                  color: primaryPurple.withValues(alpha: 0.16),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(20),
               child: _buildBannerImage(banner.imageUrl, isRu, isTr),
             ),
           ),
@@ -929,65 +954,69 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
       );
     }
 
-    // Çoklu afiş varsa (Canlı Otomatik Slider)
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: 165,
-            child: PageView.builder(
-              controller: _bannerPageController,
-              itemCount: _waterBanners.length,
-              onPageChanged: (idx) {
-                setState(() {
-                  _currentBannerPage = idx;
-                });
-              },
-              itemBuilder: (context, index) {
-                final banner = _waterBanners[index];
-                return GestureDetector(
-                  onTap: () => _handleWaterBannerTap(banner),
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 5),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      boxShadow: [
-                        BoxShadow(
-                          color: primaryPurple.withValues(alpha: 0.18),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(22),
-                      child: _buildBannerImage(banner.imageUrl, isRu, isTr),
-                    ),
+    // Çoklu afiş (Canlı Sonsuz Slider - Ana Ekran & Market ile aynı oran)
+    return Container(
+      margin: const EdgeInsets.fromLTRB(0, 10, 0, 8),
+      height: 168,
+      child: PageView.builder(
+        clipBehavior: Clip.none,
+        controller: _bannerPageController,
+        onPageChanged: (idx) {
+          _currentBannerPage = idx;
+        },
+        itemBuilder: (context, index) {
+          final realIndex = index % totalCount;
+          final banner = _waterBanners[realIndex];
+
+          return AnimatedBuilder(
+            animation: _bannerPageController,
+            builder: (context, child) {
+              double value = 0.0;
+              if (_bannerPageController.position.haveDimensions) {
+                value = (_bannerPageController.page ?? _currentBannerPage.toDouble()) - index;
+              } else {
+                value = (_currentBannerPage - index).toDouble();
+              }
+              final double distance = value.abs().clamp(0.0, 1.0);
+              final double scale = (1.0 - (distance * 0.08)).clamp(0.92, 1.0);
+              final double opacity = (1.0 - (distance * 0.22)).clamp(0.78, 1.0);
+              final double clampedValue = value.clamp(-1.0, 1.0);
+              final double dx = clampedValue * 8.0;
+
+              return Transform.translate(
+                offset: Offset(dx, 0),
+                child: Transform.scale(
+                  scale: scale,
+                  child: Opacity(
+                    opacity: opacity,
+                    child: child,
                   ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(_waterBanners.length, (idx) {
-              final isSel = idx == _currentBannerPage;
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: isSel ? 18 : 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: isSel ? primaryPurple : const Color(0xFFCBD5E1),
-                  borderRadius: BorderRadius.circular(3),
                 ),
               );
-            }),
-          ),
-        ],
+            },
+            child: GestureDetector(
+              onTap: () => _handleWaterBannerTap(banner),
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  color: primaryPurple,
+                  boxShadow: [
+                    BoxShadow(
+                      color: primaryPurple.withValues(alpha: 0.16),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: _buildBannerImage(banner.imageUrl, isRu, isTr),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -999,6 +1028,17 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
         child: const Center(
           child: Icon(Icons.water_drop_rounded, size: 48, color: accentYellow),
         ),
+      );
+    }
+
+    if (url.startsWith('assets/')) {
+      return Image.asset(
+        url,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        cacheWidth: kIsWeb ? null : 800,
+        errorBuilder: (context, error, stackTrace) => _buildHeroPromoBanner(isRu, isTr),
       );
     }
 
@@ -1043,6 +1083,16 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
       final store = all.where((s) => s.id == banner.shopId).firstOrNull;
       if (store != null) {
         _openStoreDetail(context, store);
+      }
+      return;
+    }
+
+    if (banner.id.startsWith('water_promo_')) {
+      final targetFilter = banner.description.trim();
+      if (targetFilter.isNotEmpty) {
+        setState(() {
+          _selectedFilter = targetFilter;
+        });
       }
     }
   }
@@ -1542,7 +1592,9 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
         ],
       ),
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-      child: Material(
+      child: SafeArea(
+        top: false,
+        child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: () {
@@ -1608,6 +1660,7 @@ class _GelsinSuPageState extends State<GelsinSuPage> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );
@@ -1727,6 +1780,7 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
               oldPrice: data['oldPrice'] != null ? double.tryParse(data['oldPrice'].toString().replaceAll(',', '.')) : null,
               category: (data['category'] ?? '19L Damajana').toString(),
               imageAsset: itemImg,
+              isFeatured: data['isFeatured'] == true || data['is_featured'] == true,
             ));
           }
         }
@@ -1811,7 +1865,7 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: primaryPurple,
+        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
@@ -1835,6 +1889,18 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
                   SliverToBoxAdapter(
                     child: _buildCategoryChips(isRu, isTr),
                   ),
+
+                  // Öne Çıkarılan Su Ürünleri Slider
+                  if (!_isLoadingProducts)
+                    SliverToBoxAdapter(
+                      child: _buildFeaturedWaterSlider(
+                        context,
+                        allProducts,
+                        cart,
+                        isRu,
+                        isTr,
+                      ),
+                    ),
 
                   // Başlık & Sayı
                   SliverToBoxAdapter(
@@ -1952,7 +2018,9 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
                   ],
                 ),
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-                child: Material(
+                child: SafeArea(
+                  top: false,
+                  child: Material(
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: () {
@@ -2018,6 +2086,7 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
                         ],
                       ),
                     ),
+                  ),
                   ),
                 ),
               )
@@ -2521,6 +2590,329 @@ class _WaterStoreDetailPageState extends State<WaterStoreDetailPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  List<WaterItem> _getFeaturedWaterProducts(List<WaterItem> allProducts) {
+    final partnerFeatured = allProducts.where((p) => p.isFeatured).toList();
+    if (partnerFeatured.isNotEmpty) {
+      return partnerFeatured.take(20).toList();
+    }
+    return allProducts
+        .where((p) => (p.oldPrice != null && p.oldPrice! > p.price) || p.badgeText != null)
+        .take(10)
+        .toList();
+  }
+
+  Widget _buildFeaturedWaterSlider(
+    BuildContext context,
+    List<WaterItem> allProducts,
+    CartProvider cart,
+    bool isRu,
+    bool isTr,
+  ) {
+    final featured = _getFeaturedWaterProducts(allProducts);
+    if (featured.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEDE9FE),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.auto_awesome_rounded, size: 16, color: primaryPurple),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isRu
+                      ? 'Выбор магазина'
+                      : (isTr ? 'Öne Çıkarılan Ürünler' : 'Öňe çykarylan harytlar'),
+                  style: GoogleFonts.nunito(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF1E1B4B),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3E8FF),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      isRu ? 'Листай' : (isTr ? 'Kaydır' : 'Sürüşdir'),
+                      style: GoogleFonts.nunito(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: primaryPurple,
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    const Icon(Icons.arrow_forward_rounded, size: 13, color: primaryPurple),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 204,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: featured.length,
+            itemBuilder: (ctx, idx) {
+              final product = featured[idx];
+              final qty = _getItemQuantity(cart, product.id);
+              return _buildFeaturedWaterCard(context, product, qty, cart, isRu, isTr);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFeaturedWaterCard(
+    BuildContext context,
+    WaterItem product,
+    int quantity,
+    CartProvider cart,
+    bool isRu,
+    bool isTr,
+  ) {
+    final productName = isRu ? product.nameRu : (isTr ? product.nameTr : product.name);
+    final bool hasDiscount = product.oldPrice != null && product.oldPrice! > product.price;
+    final int discountPct = hasDiscount
+        ? (((product.oldPrice! - product.price) / product.oldPrice!) * 100).round()
+        : 0;
+
+    return Container(
+      width: 152,
+      margin: const EdgeInsets.only(right: 10, bottom: 4),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF1E1B4B).withValues(alpha: 0.045),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.lightImpact();
+          _addProduct(cart, product);
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 96,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Container(
+                    color: const Color(0xFFF8FAFC),
+                    padding: const EdgeInsets.all(6),
+                    child: _buildSafeImage(
+                      imageUrl: product.imageAsset,
+                      width: double.infinity,
+                      height: double.infinity,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                  if (hasDiscount)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: const BoxDecoration(
+                          color: accentYellow,
+                          borderRadius: BorderRadius.only(bottomRight: Radius.circular(10)),
+                        ),
+                        child: Text(
+                          '-%$discountPct',
+                          style: GoogleFonts.nunito(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                            color: const Color(0xFF1E0A4E),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: const BoxDecoration(
+                          color: primaryPurple,
+                          borderRadius: BorderRadius.only(bottomRight: Radius.circular(10)),
+                        ),
+                        child: Text(
+                          isRu ? 'Хит' : (isTr ? 'Seçilen' : 'Saýlanan'),
+                          style: GoogleFonts.nunito(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 7),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      productName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.nunito(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0F172A),
+                        height: 1.15,
+                      ),
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (hasDiscount)
+                                Text(
+                                  '${product.oldPrice!.toStringAsFixed(product.oldPrice! % 1 == 0 ? 0 : 2)} TMT',
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF94A3B8),
+                                    decoration: TextDecoration.lineThrough,
+                                    height: 1.0,
+                                  ),
+                                ),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  '${product.price.toStringAsFixed(product.price % 1 == 0 ? 0 : 2)} TMT',
+                                  maxLines: 1,
+                                  style: GoogleFonts.nunito(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w900,
+                                    color: primaryPurple,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        if (quantity == 0)
+                          Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                _addProduct(cart, product);
+                              },
+                              borderRadius: BorderRadius.circular(9),
+                              child: Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: primaryPurple,
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: const Icon(Icons.add_rounded, size: 19, color: Colors.white),
+                              ),
+                            ),
+                          )
+                        else
+                          Container(
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: primaryPurple,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                InkWell(
+                                  onTap: () {
+                                    HapticFeedback.lightImpact();
+                                    _removeProduct(cart, product);
+                                  },
+                                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
+                                  child: const Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 7.5, vertical: 7),
+                                    child: Icon(Icons.remove_rounded, size: 16, color: Colors.white),
+                                  ),
+                                ),
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(minWidth: 16),
+                                  child: Text(
+                                    '$quantity',
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                InkWell(
+                                  onTap: () {
+                                    HapticFeedback.lightImpact();
+                                    _addProduct(cart, product);
+                                  },
+                                  borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
+                                  child: const Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 7.5, vertical: 7),
+                                    child: Icon(Icons.add_rounded, size: 16, color: Colors.white),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

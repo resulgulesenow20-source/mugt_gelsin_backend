@@ -102,8 +102,7 @@ class VerticalRestaurantCard extends StatelessWidget {
 
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
+        Navigator.of(context, rootNavigator: true).push(
           MaterialPageRoute(
             builder: (context) => RestaurantDetailPage(restaurant: res),
           ),
@@ -194,20 +193,27 @@ class VerticalRestaurantCard extends StatelessWidget {
                                       child: const Icon(Icons.restaurant, color: Color(0xFFE2E8F0)),
                                     ),
                                   )
-                                : Image.asset(
-                                    res.imageUrl,
-                                    width: 80,
-                                    height: 80,
-                                    fit: BoxFit.cover,
-                                    cacheWidth: kIsWeb ? null : 160,
-                                    cacheHeight: kIsWeb ? null : 160,
-                                    errorBuilder: (context, error, stackTrace) => Container(
-                                      width: 80,
-                                      height: 80,
-                                      color: Colors.white,
-                                      child: const Icon(Icons.restaurant, color: Color(0xFFE2E8F0)),
-                                    ),
-                                  ),
+                                : res.imageUrl.trim().startsWith('assets/')
+                                    ? Image.asset(
+                                        res.imageUrl,
+                                        width: 80,
+                                        height: 80,
+                                        fit: BoxFit.cover,
+                                        cacheWidth: kIsWeb ? null : 160,
+                                        cacheHeight: kIsWeb ? null : 160,
+                                        errorBuilder: (context, error, stackTrace) => Container(
+                                          width: 80,
+                                          height: 80,
+                                          color: const Color(0xFFF8FAFC),
+                                          child: const Icon(Icons.storefront_rounded, color: Color(0xFFCBD5E1)),
+                                        ),
+                                      )
+                                    : Container(
+                                        width: 80,
+                                        height: 80,
+                                        color: const Color(0xFFF8FAFC),
+                                        child: const Icon(Icons.storefront_rounded, color: Color(0xFFCBD5E1)),
+                                      ),
                         if (!res.isOpen)
                           Container(
                             width: 80,

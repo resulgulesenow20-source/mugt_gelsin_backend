@@ -13,14 +13,21 @@ import 'package:mugut_gelsin/pages/profile/live_support_page.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/services/analytics_service.dart';
 import 'package:mugut_gelsin/providers/address_provider.dart';
-import 'package:mugut_gelsin/pages/profile/location_picker_page.dart';
 import 'package:intl/intl.dart';
 
 class OrderTrackingPage extends StatefulWidget {
   final String orderId;
   final double? earnedReward;
+  final bool showSuccessDialog;
+  final OrderModel? initialOrder;
 
-  const OrderTrackingPage({super.key, required this.orderId, this.earnedReward});
+  const OrderTrackingPage({
+    super.key,
+    required this.orderId,
+    this.earnedReward,
+    this.showSuccessDialog = false,
+    this.initialOrder,
+  });
 
   @override
   State<OrderTrackingPage> createState() => _OrderTrackingPageState();
@@ -28,6 +35,8 @@ class OrderTrackingPage extends StatefulWidget {
 
 class _OrderTrackingPageState extends State<OrderTrackingPage> {
   bool _dialogShown = false;
+  bool _successDialogShown = false;
+  late Stream<OrderModel?> _orderStream;
   final ScrollController _scrollController = ScrollController();
   final MapController _mapController = MapController();
   LatLng? _lastMapPosition;
@@ -95,7 +104,179 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
   @override
   void initState() {
     super.initState();
+    _orderStream = context.read<OrderTrackingProvider>().trackOrder(widget.orderId);
     AnalyticsService.trackScreen("Sipariş Takibi", detail: "Sipariş #${widget.orderId} canlı takip ediliyor");
+    if (widget.showSuccessDialog) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _showOrderSuccessDialog();
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant OrderTrackingPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.orderId != widget.orderId) {
+      _orderStream = context.read<OrderTrackingProvider>().trackOrder(widget.orderId);
+    }
+  }
+
+  Future<void> _showOrderSuccessDialog() async {
+    if (!mounted || _successDialogShown) return;
+    _successDialogShown = true;
+
+    final lang = context.read<LanguageProvider>().selectedLang;
+    final isRu = lang == 'RU';
+    final isTm = lang == 'TM';
+
+    final String titleText = isRu
+        ? "Ваш заказ принят!"
+        : (isTm ? "Sargydyňyz alyndy!" : "Siparişiniz alındı!");
+    final String thankYouText = isRu
+        ? "Благодарим вас за заказ!"
+        : (isTm ? "Bizden sargyt edeniňiz üçin minnetdarlyk bildirýäris!" : "Bizden sipariş verdiğiniz için minnettarlık bildiririz!");
+    final String bonAppetitText = isRu
+        ? "Приятного аппетита!"
+        : (isTm ? "Işdäňiz açyk bolsun!" : "Afiyet olsun!");
+    final String buttonText = isRu
+        ? "Продолжить"
+        : (isTm ? "Dowam et" : "Devam et");
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.transparent,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFFEDE8F8), width: 1.4),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.14),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Üst orta: Yeşil tik ("sipariş alındı" hissi)
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.6, end: 1.0),
+                duration: const Duration(milliseconds: 420),
+                curve: Curves.elasticOut,
+                builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+                child: Container(
+                  width: 74,
+                  height: 74,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFDCFCE7),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF22C55E), Color(0xFF16A34A)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF22C55E).withValues(alpha: 0.32),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.check_rounded,
+                        color: Colors.white,
+                        size: 32,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Başlık
+              Text(
+                titleText,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 25,
+                  fontWeight: FontWeight.w900,
+                  color: const Color(0xFF0F172A),
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Sade mor kalp + büyütülmüş teşekkür yazısı
+              const Icon(
+                Icons.favorite_rounded,
+                color: Color(0xFF5D3EBC),
+                size: 28,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                thankYouText,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF334155),
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                bonAppetitText,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: const Color(0xFF5D3EBC),
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Kapat / Devam Et Butonu
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF5D3EBC),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    elevation: 0,
+                  ),
+                  child: Text(
+                    buttonText,
+                    style: GoogleFonts.nunito(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -113,6 +294,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
         await showDialog(
           context: context,
           barrierDismissible: false,
+          barrierColor: Colors.transparent,
           builder: (context) => PremiumReviewDialog(order: order),
         );
         if (mounted) {
@@ -135,32 +317,31 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
       ),
       child: Scaffold(
         backgroundColor: const Color(0xFFF6F7FA),
-        body: StreamBuilder<OrderModel?>(
-          stream: context.read<OrderTrackingProvider>().trackOrder(widget.orderId),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator(color: Color(0xFFFFD500)));
-            }
-            if (!snapshot.hasData || snapshot.data == null) {
-              return Center(child: Text(langProvider.get('error'), style: const TextStyle(color: Colors.white)));
-            }
-            final order = snapshot.data!;
-            
-            if (order.status == OrderStatus.delivered && !order.isRated) {
-              _showReviewDialogIfNeeded(order);
-            }
+        body: Column(
+          children: [
+            // Top Purple Status Bar her zaman sabit kalsın (yükleme sırasında beyazlama olmasın)
+            Container(
+              height: MediaQuery.of(context).padding.top,
+              color: const Color(0xFF531ABF),
+            ),
+            Expanded(
+              child: StreamBuilder<OrderModel?>(
+                initialData: widget.initialOrder,
+                stream: _orderStream,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator(color: Color(0xFF531ABF)));
+                  }
+                  if (!snapshot.hasData || snapshot.data == null) {
+                    return Center(child: Text(langProvider.get('error'), style: const TextStyle(color: Color(0xFF334155))));
+                  }
+                  final order = snapshot.data!;
 
-            return Column(
-              children: [
-                // Top Purple Status Bar (pilin ve saatin olduğu yerdeki morluk aynen durur)
-                Container(
-                  height: MediaQuery.of(context).padding.top,
-                  color: const Color(0xFF531ABF),
-                ),
+                  if (order.status == OrderStatus.delivered && !order.isRated) {
+                    _showReviewDialogIfNeeded(order);
+                  }
 
-                // Main body content (Map + Floating Buttons + Card)
-                Expanded(
-                  child: Stack(
+                  return Stack(
                     children: [
                       // 1. Live Customer Location Map Banner
                       Positioned(
@@ -277,8 +458,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                         right: 14,
                         child: InkWell(
                           onTap: () {
-                            Navigator.push(
-                              context,
+                            Navigator.of(context, rootNavigator: true).push(
                               MaterialPageRoute(builder: (context) => const LiveSupportPage()),
                             );
                           },
@@ -332,6 +512,12 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                 // 1. Sipariş Başlığı, Kalan Süre ve Zaman Çizelgesi Kartı (Beyaz Kare)
                                 _buildOrderTrackingHeroCard(order, langProvider),
 
+                                // Restoranın yorum cevabı varsa hemen üstte göster
+                                if (order.restaurantReply != null && order.restaurantReply!.trim().isNotEmpty) ...[
+                                  const SizedBox(height: 14),
+                                  _buildOrderReviewAndReplyCard(order, langProvider),
+                                ],
+
                                 if ((order.earnedReward ?? widget.earnedReward ?? 0) > 0 || order.totalPrice >= 100.0) ...[
                                   const SizedBox(height: 14),
                                   _buildCashbackCelebrationBanner(langProvider),
@@ -351,12 +537,19 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                 ],
 
                                 // 3. Teslimat Adresi Kartı (Beyaz Kare)
-                                _buildDeliveryAddressCard(order, langProvider, addressProvider),
+                                _buildDeliveryAddressCard(order, langProvider),
 
                                 const SizedBox(height: 14),
 
                                 // 4. Restoran & Sipariş Edilen Yemekler Kartı (Beyaz Kare)
                                 _buildOrderItemsCard(order, langProvider),
+
+                                // Sipariş değerlendirildiyse ama henüz üstte reply kartı çıkmadıysa Yorumlar'dan kontrol et
+                                if ((order.restaurantReply == null || order.restaurantReply!.trim().isEmpty) &&
+                                    (order.isRated || order.status == OrderStatus.delivered)) ...[
+                                  const SizedBox(height: 14),
+                                  _buildOrderReviewAndReplyCard(order, langProvider),
+                                ],
 
                                 const SizedBox(height: 14),
 
@@ -370,11 +563,11 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                         ),
                       ),
                     ],
-                  ),
-                ),
-              ],
-            );
-          },
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -391,8 +584,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
 
     return InkWell(
       onTap: () {
-        Navigator.push(
-          context,
+        Navigator.of(context, rootNavigator: true).push(
           MaterialPageRoute(builder: (context) => const LiveSupportPage()),
         );
       },
@@ -542,15 +734,20 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             options: MapOptions(
               initialCenter: position,
               initialZoom: 16.0,
+              backgroundColor: const Color(0xFFE9EBF0),
               interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
               ),
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+                urlTemplate: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
+                subdomains: const [],
                 userAgentPackageName: 'com.mugut.gelsin.app',
-                tileDisplay: const TileDisplay.fadeIn(),
+                tileDisplay: const TileDisplay.instantaneous(),
+                panBuffer: 0,
+                keepBuffer: 2,
+                maxNativeZoom: 19,
                 maxZoom: 19,
               ),
               MarkerLayer(
@@ -696,11 +893,11 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
         badgeTextColor = const Color(0xFF92400E);
         badgeDotColor = const Color(0xFFF59E0B);
 
-        statusBoxIcon = Icons.receipt_long_rounded;
-        statusBoxBg = const Color(0xFFFFFBEB);
-        statusBoxBorder = const Color(0xFFFDE68A);
-        statusBoxTextColor = const Color(0xFF92400E);
-        statusBoxIconColor = const Color(0xFFD97706);
+        statusBoxIcon = Icons.check_circle_rounded;
+        statusBoxBg = const Color(0xFF16A34A);
+        statusBoxBorder = const Color(0xFF16A34A);
+        statusBoxTextColor = Colors.white;
+        statusBoxIconColor = Colors.white;
         break;
 
       case OrderStatus.preparing:
@@ -950,22 +1147,37 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
           // Row 4: Live Informative Status Box
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: order.status == OrderStatus.pending
+                ? const EdgeInsets.symmetric(horizontal: 16, vertical: 13)
+                : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: statusBoxBg,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(color: statusBoxBorder),
+              boxShadow: order.status == OrderStatus.pending
+                  ? [
+                      BoxShadow(
+                        color: const Color(0xFF16A34A).withValues(alpha: 0.25),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : null,
             ),
             child: Row(
               children: [
-                Icon(statusBoxIcon, size: 18, color: statusBoxIconColor),
+                Icon(
+                  statusBoxIcon,
+                  size: order.status == OrderStatus.pending ? 19 : 18,
+                  color: statusBoxIconColor,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     _getStatusSubtitle(order.status, langProvider, order.courierName),
                     style: GoogleFonts.nunito(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                      fontSize: order.status == OrderStatus.pending ? 13.5 : 12,
+                      fontWeight: order.status == OrderStatus.pending ? FontWeight.w700 : FontWeight.w500,
                       color: statusBoxTextColor,
                       height: 1.35,
                     ),
@@ -1028,59 +1240,84 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             ),
           ],
 
-          // Review / Rate button for delivered order
+          // Review / Rate button for delivered order (bir kez değerlendirme hakkı)
           if (order.status == OrderStatus.delivered) ...[
             const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF5D3EBC), Color(0xFF4F28D9)],
-                ),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF5D3EBC).withValues(alpha: 0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) => PremiumReviewDialog(order: order),
-                    );
-                  },
+            if (order.isRated)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F3FF),
                   borderRadius: BorderRadius.circular(16),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.star_rounded, color: Color(0xFFFFD500), size: 22),
-                        const SizedBox(width: 8),
-                        Text(
-                          order.isRated
-                              ? (isRu ? "Отзыв отправлен" : (isTm ? "Bahalandyryldy" : "Değerlendirildi"))
-                              : (isRu ? "Оценить заказ" : (isTm ? "Bahalandyrmak" : "Değerlendir")),
-                          style: GoogleFonts.nunito(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                  border: Border.all(color: const Color(0xFFDDD6FE), width: 1.2),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.check_circle_rounded, color: Color(0xFF5D3EBC), size: 20),
+                    const SizedBox(width: 8),
+                    Text(
+                      isRu ? "Отзыв отправлен" : (isTm ? "Bahalandyryldy" : "Değerlendirildi"),
+                      style: GoogleFonts.nunito(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF5D3EBC),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF5D3EBC), Color(0xFF4F28D9)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF5D3EBC).withValues(alpha: 0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        barrierColor: Colors.transparent,
+                        builder: (context) => PremiumReviewDialog(order: order),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(16),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.star_rounded, color: Color(0xFFFFD500), size: 22),
+                          const SizedBox(width: 8),
+                          Text(
+                            isRu ? "Оценить заказ" : (isTm ? "Bahalandyrmak" : "Değerlendir"),
+                            style: GoogleFonts.nunito(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 13),
-                      ],
+                          const SizedBox(width: 6),
+                          const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 13),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
         ],
       ),
@@ -1260,7 +1497,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
     }
   }
 
-  Widget _buildDeliveryAddressCard(OrderModel order, LanguageProvider langProvider, AddressProvider addressProvider) {
+  Widget _buildDeliveryAddressCard(OrderModel order, LanguageProvider langProvider) {
     final isRu = langProvider.selectedLang == 'RU';
     final isTm = langProvider.selectedLang == 'TM';
 
@@ -1286,7 +1523,7 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
       extraDetails.add("${isRu ? 'Кв' : (isTm ? 'Gapy' : 'Kapı')}: ${order.doorNo}");
     }
 
-    final bool canEdit = order.status != OrderStatus.delivered && order.status != OrderStatus.cancelled;
+    final bool isActiveOrder = order.status != OrderStatus.delivered && order.status != OrderStatus.cancelled;
 
     return Container(
       width: double.infinity,
@@ -1328,33 +1565,6 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   ),
                 ),
               ),
-              if (canEdit)
-                InkWell(
-                  onTap: () => _showChangeAddressBottomSheet(context, order, langProvider, addressProvider),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF5D3EBC).withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.edit_location_alt_rounded, size: 14, color: Color(0xFF5D3EBC)),
-                        const SizedBox(width: 4),
-                        Text(
-                          isRu ? "Изменить" : (isTm ? "Üýtget" : "Değiştir"),
-                          style: GoogleFonts.nunito(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF5D3EBC),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1406,350 +1616,52 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
               ),
             ),
           ],
+          if (isActiveOrder) ...[
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: () {
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(builder: (context) => const LiveSupportPage()),
+                );
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F3FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFDDD6FE)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.support_agent_rounded, size: 17, color: Color(0xFF5D3EBC)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isRu
+                            ? "Для смены адреса обратитесь в службу поддержки"
+                            : (isTm
+                                ? "Salgyny üýtgetmek üçin Müşderi hyzmatlary bilen habarlaşyň"
+                                : "Adresi değiştirmek için Müşteri Hizmetleri ile iletişime geçin"),
+                        style: GoogleFonts.nunito(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF531ABF),
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right_rounded, size: 18, color: Color(0xFF5D3EBC)),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
-  }
-
-  void _showChangeAddressBottomSheet(
-    BuildContext context,
-    OrderModel order,
-    LanguageProvider langProvider,
-    AddressProvider addressProvider,
-  ) {
-    final isRu = langProvider.selectedLang == 'RU';
-    final isTm = langProvider.selectedLang == 'TM';
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.75,
-          ),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: EdgeInsets.only(
-            top: 20,
-            left: 20,
-            right: 20,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF5D3EBC).withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.edit_location_alt_rounded, color: Color(0xFF5D3EBC), size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isRu ? "Изменить адрес доставки" : (isTm ? "Gowşuryş salgysyny üýtget" : "Teslimat Adresini Değiştir"),
-                          style: GoogleFonts.nunito(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF1E0A45),
-                          ),
-                        ),
-                        Text(
-                          isRu ? "Выберите адрес или укажите точку на карте" : (isTm ? "Salgy saýlaň ýa-da kartadan nokady belläň" : "Adres seçin veya haritadan işaretleyin"),
-                          style: GoogleFonts.nunito(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF6B7280),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Divider(height: 1, color: Color(0xFFE5E7EB)),
-              const SizedBox(height: 12),
-
-              // Kartadan saýla duwmesi
-              InkWell(
-                onTap: () async {
-                  Navigator.pop(sheetContext);
-                  final LatLng currentPos = _resolveOrderCoordinates(order, addressProvider);
-                  final result = await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => LocationPickerPage(initialLocation: currentPos),
-                    ),
-                  );
-
-                  if (result != null && result is Map<String, dynamic>) {
-                    final double lat = (result['lat'] as num).toDouble();
-                    final double lng = (result['lng'] as num).toDouble();
-                    final String street = result['street'] ?? '';
-                    final String buildingNo = result['buildingNo'] ?? '';
-                    final String fullAddr = result['address'] ?? result['fullAddress'] ?? (street.isNotEmpty ? "$street $buildingNo" : "Täze salgy");
-                    final String city = result['city'] ?? order.city ?? 'Balkanabat';
-
-                    await _updateOrderAddressInFirestore(
-                      orderId: order.id,
-                      deliveryAddress: fullAddr,
-                      latitude: lat,
-                      longitude: lng,
-                      city: city,
-                      street: street,
-                      buildingNo: buildingNo,
-                    );
-
-                    if (mounted) {
-                      _mapController.move(LatLng(lat, lng), 16.0);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          backgroundColor: const Color(0xFF10B981),
-                          behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          content: Text(
-                            isRu ? "Адрес доставки успешно обновлен!" : (isTm ? "Gowşuryş salgysy üstünlikli täzelendi!" : "Teslimat adresi güncellendi!"),
-                            style: GoogleFonts.nunito(fontWeight: FontWeight.w600, color: Colors.white),
-                          ),
-                        ),
-                      );
-                    }
-                  }
-                },
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFD500).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFFFD500), width: 1.2),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.map_rounded, color: Color(0xFF5D3EBC), size: 22),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          isRu ? "Указать точку на карте" : (isTm ? "Kartadan täze nokat saýla" : "Haritadan yeni nokta seç"),
-                          style: GoogleFonts.nunito(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF1E0A45),
-                          ),
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right_rounded, color: Color(0xFF5D3EBC), size: 20),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              Text(
-                isRu ? "Ваши сохраненные адреса" : (isTm ? "Ýazga alnan salgylaryňyz" : "Kayıtlı Adresleriniz"),
-                style: GoogleFonts.nunito(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF6B7280),
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              Flexible(
-                child: addressProvider.addresses.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Center(
-                          child: Text(
-                            isRu ? "Сохраненных адресов пока нет" : (isTm ? "Ýazga alnan salgy ýok" : "Kayıtlı adres yok"),
-                            style: GoogleFonts.nunito(fontSize: 13, color: Colors.grey),
-                          ),
-                        ),
-                      )
-                    : ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: addressProvider.addresses.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) {
-                          final addr = addressProvider.addresses[index];
-                          final isCurrent = order.deliveryAddress.isNotEmpty &&
-                              (addr.fullAddress.contains(order.deliveryAddress) || order.deliveryAddress.contains(addr.fullAddress));
-
-                          return InkWell(
-                            onTap: () async {
-                              Navigator.pop(sheetContext);
-                              final double lat = (addr.latitude != null && addr.latitude != 0.0)
-                                  ? addr.latitude!
-                                  : _getDefaultCityCoords(addr.city).latitude;
-                              final double lng = (addr.longitude != null && addr.longitude != 0.0)
-                                  ? addr.longitude!
-                                  : _getDefaultCityCoords(addr.city).longitude;
-
-                              await _updateOrderAddressInFirestore(
-                                orderId: order.id,
-                                deliveryAddress: addr.fullAddress,
-                                latitude: lat,
-                                longitude: lng,
-                                city: addr.city,
-                                district: addr.district,
-                                street: addr.street,
-                                buildingNo: addr.buildingNo,
-                                floor: addr.floor,
-                                doorNo: addr.doorNo,
-                              );
-
-                              if (mounted) {
-                                _mapController.move(LatLng(lat, lng), 16.0);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: const Color(0xFF10B981),
-                                    behavior: SnackBarBehavior.floating,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                    content: Text(
-                                      isRu ? "Адрес доставки успешно обновлен!" : (isTm ? "Gowşuryş salgysy üstünlikli täzelendi!" : "Teslimat adresi güncellendi!"),
-                                      style: GoogleFonts.nunito(fontWeight: FontWeight.w600, color: Colors.white),
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isCurrent ? const Color(0xFF5D3EBC).withValues(alpha: 0.06) : const Color(0xFFF9FAFB),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: isCurrent ? const Color(0xFF5D3EBC) : const Color(0xFFE5E7EB),
-                                  width: isCurrent ? 1.5 : 1.0,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: isCurrent ? const Color(0xFF5D3EBC) : Colors.grey.shade200,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      addr.type == 'home' ? Icons.home_rounded : (addr.type == 'work' ? Icons.work_rounded : Icons.location_on_rounded),
-                                      size: 16,
-                                      color: isCurrent ? Colors.white : Colors.grey.shade700,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          addr.title,
-                                          style: GoogleFonts.nunito(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 13.5,
-                                            color: const Color(0xFF1E0A45),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          addr.fullAddress,
-                                          style: GoogleFonts.nunito(
-                                            fontWeight: FontWeight.w500,
-                                            fontSize: 12,
-                                            color: const Color(0xFF6B7280),
-                                          ),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (isCurrent)
-                                    const Icon(Icons.check_circle_rounded, color: Color(0xFF5D3EBC), size: 20),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _updateOrderAddressInFirestore({
-    required String orderId,
-    required String deliveryAddress,
-    required double latitude,
-    required double longitude,
-    String? city,
-    String? district,
-    String? street,
-    String? buildingNo,
-    String? floor,
-    String? doorNo,
-  }) async {
-    try {
-      final updateData = <String, dynamic>{
-        'deliveryAddress': deliveryAddress,
-        'addressDescription': deliveryAddress,
-        'latitude': latitude,
-        'longitude': longitude,
-      };
-      if (city != null && city.isNotEmpty) updateData['city'] = city;
-      if (district != null && district.isNotEmpty) updateData['district'] = district;
-      if (street != null && street.isNotEmpty) {
-        updateData['street'] = street;
-        updateData['koche'] = street;
-      }
-      if (buildingNo != null && buildingNo.isNotEmpty) {
-        updateData['buildingNo'] = buildingNo;
-        updateData['jay'] = buildingNo;
-      }
-      if (floor != null && floor.isNotEmpty) {
-        updateData['floor'] = floor;
-        updateData['kat'] = floor;
-      }
-      if (doorNo != null && doorNo.isNotEmpty) {
-        updateData['doorNo'] = doorNo;
-        updateData['daire'] = doorNo;
-      }
-
-      await FirebaseFirestore.instance
-          .collection('Emirler')
-          .doc(orderId)
-          .update(updateData);
-    } catch (e) {
-      debugPrint("Sipariş adresi güncelleme hatası: $e");
-    }
   }
 
   Widget _buildOrderItemsCard(OrderModel order, LanguageProvider langProvider) {
@@ -2077,13 +1989,17 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFEF3C7),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFF0FDF4), Color(0xFFDCFCE7)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
+                border: Border.all(color: const Color(0xFF86EFAC), width: 1.2),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.stars_rounded, color: Color(0xFFD97706), size: 22),
+                  const Icon(Icons.stars_rounded, color: Color(0xFF16A34A), size: 22),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -2093,12 +2009,12 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                           isRu
                               ? "Вам начислено +${((order.earnedReward ?? widget.earnedReward ?? 0) > 0 ? (order.earnedReward ?? widget.earnedReward!) : 2.0).toStringAsFixed(2)} TMT!"
                               : (isTm
-                                  ? "Ine, siz +${((order.earnedReward ?? widget.earnedReward ?? 0) > 0 ? (order.earnedReward ?? widget.earnedReward!) : 2.0).toStringAsFixed(2)} TMT gazandyňyz!"
-                                  : "İşte +${((order.earnedReward ?? widget.earnedReward ?? 0) > 0 ? (order.earnedReward ?? widget.earnedReward!) : 2.0).toStringAsFixed(2)} TMT kazandınız!"),
+                                  ? "Siz +${((order.earnedReward ?? widget.earnedReward ?? 0) > 0 ? (order.earnedReward ?? widget.earnedReward!) : 2.0).toStringAsFixed(2)} TMT gazandyňyz!"
+                                  : "+${((order.earnedReward ?? widget.earnedReward ?? 0) > 0 ? (order.earnedReward ?? widget.earnedReward!) : 2.0).toStringAsFixed(2)} TMT kazandınız!"),
                           style: GoogleFonts.nunito(
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF92400E),
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF14532D),
                           ),
                         ),
                         Text(
@@ -2109,8 +2025,8 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                                   : "100 TMT üzeri siparişiniz için Mugt Gapjyk'a eklendi"),
                           style: GoogleFonts.nunito(
                             fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFFB45309),
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF166534),
                           ),
                         ),
                       ],
@@ -2125,6 +2041,182 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
     );
   }
 
+  Widget _buildOrderReviewAndReplyCard(OrderModel order, LanguageProvider langProvider) {
+    final isRu = langProvider.selectedLang == 'RU';
+    final isTm = langProvider.selectedLang == 'TM';
+
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('Yorumlar')
+          .where('orderId', isEqualTo: order.id)
+          .limit(1)
+          .snapshots(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? const [];
+        final Map<String, dynamic> rData = docs.isNotEmpty
+            ? (docs.first.data() as Map<String, dynamic>? ?? {})
+            : {};
+
+        final double rating = double.tryParse((rData['rating'] ?? '0').toString()) ?? 0.0;
+        final String comment = (rData['comment'] ?? rData['text'] ?? order.customerReviewComment ?? '')
+            .toString()
+            .trim();
+        final String reply = (rData['reply'] ?? order.restaurantReply ?? '').toString().trim();
+        final String replyDate = (rData['replyDate'] ?? order.restaurantReplyDate ?? '').toString().trim();
+        final String repliedBy = (rData['repliedBy'] ?? order.restaurantRepliedBy ?? order.shopName)
+            .toString()
+            .trim();
+
+        if (docs.isEmpty && reply.isEmpty && comment.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: reply.isNotEmpty ? const Color(0xFFDDD6FE) : const Color(0xFFE5E7EB),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5F3FF),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(Icons.forum_rounded, color: Color(0xFF531ABF), size: 19),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      isRu
+                          ? "Ваш отзыв и ответ ресторана"
+                          : (isTm ? "Siziň teswiriňiz we jogap" : "Yorumunuz ve Yanıt"),
+                      style: GoogleFonts.nunito(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF1E0A45),
+                      ),
+                    ),
+                  ),
+                  if (rating > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 14),
+                          const SizedBox(width: 3),
+                          Text(
+                            rating.toStringAsFixed(1),
+                            style: GoogleFonts.nunito(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF92400E),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              if (comment.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '"$comment"',
+                  style: GoogleFonts.nunito(
+                    fontSize: 13,
+                    color: const Color(0xFF475569),
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+              if (reply.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFF5F3FF), Color(0xFFEDE9FE)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFDDD6FE)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.reply_rounded, size: 15, color: Color(0xFF531ABF)),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              isRu
+                                  ? "$repliedBy ответил(а):"
+                                  : (isTm ? "$repliedBy jogap berdi:" : "$repliedBy yanıt verdi:"),
+                              style: GoogleFonts.nunito(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF531ABF),
+                              ),
+                            ),
+                          ),
+                          if (replyDate.isNotEmpty)
+                            Text(
+                              replyDate,
+                              style: GoogleFonts.nunito(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF7C3AED),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        reply,
+                        style: GoogleFonts.nunito(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF1E0A45),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildCashbackCelebrationBanner(LanguageProvider langProvider) {
     final isRu = langProvider.selectedLang == 'RU';
     final isTm = langProvider.selectedLang == 'TM';
@@ -2134,15 +2226,15 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
+          colors: [Color(0xFFF0FDF4), Color(0xFFDCFCE7)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.5), width: 1.2),
+        border: Border.all(color: const Color(0xFF22C55E).withValues(alpha: 0.45), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+            color: const Color(0xFF16A34A).withValues(alpha: 0.12),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -2152,9 +2244,20 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
         children: [
           Container(
             padding: const EdgeInsets.all(10),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF59E0B),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF22C55E), Color(0xFF16A34A)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
               shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF16A34A).withValues(alpha: 0.25),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
             child: const Icon(Icons.stars_rounded, color: Colors.white, size: 24),
           ),
@@ -2167,12 +2270,12 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                   isRu
                       ? "🎉 Вы получили +2.00 TMT!"
                       : (isTm
-                          ? "🎉 Ine, siz +2.00 TMT gazandyňyz!"
-                          : "🎉 İşte +2.00 TMT Kazandınız!"),
+                          ? "🎉 Siz +2.00 TMT gazandyňyz!"
+                          : "🎉 +2.00 TMT Kazandınız!"),
                   style: GoogleFonts.nunito(
                     fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF92400E),
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF14532D),
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -2184,8 +2287,8 @@ class _OrderTrackingPageState extends State<OrderTrackingPage> {
                           : "100 TMT ve üzeri sipariş verdiğiniz için Mugt Gapjyk hesabınıza hediye bakiye eklendi."),
                   style: GoogleFonts.nunito(
                     fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFFB45309),
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF166534),
                     height: 1.35,
                   ),
                 ),

@@ -7,6 +7,7 @@ import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/services/api_service.dart';
 import 'package:mugut_gelsin/utils/dummy_data.dart';
 import 'package:mugut_gelsin/utils/region_filter_helper.dart';
+import 'package:mugut_gelsin/utils/search_engine.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -75,44 +76,35 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void _applyFilter() {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _searchController.text.trim();
     final regionList = RegionFilterHelper.filterRestaurants(
       restaurants: _allRestaurants,
       context: context,
     );
 
+    final categoryFiltered = regionList.where((res) {
+      if (_selectedCategory.isEmpty || _selectedCategory == "Ählisi") return true;
+      final normCat = SearchEngine.normalize(_selectedCategory);
+      return SearchEngine.normalize(res.category).contains(normCat) ||
+          res.menu.any((m) => SearchEngine.normalize(m.category).contains(normCat));
+    }).toList();
+
     setState(() {
-      final list = regionList.where((res) {
-        // Tag / Kategori kontrolü
-        final matchesCategory = _selectedCategory.isEmpty ||
-            _selectedCategory == "Ählisi" ||
-            res.category.toLowerCase().contains(_selectedCategory.toLowerCase()) ||
-            res.menu.any((m) => m.category.toLowerCase().contains(_selectedCategory.toLowerCase()));
-
-        if (!matchesCategory) return false;
-
-        // Arama sorgusu kontrolü
-        if (query.isEmpty) return true;
-
-        final nameMatches = res.name.toLowerCase().contains(query);
-        final catMatches = res.category.toLowerCase().contains(query);
-        final addrMatches = res.address.toLowerCase().contains(query);
-        final cityMatches = res.city.toLowerCase().contains(query);
-        final menuMatches = res.menu.any((food) =>
-            food.name.toLowerCase().contains(query) ||
-            food.description.toLowerCase().contains(query) ||
-            food.category.toLowerCase().contains(query));
-
-        return nameMatches || catMatches || addrMatches || cityMatches || menuMatches;
-      }).toList();
-
-      list.sort((a, b) {
-        if (a.isOpen && !b.isOpen) return -1;
-        if (!a.isOpen && b.isOpen) return 1;
-        return 0;
-      });
-
-      _filteredRestaurants = list;
+      if (query.isEmpty) {
+        final list = List<Restaurant>.from(categoryFiltered)
+          ..sort((a, b) {
+            if (a.isOpen && !b.isOpen) return -1;
+            if (!a.isOpen && b.isOpen) return 1;
+            return 0;
+          });
+        _filteredRestaurants = list;
+      } else {
+        final bundle = SearchEngine.search(
+          restaurants: categoryFiltered,
+          rawQuery: query,
+        );
+        _filteredRestaurants = bundle.restaurants.map((e) => e.restaurant).toList();
+      }
     });
   }
 

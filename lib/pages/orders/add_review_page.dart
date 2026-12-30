@@ -3,7 +3,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/providers/order_tracking_provider.dart';
 import 'package:provider/provider.dart';
+import 'package:mugut_gelsin/pages/orders/widgets/review_thanks_snackbar.dart';
 
 class AddReviewPage extends StatefulWidget {
   final String orderId;
@@ -74,94 +76,15 @@ class _AddReviewPageState extends State<AddReviewPage> {
         'timestamp': FieldValue.serverTimestamp(),
       };
 
-      await FirebaseFirestore.instance.collection('Reviews').add(reviewData);
-      await FirebaseFirestore.instance.collection('Yorumlar').add(reviewData);
-
-      await FirebaseFirestore.instance
-          .collection('Emirler')
-          .doc(widget.orderId)
-          .update({'isRated': true});
-
-      // Calculate average rating and update restaurant rating in Dukkanlar collection
-      try {
-        final querySnapshot = await FirebaseFirestore.instance
-            .collection('Yorumlar')
-            .where(
-              Filter.or(
-                Filter('shopId', isEqualTo: widget.restaurantId),
-                Filter('shop_id', isEqualTo: widget.restaurantId),
-                Filter('restaurantId', isEqualTo: widget.restaurantId),
-              ),
-            )
-            .get();
-
-        double totalRating = 0;
-        int count = 0;
-
-        for (var doc in querySnapshot.docs) {
-          final data = doc.data();
-          final r = double.tryParse(data['rating']?.toString() ?? '0') ?? 0.0;
-          if (r > 0) {
-            totalRating += r;
-            count++;
-          }
-        }
-
-        // Include the newly added review if it wasn't returned in the snapshot yet
-        bool containsNewReview = querySnapshot.docs.any((doc) {
-          final data = doc.data();
-          return data['orderId'] == widget.orderId;
-        });
-
-        if (!containsNewReview) {
-          totalRating += _rating;
-          count++;
-        }
-
-        double averageRating = count > 0 ? totalRating / count : _rating;
-        double averageRatingRounded = double.parse(averageRating.toStringAsFixed(1));
-
-        // Update the Dukkanlar document
-        final shopDoc = FirebaseFirestore.instance.collection('Dukkanlar').doc(widget.restaurantId);
-        final shopSnapshot = await shopDoc.get();
-        if (shopSnapshot.exists) {
-          await shopDoc.update({
-            'rating': averageRatingRounded,
-            'reviewCount': count,
-          });
-        } else {
-          // Fallback 1: Query by mugut_id
-          final shopQuery = await FirebaseFirestore.instance
-              .collection('Dukkanlar')
-              .where('mugut_id', isEqualTo: widget.restaurantId)
-              .get();
-          if (shopQuery.docs.isNotEmpty) {
-            await shopQuery.docs.first.reference.update({
-              'rating': averageRatingRounded,
-              'reviewCount': count,
-            });
-          } else {
-            // Fallback 2: Query by id
-            final shopQuery2 = await FirebaseFirestore.instance
-                .collection('Dukkanlar')
-                .where('id', isEqualTo: widget.restaurantId)
-                .get();
-            if (shopQuery2.docs.isNotEmpty) {
-              await shopQuery2.docs.first.reference.update({
-                'rating': averageRatingRounded,
-                'reviewCount': count,
-              });
-            }
-          }
-        }
-      } catch (ratingError) {
-        debugPrint("Error updating restaurant average rating: $ratingError");
-      }
+      await OrderTrackingProvider.persistReviewWrites(
+        reviewData: reviewData,
+        orderId: widget.orderId,
+        shopId: widget.restaurantId,
+        latestRating: _rating,
+      );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(lang.get('review_thanks'))),
-        );
+        showReviewThanksSnackBar(context, lang.get('review_thanks'));
         Navigator.pop(context, true);
       }
     } catch (e) {

@@ -316,7 +316,7 @@ class LanguageProvider with ChangeNotifier {
       'delivery_fee': 'Eltip bermek tölegi',
       'service_fee': 'Hyzmat tölegi',
       'total_price': 'Umumy baha',
-      'complete_order': 'Sargydy tamamla',
+      'complete_order': 'Sargydy tassykla',
       'register_title': 'Hasap Aç',
       'create_account': 'Täze Hasap Döret',
       'register_desc': 'Adyňyzy we telefon belgiňizi girizip hasap açyň.',
@@ -373,7 +373,7 @@ class LanguageProvider with ChangeNotifier {
       'add_first_address': 'ILKINJI ADRESIŇI GOŞ',
       'default': 'ESASY',
       'delete_address': 'Adresi poz',
-      'delete_confirm': 'Bu adresi pozmak isleýändigiňize ynanýarsyňyzmy?',
+      'delete_confirm': 'Bu adresi pozmak isleýärsiňizmi?',
       'coupon_hint': 'Kupon kodyňyz bar bolsa giriziň',
       'apply': 'ULAN',
       'update': 'TÄZELE',
@@ -408,7 +408,7 @@ class LanguageProvider with ChangeNotifier {
       'give_up': 'Bes et',
       'clear_cart_and_add': 'Sebedi boşat we goş',
       'code_sent_msg': 'Tassyklama kody iberildi.',
-      'enter_code_error': 'Lütfen tassyklama koduny giriziň.',
+      'enter_code_error': 'Haýyş, tassyklama koduny giriziň.',
       'verify_code': 'Koduny tassyklamak',
       'verify': 'Tassykla',
       'sms_sent_to': '{phone} belgisine SMS kody iberdik.',
@@ -484,8 +484,8 @@ class LanguageProvider with ChangeNotifier {
       'floor_hint': 'Gat',
       'door_hint': 'Gapy / Öý',
       'address_detail_hint': 'Salgy Doly Maglumaty',
-      'please_describe_address': 'Hayyş, salgyňyzy doly ýazyň ýa-da düşündiriň',
-      'describe_address_subtitle': 'Jaýyň girelgesini, belgilerini we aýratynlyklaryny belläň',
+      'please_describe_address': 'Haýyş, salgyňyzy doly ýazyň ýa-da düşündiriň',
+      'describe_address_subtitle': 'Jaýyň girelgesini, belgisini we aýratynlyklaryny belläň',
       'delivery_ready_note': 'Hemme zat taýýar bolanda eltip bereris.',
       'select_on_map': 'Kartada ýer saýla',
       'location_selected': 'Ýer saýlandy ✓',
@@ -499,7 +499,7 @@ class LanguageProvider with ChangeNotifier {
       'order_items_summary': 'Sargyt harytlary',
       'order_details_btn': 'Giňişleýin gör',
       'order_number': 'Sargyt № #',
-      'details': 'Jikme-jiklikler',
+      'details': 'Sargydy gör',
       'order_received': 'Sargyt alyndy',
       'preparing': 'Taýynlanýar',
       'on_way': 'Ýolda',
@@ -516,7 +516,7 @@ class LanguageProvider with ChangeNotifier {
       'back_to_home': 'Baş Sahypa Dolan',
       'rate_order': 'Sargydy Bahalandyryň',
       'rate_order_desc': '{shop} restoranyny bahalandyryň',
-      'select_rating_star': 'Lütfen bir bal (ýyldyz) saýlaň.',
+      'select_rating_star': 'Haýyş, bir bal (ýyldyz) saýlaň.',
       'review_hint': 'Sargyt barada pikirleriňiz nähili? (Hökmany däl)',
       'send_review': 'IBER',
       'review_error': 'Ýalňyşlyk ýüze çykdy, syn ugradylmady.',
@@ -533,19 +533,19 @@ class LanguageProvider with ChangeNotifier {
       'available_balance_label': 'Elýeterli Balans: {bal} TMT',
       'order_summary_label': 'Sargyt jemi',
       'order_success_title': 'Sargyt Alyndy',
-      'order_congrats_title': 'Tebrikler!',
+      'order_congrats_title': 'Gutlaýarys!',
       'order_success_desc': 'Sargydyňyz üstünlikli alyndy. Bizi saýlanyňyz üçin sag boluň!',
       'order_congrats_desc': 'Bizi saýlanyňyz üçin minnetdar, gazanan 2 TMT bol-bol üýşüriň!',
-      'ok': 'Tamam',
+      'ok': 'Bolýar',
       'discount_label': 'Arzanladyş: -{amount} TMT',
       'edit_profile_title': 'Profili Üýtget',
       'edit_profile_subtitle': 'Şahsy maglumatlaryňyzy täzeläň',
       'name_required_error': 'Adyňyzy giriziň',
-      'phone_immutable_hint': 'Giriş edilen belgini üýtgedip bolmaýar',
+      'phone_immutable_hint': 'Telefon belgisini üýtgetmek üçin SMS kod bilen tassyklamaly',
       'email_label': 'E-poçta',
       'email_required_error': 'E-poçta giriziň',
       'email_invalid_error': 'Dogry e-poçta giriziň',
-      'save_changes': 'ÜÝTGEDİŞLERI ÝATDA SAKLA',
+      'save_changes': 'ÜÝTGEŞMELERI ÝATDA SAKLA',
       'profile_updated_success': 'Profil üstünlikli täzelendi!',
       'active_orders': 'Aktiw sargytlar',
       'active_order': 'Aktiw sargyt',
@@ -915,7 +915,7 @@ class LanguageProvider with ChangeNotifier {
       'edit_profile_title': 'Редактировать профиль',
       'edit_profile_subtitle': 'Обновите личные данные',
       'name_required_error': 'Введите ваше имя',
-      'phone_immutable_hint': 'Номер для входа нельзя изменить',
+      'phone_immutable_hint': 'Для смены номера требуется подтверждение по SMS-коду',
       'email_label': 'Эл. почта',
       'email_required_error': 'Введите эл. почту',
       'email_invalid_error': 'Введите корректную эл. почту',
@@ -1117,7 +1117,7 @@ class LanguageProvider with ChangeNotifier {
     }
 
     if (normalized.contains('tatli') || normalized.contains('dessert') || normalized.contains('sweet') ||
-        normalized.contains('syji') || normalized.contains('suji') || cleaned.contains('десерт') || cleaned.contains('сладост')) {
+        normalized.contains('suyj') || normalized.contains('syji') || normalized.contains('suji') || cleaned.contains('десерт') || cleaned.contains('сладост')) {
       if (lang == 'RU') return 'Десерты';
       return 'Süýjülikler';
     }
@@ -1138,6 +1138,11 @@ class LanguageProvider with ChangeNotifier {
       return 'Çorbalar';
     }
 
+    if (normalized.contains('fri') || cleaned.contains('фри')) {
+      if (lang == 'RU') return 'Фри и снеки';
+      return 'Fri & Fast';
+    }
+
     if (normalized.contains('fast') || cleaned.contains('фаст')) {
       if (lang == 'RU') return 'Фастфуд';
       return 'Fast Food';
@@ -1151,6 +1156,46 @@ class LanguageProvider with ChangeNotifier {
     if (normalized.contains('pide') || cleaned.contains('пиде')) {
       if (lang == 'RU') return 'Пиде';
       return 'Pide';
+    }
+
+    if (normalized.contains('saslyk') || normalized.contains('shashlik') || cleaned.contains('шашлык')) {
+      if (lang == 'RU') return 'Шашлык';
+      return 'Şaşlyk';
+    }
+
+    if (normalized.contains('palow') || normalized.contains('plov') || normalized.contains('pilav') || cleaned.contains('плов')) {
+      if (lang == 'RU') return 'Плов';
+      return 'Palow';
+    }
+
+    if (normalized.contains('somsa') || normalized.contains('samsa') || cleaned.contains('самса')) {
+      if (lang == 'RU') return 'Самса';
+      return 'Somsa';
+    }
+
+    if (normalized.contains('manty') || normalized.contains('manti') || cleaned.contains('манты')) {
+      if (lang == 'RU') return 'Манты';
+      return 'Manty';
+    }
+
+    if (normalized.contains('towuk') || normalized.contains('tavuk') || normalized.contains('chicken') || cleaned.contains('куриц')) {
+      if (lang == 'RU') return 'Курица';
+      return 'Towuk';
+    }
+
+    if (normalized.contains('sushi') || cleaned.contains('суши')) {
+      if (lang == 'RU') return 'Суши';
+      return 'Sushi';
+    }
+
+    if (normalized.contains('tort') || normalized.contains('cake') || cleaned.contains('торт')) {
+      if (lang == 'RU') return 'Торты';
+      return 'Tortlar';
+    }
+
+    if (normalized.contains('balyk') || normalized.contains('deniz') || normalized.contains('seafood') || normalized.contains('fish') || cleaned.contains('рыб') || cleaned.contains('морепрод')) {
+      if (lang == 'RU') return 'Рыба и море';
+      return 'Balyk & Deňiz';
     }
 
     if (normalized.contains('kebap') || normalized.contains('kebab') || cleaned.contains('кебаб')) {

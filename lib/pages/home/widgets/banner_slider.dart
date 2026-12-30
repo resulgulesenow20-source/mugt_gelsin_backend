@@ -10,7 +10,7 @@ import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import '../../market/market_directory_page.dart';
 import '../../taxi/gelsin_taxi_page.dart';
 import '../../water/gelsin_su_page.dart';
-import '../../dashboard/widgets/lucky_wheel_dialog.dart';
+import '../daily_offers_page.dart';
 
 class BannerSlider extends StatefulWidget {
   final List<Campaign>? campaigns;
@@ -37,112 +37,105 @@ class _BannerSliderState extends State<BannerSlider> {
 
   static final List<Campaign> _defaultCampaigns = [
     Campaign(
-      id: 'default_1',
+      id: 'promo_1',
       shopId: '',
-      title: 'Gelsin Taksi',
-      description: 'Ynamly Sürüjiler & Çalt Şäher Taksisi',
+      title: 'İtalýan Pizza',
+      description: 'Gyzgyn & Çekimli Peperoni Pizza!',
       type: 'fixed',
       value: 0,
       minAmount: 0,
       isActive: true,
-      imageUrl: 'assets/images/01_gelsin_taksi.png',
+      imageUrl: 'assets/images/promo_01_pizza.png',
     ),
     Campaign(
-      id: 'default_2',
-      shopId: '',
-      title: 'Gelsin Suw',
-      description: '19L Arassa Suw / Mugt Eltip Bermek',
-      type: 'fixed',
-      value: 0,
-      minAmount: 0,
-      isActive: true,
-      imageUrl: 'assets/images/02_gelsin_suw.png',
-    ),
-    Campaign(
-      id: 'default_3',
-      shopId: '',
-      title: 'Gelsin Market',
-      description: 'Täze Ertirlik & Her Günki Önümler',
-      type: 'fixed',
-      value: 0,
-      minAmount: 0,
-      isActive: true,
-      imageUrl: 'assets/images/03_gelsin_market.png',
-    ),
-    Campaign(
-      id: 'default_4',
-      shopId: '',
-      title: 'Gelsin Restoran',
-      description: 'Gyzgyn Naharlar & Milli Tagamlar',
-      type: 'fixed',
-      value: 0,
-      minAmount: 0,
-      isActive: true,
-      imageUrl: 'assets/images/04_gelsin_restoran.png',
-    ),
-    Campaign(
-      id: 'default_5',
-      shopId: '',
-      title: 'İtalyan Pizza',
-      description: 'Gyzgyn & Hakyky İtalýan Pizzalary',
-      type: 'fixed',
-      value: 0,
-      minAmount: 0,
-      isActive: true,
-      imageUrl: 'assets/images/05_italyan_pizza.png',
-    ),
-    Campaign(
-      id: 'default_6',
+      id: 'promo_2',
       shopId: '',
       title: 'Gurme Burger',
-      description: 'Çirkin Tagamly Gurme Burgerler',
+      description: 'Şireli Köfteli & Duble Çyzburger!',
       type: 'fixed',
       value: 0,
       minAmount: 0,
       isActive: true,
-      imageUrl: 'assets/images/06_gurme_burger.png',
+      imageUrl: 'assets/images/promo_02_burger.png',
     ),
     Campaign(
-      id: 'default_7',
+      id: 'promo_3',
       shopId: '',
-      title: 'Hatay Döner',
-      description: 'Özel Döner Menýulary',
+      title: 'Şa Döner',
+      description: 'Sosa Baý Lavaş & Hatay Döner!',
       type: 'fixed',
       value: 0,
       minAmount: 0,
       isActive: true,
-      imageUrl: 'assets/images/07_hatay_doner.png',
+      imageUrl: 'assets/images/promo_03_doner.png',
     ),
     Campaign(
-      id: 'default_8',
+      id: 'promo_4',
       shopId: '',
       title: 'Milli Kebap',
-      description: 'Közde Bişen Şireli Kebaplar',
+      description: 'Közde Bişen Şireli Şaşlyklar!',
       type: 'fixed',
       value: 0,
       minAmount: 0,
       isActive: true,
-      imageUrl: 'assets/images/08_milli_kebap.png',
+      imageUrl: 'assets/images/promo_04_kebap.png',
     ),
     Campaign(
-      id: 'default_9',
+      id: 'promo_5',
       shopId: '',
-      title: 'Bagt Çarhy',
-      description: 'Çarhyny Aýla & Sowgatlar Ut',
+      title: 'Öý Tagamlary',
+      description: 'Türkmen Palowy & Yssy Mantylar!',
       type: 'fixed',
       value: 0,
       minAmount: 0,
       isActive: true,
-      imageUrl: 'assets/images/09_bagt_carhy.png',
+      imageUrl: 'assets/images/promo_05_milli.png',
+    ),
+    Campaign(
+      id: 'promo_6',
+      shopId: '',
+      title: 'Süýji we Kofe',
+      description: 'Täze Tortlar & Sowuk Kofe!',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/promo_06_dessert.png',
+    ),
+    Campaign(
+      id: 'promo_7',
+      shopId: '',
+      title: 'Gelsin Arzanladyş',
+      description: 'Mugt Eltip Bermek & Ýörite Bonus!',
+      type: 'fixed',
+      value: 0,
+      minAmount: 0,
+      isActive: true,
+      imageUrl: 'assets/images/promo_07_bonus.png',
     ),
   ];
 
+  static bool _isRestaurantCampaign(Campaign c) {
+    final p = c.placement.toLowerCase().trim();
+    if (p == 'market' || p == 'water' || p == 'su' || p == 'taxi' || p == 'taksi' || p == 'dashboard') {
+      return false;
+    }
+    final text = '${c.title} ${c.description} ${c.imageUrl}'.toLowerCase();
+    return !text.contains('taksi') &&
+        !text.contains('taxi') &&
+        !text.contains('suw') &&
+        !text.contains('gelsin su') &&
+        !text.contains('market');
+  }
+
   List<Campaign> get _effectiveCampaigns {
-    final active = (widget.campaigns ?? []).where((c) => c.isActive).toList();
+    final active = (widget.campaigns ?? [])
+        .where((c) => c.isActive && _isRestaurantCampaign(c))
+        .toList();
     if (active.isNotEmpty) {
       return active;
     }
-    return _defaultCampaigns;
+    return _defaultCampaigns.where(_isRestaurantCampaign).toList();
   }
 
   @override
@@ -272,16 +265,20 @@ class _BannerSliderState extends State<BannerSlider> {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const GelsinSuPage()));
     } else if (camp.id == 'default_3') {
       Navigator.push(context, MaterialPageRoute(builder: (_) => const MarketDirectoryPage()));
-    } else if (camp.id == 'default_5') {
+    } else if (camp.id == 'promo_1') {
       widget.onCategorySelected('Pizza');
-    } else if (camp.id == 'default_6') {
+    } else if (camp.id == 'promo_2') {
       widget.onCategorySelected('Burger');
-    } else if (camp.id == 'default_7') {
+    } else if (camp.id == 'promo_3') {
       widget.onCategorySelected('Döner');
-    } else if (camp.id == 'default_8') {
+    } else if (camp.id == 'promo_4') {
       widget.onCategorySelected('Kebap');
-    } else if (camp.id == 'default_9') {
-      LuckyWheelDialog.show(context);
+    } else if (camp.id == 'promo_5') {
+      widget.onCategorySelected('Milli');
+    } else if (camp.id == 'promo_6') {
+      widget.onCategorySelected('Süýji');
+    } else if (camp.id == 'promo_7') {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const DailyOffersPage()));
     }
   }
 
@@ -295,11 +292,11 @@ class _BannerSliderState extends State<BannerSlider> {
             margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              color: Colors.white,
+              color: const Color(0xFF531ABF),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 10,
+                  color: const Color(0xFF531ABF).withValues(alpha: 0.16),
+                  blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
               ],

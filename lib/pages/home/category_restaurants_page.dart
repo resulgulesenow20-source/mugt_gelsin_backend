@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
+import 'package:mugut_gelsin/pages/home/widgets/horizontal_restaurant_list.dart';
 import 'package:mugut_gelsin/pages/home/widgets/restaurant_grid.dart';
 import 'package:mugut_gelsin/pages/restaurant/restaurant_detail_page.dart' show detectFoodCategory;
 import 'package:mugut_gelsin/presentation/common/cards/food_card.dart';
+import 'package:mugut_gelsin/presentation/common/widgets/floating_cart_bar.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 import 'package:mugut_gelsin/utils/region_filter_helper.dart';
+import 'package:mugut_gelsin/utils/search_engine.dart';
 import 'package:provider/provider.dart';
 
 class CategoryRestaurantsPage extends StatelessWidget {
@@ -39,40 +42,80 @@ class CategoryRestaurantsPage extends StatelessWidget {
         query.contains('drink') ||
         query.contains('napit');
 
-    final isBurgerCategory = query.contains('burger') || query.contains('fast');
+    final isFriCategory = query.contains('fri');
+    final isBurgerCategory = !isFriCategory && (query.contains('burger') || query.contains('fast'));
     final isDonerCategory = query.contains('doner') ||
         query.contains('durum') ||
         query.contains('shawarma') ||
         query.contains('sawarma');
-    final isPizzaCategory = query.contains('pizza');
-    final isDessertCategory = query.contains('tatli') ||
-        query.contains('dessert') ||
-        query.contains('syji') ||
-        query.contains('suji') ||
-        query.contains('tort');
+    final isPideCategory = query.contains('pide') || query.contains('lahmacun');
+    final isPizzaCategory = !isPideCategory && query.contains('pizza');
+    final isCakeCategory = query.contains('tort') || query.contains('cake');
+    final isDessertCategory = !isCakeCategory &&
+        (query.contains('tatli') ||
+            query.contains('dessert') ||
+            query.contains('suyj') ||
+            query.contains('syji') ||
+            query.contains('suji'));
     final isSaladCategory = query.contains('salat') || query.contains('salad');
     final isSoupCategory = query.contains('corba') || query.contains('soup');
+    final isSaslykCategory = query.contains('saslyk') || query.contains('shashlik') || query.contains('kebap');
+    final isPalowCategory = query.contains('palow') || query.contains('plov') || query.contains('pilav');
+    final isSomsaCategory = query.contains('somsa') || query.contains('samsa');
+    final isMantyCategory = query.contains('manty') || query.contains('manti');
+    final isTowukCategory = query.contains('towuk') || query.contains('tavuk') || query.contains('chicken');
+    final isSushiCategory = query.contains('sushi');
+    final isBreakfastCategory = query.contains('ertirlik') || query.contains('kahvalti') || query.contains('breakfast');
+    final isSeafoodCategory = query.contains('balyk') ||
+        query.contains('deniz') ||
+        query.contains('deňiz') ||
+        query.contains('seafood') ||
+        query.contains('fish');
 
     // Kategori anahtar kelimeleri
-    List<String> keywords = [query];
+    final List<String> keywords = [];
     if (isBurgerCategory) {
-      keywords.addAll(['burger', 'fast', 'sandvic', 'sandwich', 'hotdog', 'tost', 'nugget', 'tavuk']);
+      keywords.addAll(['burger', 'бургер', 'hamburger', 'cheeseburger', 'cizburger', 'sandvic', 'sandwich', 'hotdog', 'tost']);
+    } else if (isFriCategory) {
+      keywords.addAll(['fri', 'фри', 'kartofel', 'картофел', 'kartoska', 'картошк', 'patates', 'nugget', 'наггет', 'strips', 'стрипс', 'sneki', 'snack', 'fast', 'free']);
     } else if (isDonerCategory) {
-      keywords.addAll(['doner', 'durum', 'shawarma', 'sawarma', 'lawas', 'lavas', 'kebap', 'iskender']);
+      keywords.addAll(['doner', 'донер', 'durum', 'shawarma', 'sawarma', 'шаурм', 'lawas', 'lavas', 'iskender']);
+    } else if (isPideCategory) {
+      keywords.addAll(['pide', 'пиде', 'lahmacun', 'лахмаджун', 'peynirli', 'kiymali', 'kusbasi']);
     } else if (isPizzaCategory) {
-      keywords.addAll(['pizza', 'pide', 'lahmacun']);
+      keywords.addAll(['pizza', 'пицц', 'picca', 'margarita', 'pepperoni', 'peperoni']);
+    } else if (isCakeCategory) {
+      keywords.addAll(['tort', 'торт', 'cake', 'cheesecake', 'чизкейк', 'tiramisu', 'тирамису', 'napoleon', 'наполеон', 'medovik', 'медовик', 'krem', 'doglan', 'pasta']);
     } else if (isDessertCategory) {
-      keywords.addAll(['tatli', 'dessert', 'syji', 'suji', 'pasta', 'tort', 'kek', 'dondurma', 'cheesecake', 'waffle', 'kunefe', 'baklava']);
+      keywords.addAll(['tatli', 'dessert', 'десерт', 'сладост', 'suyj', 'syji', 'suji', 'pasta', 'tort', 'kek', 'dondurma', 'морожен', 'cheesecake', 'waffle', 'kunefe', 'baklava', 'magnolya', 'tralice']);
     } else if (isDrinkCategory) {
       keywords.addAll([
-        'icejek', 'icecek', 'icgi', 'drink', 'kola', 'cola', 'pepsi', 'fanta', 'sprite',
-        'cay', 'kofe', 'kahve', 'latte', 'suw', 'ayran', 'sok', 'limonad', 'fuse tea',
+        'icejek', 'icecek', 'icgi', 'drink', 'напит', 'kola', 'cola', 'pepsi', 'fanta', 'sprite',
+        'cay', 'çay', 'kofe', 'кофе', 'kahve', 'latte', 'suw', 'ayran', 'sok', 'сок', 'limonad', 'fuse tea',
         'fusetea', 'lipton', 'red bull', 'redbull', 'kompot', 'borjomi', 'cappuccino', 'espresso'
       ]);
     } else if (isSaladCategory) {
-      keywords.addAll(['salat', 'salad', 'sezar', 'caesar', 'çoban']);
+      keywords.addAll(['salat', 'салат', 'salad', 'sezar', 'цезар', 'caesar', 'coban', 'olivye', 'greceskiy', 'mimoza', 'rukkola']);
     } else if (isSoupCategory) {
-      keywords.addAll(['corba', 'soup', 'merjimek', 'mercimek', 'lagman', 'dograma']);
+      keywords.addAll(['corba', 'суп', 'soup', 'sup', 'merjimek', 'mercimek', 'ezogelin', 'lagman', 'лагман', 'dograma', 'bors', 'борщ', 'solyanka', 'unas']);
+    } else if (isSaslykCategory) {
+      keywords.addAll(['saslyk', 'shashlik', 'шашлык', 'kebap', 'кебаб', 'kebab', 'adana', 'urfa', 'lule', 'lüle', 'mangal', 'kozde', 'kotlet', 'pirzola']);
+    } else if (isPalowCategory) {
+      keywords.addAll(['palow', 'plov', 'плов', 'pilav', 'dograma', 'kowurma']);
+    } else if (isSomsaCategory) {
+      keywords.addAll(['somsa', 'samsa', 'самса', 'tamdyr', 'fitci', 'фитчи', 'borek', 'islekli', 'gutap']);
+    } else if (isMantyCategory) {
+      keywords.addAll(['manty', 'manti', 'манты', 'pelmeni', 'пельмен', 'pelmen', 'vareniki', 'chuchvara', 'cucwara', 'hinkal']);
+    } else if (isTowukCategory) {
+      keywords.addAll(['towuk', 'tavuk', 'chicken', 'куриц', 'курин', 'krylyshki', 'крылышк', 'kfc', 'kanat', 'gril', 'grill', 'tabaka', 'file']);
+    } else if (isSushiCategory) {
+      keywords.addAll(['sushi', 'суши', 'roll', 'rolly', 'ролл', 'filadelfiya', 'kaliforniya', 'set', 'maki', 'sashimi', 'udon']);
+    } else if (isBreakfastCategory) {
+      keywords.addAll(['ertirlik', 'kahvalti', 'breakfast', 'завтрак', 'omlet', 'омлет', 'yumurtga', 'yagly', 'cay', 'serpme', 'kruassan', 'pankeyk', 'tost', 'syrniki', 'kasa']);
+    } else if (isSeafoodCategory) {
+      keywords.addAll(['balyk', 'deniz', 'deňiz', 'seafood', 'fish', 'рыб', 'морепрод', 'krevetka', 'креветк', 'bekre', 'sudak', 'losos', 'semga', 'kalmar', 'midii', 'denizze']);
+    } else {
+      keywords.add(query);
     }
 
     // --- 2. ÜRÜNLERİ (FOODS) FİLTRELE ---
@@ -133,8 +176,7 @@ class CategoryRestaurantsPage extends StatelessWidget {
       if (isDessertCategory) {
         return cat == 'dessert' ||
             cat == 'tatli' ||
-            ['tatli', 'dessert', 'syji', 'suji', 'pasta', 'tort', 'kek', 'dondurma', 'cheesecake', 'waffle']
-                .any((k) => foodCatNorm.contains(k) || foodNameNorm.contains(k));
+            keywords.any((k) => foodCatNorm.contains(k) || foodNameNorm.contains(k) || foodDescNorm.contains(k));
       }
 
       if (isSaladCategory) {
@@ -175,6 +217,11 @@ class CategoryRestaurantsPage extends StatelessWidget {
     });
 
     // --- 3. RESTORANLARI FİLTRELE (GERÇEKTEN BU KATEGORİDE OLANLAR) ---
+    final Map<String, int> matchCountByRes = {};
+    for (final res in regionFiltered) {
+      matchCountByRes[res.id] = res.menu.where(isFoodMatching).length;
+    }
+
     final List<Restaurant> filteredRestaurants;
     if (isAll) {
       filteredRestaurants = List.from(regionFiltered);
@@ -184,16 +231,6 @@ class CategoryRestaurantsPage extends StatelessWidget {
         final resCatNorm = RegionFilterHelper.normalize(res.category);
         final resTypeNorm = RegionFilterHelper.normalize(res.businessType);
 
-        // İÇGİLER kategorisi için: Sadece Kafe, Coffee, Bar, Çayhana vb. içecek mekanları gösterilir.
-        // Dönerci, pizzacı sırf dolabında kola var diye içkiler restoranı olarak gösterilmez!
-        if (isDrinkCategory) {
-          final drinkPlaces = ['kafe', 'cafe', 'kofe', 'coffee', 'bar', 'icgi', 'içgi', 'icecek', 'drink', 'cayhana', 'tea', 'juice', 'bistro'];
-          return drinkPlaces.any((k) =>
-              resNameNorm.contains(k) ||
-              resCatNorm.contains(k) ||
-              resTypeNorm.contains(k));
-        }
-
         // Doğrudan restoran adı/kategorisi eşleşiyor mu?
         bool resDirectMatch = keywords.any((k) =>
             resCatNorm.contains(k) ||
@@ -201,15 +238,30 @@ class CategoryRestaurantsPage extends StatelessWidget {
             resTypeNorm.contains(k));
         if (resDirectMatch) return true;
 
-        // Menüsünde bu kategoriden en az 3 ürün var mı?
-        int matchingFoodCount = res.menu.where(isFoodMatching).length;
-        return matchingFoodCount >= 3;
+        // Menüsünde bu kategoriden en az 1 ürün varsa göster
+        return (matchCountByRes[res.id] ?? 0) >= 1;
       }).toList();
+    }
+
+    // Dinamik / özel etiketler için SearchEngine yedek eşleşmesi
+    if (!isAll && (matchingFoods.isEmpty || filteredRestaurants.isEmpty)) {
+      final fallbackBundle = SearchEngine.search(
+        restaurants: regionFiltered,
+        rawQuery: categoryName,
+      );
+      if (matchingFoods.isEmpty && fallbackBundle.foods.isNotEmpty) {
+        matchingFoods.addAll(fallbackBundle.foods.map((sf) => sf.item));
+      }
+      if (filteredRestaurants.isEmpty && fallbackBundle.restaurants.isNotEmpty) {
+        filteredRestaurants.addAll(fallbackBundle.restaurants.map((sr) => sr.restaurant));
+      }
     }
 
     filteredRestaurants.sort((a, b) {
       if (a.isOpen && !b.isOpen) return -1;
       if (!a.isOpen && b.isOpen) return 1;
+      final cntCmp = (matchCountByRes[b.id] ?? 0).compareTo(matchCountByRes[a.id] ?? 0);
+      if (cntCmp != 0) return cntCmp;
       return 0;
     });
 
@@ -244,6 +296,7 @@ class CategoryRestaurantsPage extends StatelessWidget {
       initialIndex: initialIndex,
       child: Scaffold(
         backgroundColor: AppColors.background,
+        bottomNavigationBar: const FloatingCartBar(),
         appBar: AppBar(
           backgroundColor: Colors.white,
           elevation: 0,
@@ -289,8 +342,16 @@ class CategoryRestaurantsPage extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            // SEKME 1: Ürünler / Harytlar
-            _buildFoodsTab(context, matchingFoods, emptyFoodsMessage, backButtonText),
+            // SEKME 1: İlgili Restoranlar + Menüler
+            _buildFoodsTab(
+              context,
+              matchingFoods,
+              filteredRestaurants,
+              emptyFoodsMessage,
+              backButtonText,
+              isRu,
+              isTr,
+            ),
 
             // SEKME 2: Restoranlar / Ýerler
             _buildRestaurantsTab(context, filteredRestaurants, emptyRestaurantsMessage, backButtonText),
@@ -303,29 +364,78 @@ class CategoryRestaurantsPage extends StatelessWidget {
   Widget _buildFoodsTab(
     BuildContext context,
     List<FoodWithRestaurant> foods,
+    List<Restaurant> restaurants,
     String emptyMessage,
     String backButtonText,
+    bool isRu,
+    bool isTr,
   ) {
-    if (foods.isEmpty) {
+    if (foods.isEmpty && restaurants.isEmpty) {
       return _buildEmptyState(context, emptyMessage, backButtonText);
     }
 
-    return ListView.builder(
+    return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      itemCount: foods.length,
-      itemBuilder: (context, index) {
-        final item = foods[index];
-        return FoodCard(
-          food: item.food,
-          restaurantId: item.restaurantId,
-          restaurantName: item.restaurantName,
-          minOrderAmount: item.minOrderAmount,
-          restaurantIsOpen: item.restaurantIsOpen,
-          deliveryTime: item.deliveryTime,
-          showRestaurantName: true,
-        );
-      },
+      padding: const EdgeInsets.only(top: 12, bottom: 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (restaurants.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+              child: Text(
+                isRu
+                    ? 'Рестораны (${restaurants.length})'
+                    : (isTr ? 'Restoranlar (${restaurants.length})' : 'Degişli restoranlar (${restaurants.length})'),
+                style: GoogleFonts.nunito(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF130A2A),
+                ),
+              ),
+            ),
+            HorizontalRestaurantList(restaurants: restaurants),
+            const SizedBox(height: 8),
+          ],
+          if (foods.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(
+                isRu
+                    ? 'Меню (${foods.length})'
+                    : (isTr ? 'Menüler (${foods.length})' : 'Menýular (${foods.length})'),
+                style: GoogleFonts.nunito(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF130A2A),
+                ),
+              ),
+            ),
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              itemCount: foods.length,
+              itemBuilder: (context, index) {
+                final item = foods[index];
+                return FoodCard(
+                  food: item.food,
+                  restaurantId: item.restaurantId,
+                  restaurantName: item.restaurantName,
+                  minOrderAmount: item.minOrderAmount,
+                  restaurantIsOpen: item.restaurantIsOpen,
+                  deliveryTime: item.deliveryTime,
+                  showRestaurantName: true,
+                );
+              },
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 28),
+              child: _buildEmptyState(context, emptyMessage, backButtonText),
+            ),
+        ],
+      ),
     );
   }
 

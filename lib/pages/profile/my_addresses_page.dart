@@ -95,8 +95,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                                 right: 0,
                                 child: InkWell(
                                   onTap: () {
-                                    Navigator.push(
-                                      context,
+                                    Navigator.of(context, rootNavigator: true).push(
                                       MaterialPageRoute(builder: (context) => const LiveSupportPage()),
                                     );
                                   },
@@ -125,36 +124,67 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                       child: SingleChildScrollView(
                         child: Column(
                           children: [
-                            // 3D Map Banner
+                            // 3D Map Banner with smooth gradient & wavy bottom transition
                             SizedBox(
-                              height: 220,
+                              height: 244,
                               width: double.infinity,
                               child: Stack(
                                 children: [
                                   Positioned.fill(
-                                    child: Image.asset(
-                                      'assets/images/delivery_map_banner.png',
-                                      fit: BoxFit.cover,
+                                    child: ClipPath(
+                                      clipper: _AddressHeroWaveClipper(),
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          Image.asset(
+                                            'assets/images/delivery_map_banner.png',
+                                            fit: BoxFit.cover,
+                                            alignment: const Alignment(0, -0.15),
+                                          ),
+                                          // Top purple integration gradient for crisp headline contrast
+                                          DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              gradient: LinearGradient(
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                                colors: [
+                                                  const Color(0xFF531ABF).withValues(alpha: 0.88),
+                                                  const Color(0xFF531ABF).withValues(alpha: 0.32),
+                                                  Colors.transparent,
+                                                ],
+                                                stops: const [0.0, 0.38, 0.68],
+                                              ),
+                                            ),
+                                          ),
+                                          // Smooth bottom fade into body background color (#F3EDFA)
+                                          DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              gradient: LinearGradient(
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                                colors: [
+                                                  Colors.transparent,
+                                                  const Color(0xFFF3EDFA).withValues(alpha: 0.45),
+                                                  const Color(0xFFF3EDFA).withValues(alpha: 0.94),
+                                                ],
+                                                stops: const [0.58, 0.84, 1.0],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
+                                  // Crisp subtle wave accent line along the bottom curve
                                   Positioned.fill(
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.bottomCenter,
-                                          colors: [
-                                            const Color(0xFF531ABF).withValues(alpha: 0.6),
-                                            const Color(0xFF531ABF).withValues(alpha: 0.2),
-                                            Colors.transparent,
-                                          ],
-                                          stops: const [0.0, 0.4, 0.7],
-                                        ),
+                                    child: IgnorePointer(
+                                      child: CustomPaint(
+                                        painter: _AddressHeroWaveLinePainter(),
                                       ),
                                     ),
                                   ),
                                   Positioned(
-                                    top: 30,
+                                    top: 20,
                                     left: 20,
                                     right: 20,
                                     child: Column(
@@ -162,12 +192,19 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                                       children: [
                                         Text(
                                           langProvider.translate('where_to_deliver'),
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontFamily: 'Nunito',
                                             color: Colors.white,
-                                            fontSize: 28,
+                                            fontSize: 27,
                                             fontWeight: FontWeight.w900,
                                             letterSpacing: -0.5,
+                                            shadows: [
+                                              Shadow(
+                                                color: const Color(0xFF2B0F6B).withValues(alpha: 0.45),
+                                                blurRadius: 10,
+                                                offset: const Offset(0, 2),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                         const SizedBox(height: 2),
@@ -175,41 +212,33 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                                           langProvider.translate('where_today'),
                                           style: TextStyle(
                                             fontFamily: 'Nunito',
-                                            color: Colors.white.withValues(alpha: 0.9),
+                                            color: Colors.white.withValues(alpha: 0.95),
                                             fontSize: 15,
-                                            fontWeight: FontWeight.w600,
+                                            fontWeight: FontWeight.w700,
+                                            shadows: [
+                                              Shadow(
+                                                color: const Color(0xFF2B0F6B).withValues(alpha: 0.4),
+                                                blurRadius: 8,
+                                                offset: const Offset(0, 1),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ],
-                                    ),
-                                  ),
-                                  Positioned(
-                                    bottom: -1,
-                                    left: 0,
-                                    right: 0,
-                                    height: 24,
-                                    child: Container(
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFF3EDFA),
-                                        borderRadius: BorderRadius.vertical(
-                                          top: Radius.circular(24),
-                                        ),
-                                      ),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
 
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 6),
                             
                             // ➕ Add new address button
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 20.0),
                               child: InkWell(
                                 onTap: () async {
-                                  await Navigator.push(
-                                    context,
+                                  await Navigator.of(context, rootNavigator: true).push(
                                     MaterialPageRoute(builder: (context) => const LocationPickerPage(openFormOnSelect: true)),
                                   );
                                   if (context.mounted) {
@@ -432,8 +461,7 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: () async {
-                          await Navigator.push(
-                            context,
+                          await Navigator.of(context, rootNavigator: true).push(
                             MaterialPageRoute(
                               builder: (context) => AddAddressPage(existingAddress: address),
                             ),
@@ -521,150 +549,290 @@ class _MyAddressesPageState extends State<MyAddressesPage> {
     AddressProvider provider,
     LanguageProvider lang,
   ) {
+    IconData addrIcon = Icons.place_rounded;
+    if (address.type == 'home') addrIcon = Icons.home_rounded;
+    if (address.type == 'work') addrIcon = Icons.business_rounded;
+
+    final String locationLine = [
+      address.district,
+      address.city,
+      if (address.street.trim().isNotEmpty) address.street.trim(),
+    ].where((s) => s.trim().isNotEmpty).join(', ');
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
-        backgroundColor: Colors.white,
-        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFEBEB),
-                borderRadius: BorderRadius.circular(12),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 360),
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF2E1A47).withValues(alpha: 0.16),
+                blurRadius: 32,
+                offset: const Offset(0, 12),
               ),
-              child: const Icon(
-                Icons.delete_outline_rounded,
-                color: Color(0xFFE53935),
-                size: 24,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                lang.get('delete_address'),
-                style: const TextStyle(
-                  fontFamily: 'Nunito',
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18,
-                  color: Color(0xFF2E1A47),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Modern Circular Delete Badge (Purple)
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF7C3AED), Color(0xFF531ABF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF531ABF).withValues(alpha: 0.30),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.white,
+                    size: 34,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              address.title,
-              style: const TextStyle(
-                fontFamily: 'Nunito',
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-                color: Color(0xFF2E1A47),
+              const SizedBox(height: 18),
+
+              // Title
+              Text(
+                lang.get('delete_address'),
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 20,
+                  color: const Color(0xFF1E0A45),
+                  letterSpacing: -0.3,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              "${address.district}, ${address.city} • ${address.street}",
-              style: TextStyle(
-                fontFamily: 'Nunito',
-                fontSize: 13,
-                color: Colors.grey.shade600,
+              const SizedBox(height: 6),
+
+              // Confirmation Message
+              Text(
+                lang.get('delete_confirm'),
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF64748B),
+                  height: 1.4,
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              lang.get('delete_confirm'),
-              style: const TextStyle(
-                fontFamily: 'Nunito',
-                fontSize: 14,
-                color: Color(0xFF555555),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              lang.get('cancel'),
-              style: const TextStyle(
-                fontFamily: 'Nunito',
-                fontWeight: FontWeight.bold,
-                fontSize: 14,
-                color: Color(0xFF8E8E93),
-              ),
-            ),
-          ),
-          ElevatedButton.icon(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await provider.deleteAddress(address.id);
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Row(
-                      children: [
-                        const Icon(Icons.check_circle_outline, color: Color(0xFFFFD500), size: 20),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            "${address.title} - ${lang.get('delete')}",
-                            style: const TextStyle(
-                              fontFamily: 'Nunito',
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
+              const SizedBox(height: 16),
+
+              // Address Summary Pill Card
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8F6FC),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFEDE9FE), width: 1.2),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEDE9FE),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(addrIcon, color: const Color(0xFF531ABF), size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            address.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.nunito(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                              color: const Color(0xFF2E1A47),
                             ),
                           ),
+                          if (locationLine.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              locationLine,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.nunito(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF6B528B),
+                                height: 1.3,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              // Equal-width Modern Action Buttons
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: TextButton.styleFrom(
+                          backgroundColor: const Color(0xFFF1F5F9),
+                          foregroundColor: const Color(0xFF475569),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
                         ),
-                      ],
+                        child: Text(
+                          lang.get('cancel'),
+                          style: GoogleFonts.nunito(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
                     ),
-                    backgroundColor: const Color(0xFF2E1A47),
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    duration: const Duration(seconds: 2),
                   ),
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFE53935),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await provider.deleteAddress(address.id);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Row(
+                                  children: [
+                                    const Icon(Icons.check_circle_outline, color: Color(0xFFFFD500), size: 20),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        "${address.title} - ${lang.get('delete')}",
+                                        style: const TextStyle(
+                                          fontFamily: 'Nunito',
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                backgroundColor: const Color(0xFF2E1A47),
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFEDE9FE),
+                          foregroundColor: const Color(0xFF531ABF),
+                          elevation: 0,
+                          side: const BorderSide(color: Color(0xFFDDD6FE), width: 1.2),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                        ),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFF531ABF)),
+                        label: Text(
+                          lang.get('delete'),
+                          style: GoogleFonts.nunito(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 15,
+                            color: const Color(0xFF531ABF),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Colors.white),
-            label: Text(
-              lang.get('delete'),
-              style: const TextStyle(
-                fontFamily: 'Nunito',
-                fontWeight: FontWeight.w800,
-                fontSize: 14,
-              ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+Path _buildAddressWavePath(Size size) {
+  final path = Path();
+  path.lineTo(0, size.height - 26);
+  path.cubicTo(
+    size.width * 0.25,
+    size.height + 6,
+    size.width * 0.55,
+    size.height - 46,
+    size.width,
+    size.height - 16,
+  );
+  path.lineTo(size.width, 0);
+  path.close();
+  return path;
+}
+
+class _AddressHeroWaveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) => _buildAddressWavePath(size);
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _AddressHeroWaveLinePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final wavePath = Path()
+      ..moveTo(0, size.height - 26)
+      ..cubicTo(
+        size.width * 0.25,
+        size.height + 6,
+        size.width * 0.55,
+        size.height - 46,
+        size.width,
+        size.height - 16,
+      );
+
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.75)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawPath(wavePath, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

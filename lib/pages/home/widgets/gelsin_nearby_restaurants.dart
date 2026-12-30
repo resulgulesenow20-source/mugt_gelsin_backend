@@ -112,8 +112,7 @@ class GelsinNearbyRestaurants extends StatelessWidget {
       margin: const EdgeInsets.only(right: 10),
       child: GestureDetector(
         onTap: () {
-          Navigator.push(
-            context,
+          Navigator.of(context, rootNavigator: true).push(
             MaterialPageRoute(
               builder: (context) => RestaurantDetailPage(restaurant: res),
             ),
@@ -180,13 +179,15 @@ class GelsinNearbyRestaurants extends StatelessWidget {
                                   ),
                                   errorWidget: (_, __, ___) => _buildFallbackImage(),
                                 )
-                              : Image.asset(
-                                  res.imageUrl,
-                                  fit: BoxFit.cover,
-                                  cacheWidth: kIsWeb ? null : 400,
-                                  cacheHeight: kIsWeb ? null : 260,
-                                  errorBuilder: (_, __, ___) => _buildFallbackImage(),
-                                ),
+                              : res.imageUrl.trim().startsWith('assets/')
+                                  ? Image.asset(
+                                      res.imageUrl,
+                                      fit: BoxFit.cover,
+                                      cacheWidth: kIsWeb ? null : 400,
+                                      cacheHeight: kIsWeb ? null : 260,
+                                      errorBuilder: (_, __, ___) => _buildFallbackImage(),
+                                    )
+                                  : _buildFallbackImage(),
                     ),
                   ),
                   // Rating Pill (Top Right)

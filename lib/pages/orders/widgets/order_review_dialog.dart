@@ -6,6 +6,7 @@ import 'package:mugut_gelsin/providers/order_tracking_provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 
 import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/pages/orders/widgets/review_thanks_snackbar.dart';
 
 class OrderReviewDialog extends StatefulWidget {
   final OrderModel order;
@@ -37,24 +38,29 @@ class _OrderReviewDialogState extends State<OrderReviewDialog> {
     final userName = authProvider.userData?['name'] ?? langProvider.translate('user');
     
     final provider = context.read<OrderTrackingProvider>();
-    bool success = await provider.submitReview(
-      order: widget.order,
-      userId: userId,
-      userName: userName,
-      rating: _rating,
-      tasteRating: _rating,
-      speedRating: _rating,
-      serviceRating: _rating,
-      comment: _commentController.text.trim(),
-      tags: const [],
-    );
+    bool success = false;
+    try {
+      success = await provider.submitReview(
+        order: widget.order,
+        userId: userId,
+        userName: userName,
+        rating: _rating,
+        tasteRating: _rating,
+        speedRating: _rating,
+        serviceRating: _rating,
+        comment: _commentController.text.trim(),
+        tags: const [],
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
 
-    setState(() => _isLoading = false);
+    if (!mounted) return;
 
     if (success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("${langProvider.translate('review_thanks')} 🎉")),
-      );
+      showReviewThanksSnackBar(context, langProvider.translate('review_thanks'));
       Navigator.pop(context); // Close the dialog
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

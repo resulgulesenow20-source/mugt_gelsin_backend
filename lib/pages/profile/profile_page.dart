@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/pages/profile/my_addresses_page.dart';
 import 'package:mugut_gelsin/pages/profile/help_support_page.dart';
+import 'package:mugut_gelsin/pages/profile/privacy_policy_page.dart';
 import 'package:mugut_gelsin/pages/profile/terms_page.dart';
 import 'package:mugut_gelsin/pages/profile/edit_profile_page.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
@@ -12,6 +13,7 @@ import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:mugut_gelsin/providers/notification_provider.dart';
 import 'package:mugut_gelsin/pages/home/notifications_page.dart';
 import 'package:mugut_gelsin/pages/auth/login_page.dart';
+import 'package:mugut_gelsin/services/store_review_service.dart';
 import 'payment_methods_page.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -19,15 +21,6 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Color(0xFF531ABF),
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.white,
-        systemNavigationBarIconBrightness: Brightness.dark,
-      ),
-    );
     final authProvider = context.watch<app_auth.AuthProvider>();
     final langProvider = context.watch<LanguageProvider>();
     final notifProvider = context.watch<NotificationProvider>();
@@ -58,15 +51,15 @@ class ProfilePage extends StatelessWidget {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
-        statusBarColor: Color(0xFF531ABF),
+        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.white,
+        systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
-        systemNavigationBarDividerColor: Colors.white,
+        systemNavigationBarDividerColor: Colors.transparent,
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFF531ABF),
+        backgroundColor: Colors.white,
         body: Column(
           children: [
             // 1. Üst Orijinal Gelsin Mor Başlık Alanı (Düz Tek Renk)
@@ -274,7 +267,9 @@ class ProfilePage extends StatelessWidget {
                       iconColor: const Color(0xFF5D24C6),
                       title: isRu ? "Мои адреса" : (langProvider.selectedLang == 'TR' ? "Adreslerim" : "Salgylarym"),
                       onTap: () {
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => const MyAddressesPage()));
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute(builder: (_) => const MyAddressesPage()),
+                        );
                       },
                     ),
 
@@ -319,6 +314,19 @@ class ProfilePage extends StatelessWidget {
                       },
                     ),
 
+                    // 6b. Uygulamayı Değerlendir (Google Play / App Store)
+                    _buildModernMenuItem(
+                      icon: Icons.star_rate_rounded,
+                      iconColor: const Color(0xFFF59E0B),
+                      title: isRu
+                          ? "Оценить приложение"
+                          : (langProvider.selectedLang == 'TR' ? "Uygulamayı Değerlendir" : "Goşundyny bahalandyr"),
+                      badgeText: "⭐ 5",
+                      onTap: () {
+                        StoreReviewService.openStoreListing();
+                      },
+                    ),
+
                     // 7. Şertnamalar we Düzgünler
                     _buildModernMenuItem(
                       icon: Icons.policy_outlined,
@@ -326,6 +334,18 @@ class ProfilePage extends StatelessWidget {
                       title: isRu ? "Условия и правила" : (langProvider.selectedLang == 'TR' ? "Şartnameler ve Kurallar" : "Şertnamalar we Düzgünler"),
                       onTap: () {
                         _showSettingsBottomSheet(context, langProvider);
+                      },
+                    ),
+
+                    // 8. Gizlinlik Syýasaty / Privacy Policy (Google Play & App Store gereksinimi)
+                    _buildModernMenuItem(
+                      icon: Icons.privacy_tip_outlined,
+                      iconColor: const Color(0xFF5D24C6),
+                      title: isRu
+                          ? "Политика конфиденциальности"
+                          : (langProvider.selectedLang == 'TR' ? "Gizlilik Politikası" : "Gizlinlik Syýasaty"),
+                      onTap: () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacyPolicyPage()));
                       },
                     ),
 
@@ -343,14 +363,24 @@ class ProfilePage extends StatelessWidget {
                     ),
 
                     // Çıkış Yap / Giriş Yap Butonu
-                    if (isLoggedIn)
+                    if (isLoggedIn) ...[
                       _buildModernMenuItem(
                         icon: Icons.logout_rounded,
                         iconColor: const Color(0xFFDC2626),
                         title: isRu ? "Выйти" : (langProvider.selectedLang == 'TR' ? "Çıkış Yap" : "Hasapdan çyk"),
                         isDestructive: true,
                         onTap: () => _showLogoutDialog(context, langProvider),
-                      )
+                      ),
+                      _buildModernMenuItem(
+                        icon: Icons.delete_forever_outlined,
+                        iconColor: const Color(0xFFDC2626),
+                        title: isRu
+                            ? "Удалить аккаунт"
+                            : (langProvider.selectedLang == 'TR' ? "Hesabı Sil" : "Hasaby poz"),
+                        isDestructive: true,
+                        onTap: () => _showDeleteAccountDialog(context, langProvider),
+                      ),
+                    ]
                     else
                       _buildModernMenuItem(
                         icon: Icons.person_add_rounded,
@@ -485,6 +515,20 @@ class ProfilePage extends StatelessWidget {
                 },
               ),
               ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined, color: Color(0xFF5D24C6)),
+                title: Text(
+                  lang.selectedLang == 'RU'
+                      ? "Политика конфиденциальности"
+                      : (lang.selectedLang == 'TR' ? "Gizlilik Politikası" : "Gizlinlik Syýasaty"),
+                  style: GoogleFonts.nunito(fontWeight: FontWeight.w600),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacyPolicyPage()));
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.credit_card_outlined, color: Color(0xFF5D24C6)),
                 title: Text(lang.translate('payment_methods'), style: GoogleFonts.nunito(fontWeight: FontWeight.w600)),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -502,6 +546,10 @@ class ProfilePage extends StatelessWidget {
 
   // Cüzdan / Gazanç Detay Sayfası
   void _showEarningsDetailSheet(BuildContext context, LanguageProvider lang, double balance) {
+    showWalletSheet(context, lang, balance);
+  }
+
+  static void showWalletSheet(BuildContext context, LanguageProvider lang, double balance) {
     final isRu = lang.selectedLang == 'RU';
     showModalBottomSheet(
       context: context,
@@ -820,139 +868,216 @@ class ProfilePage extends StatelessWidget {
 
   // Çıkış Onayı (Görsel 4 - Poz Penceresi Tasarımı ile Birebir)
   void _showLogoutDialog(BuildContext context, LanguageProvider langProvider) {
+    _showAccountActionDialog(
+      context: context,
+      icon: Icons.logout_rounded,
+      title: langProvider.translate('logout_confirm_title'),
+      description: langProvider.translate('logout_confirm_desc'),
+      cancelLabel: langProvider.translate('cancel'),
+      confirmLabel: langProvider.translate('logout'),
+      onConfirm: () async {
+        await context.read<app_auth.AuthProvider>().signOut();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                langProvider.selectedLang == 'RU'
+                    ? "Вы успешно вышли из аккаунта"
+                    : (langProvider.selectedLang == 'TR' ? "Hesaptan çıkış yapıldı" : "Hasapdan üstünlikli çykyldy"),
+                style: GoogleFonts.nunito(fontWeight: FontWeight.bold),
+              ),
+              backgroundColor: const Color(0xFF531ABF),
+              duration: const Duration(seconds: 2),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      },
+    );
+  }
+
+  void _showDeleteAccountDialog(BuildContext context, LanguageProvider langProvider) {
+    final bool isRu = langProvider.selectedLang == 'RU';
+    final bool isTr = langProvider.selectedLang == 'TR';
+    _showAccountActionDialog(
+      context: context,
+      icon: Icons.delete_forever_rounded,
+      title: isRu ? "Удалить аккаунт?" : (isTr ? "Hesabı Sil?" : "Hasaby pozmak isleýärsiňizmi?"),
+      description: isRu
+          ? "Ваш аккаунт и все данные профиля будут удалены без возможности восстановления."
+          : (isTr
+              ? "Hesabınız ve profil verileriniz kalıcı olarak silinecektir. Bu işlem geri alınamaz."
+              : "Hasabyňyz we profil maglumatlaryňyz hemişelik pozular. Bu amaly yzyna gaýtaryp bolmaz."),
+      cancelLabel: langProvider.translate('cancel'),
+      confirmLabel: isRu ? "Удалить" : (isTr ? "Hesabı Sil" : "Poz"),
+      onConfirm: () async {
+        try {
+          await context.read<app_auth.AuthProvider>().deleteAccount();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  isRu
+                      ? "Аккаунт успешно удалён"
+                      : (isTr ? "Hesabınız kalıcı olarak silindi" : "Hasabyňyz üstünlikli pozuldy"),
+                  style: GoogleFonts.nunito(fontWeight: FontWeight.bold),
+                ),
+                backgroundColor: const Color(0xFF531ABF),
+                duration: const Duration(seconds: 2),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(e.toString(), style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
+                backgroundColor: const Color(0xFFDC2626),
+                duration: const Duration(seconds: 4),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        }
+      },
+    );
+  }
+
+  /// Hesap çıkış ve kalıcı hesap silme onay penceresi
+  void _showAccountActionDialog({
+    required BuildContext context,
+    required IconData icon,
+    required String title,
+    required String description,
+    required String cancelLabel,
+    required String confirmLabel,
+    required Future<void> Function() onConfirm,
+  }) {
     showDialog(
       context: context,
-      barrierColor: Colors.transparent, // Kararma yapmaması için tamamen şeffaf
+      barrierColor: Colors.transparent,
       builder: (ctx) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
-                  blurRadius: 24,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Çıkış İkonu (Açık kırmızı yuvarlak içinde)
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFEE2E2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.logout_rounded,
-                    color: Color(0xFFDC2626),
-                    size: 34,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Başlık
-                Text(
-                  langProvider.translate('logout_confirm_title'),
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.nunito(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    color: const Color(0xFF0F172A),
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Açıklama Metni
-                Text(
-                  langProvider.translate('logout_confirm_desc'),
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.nunito(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF334155),
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Butonlar (Bes et: Beyaz, Hasapdan çyk: Kırmızı)
-                Row(
-                  children: [
-                    // Bes et (İptal) Butonu (Görsel 4 tarzı)
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          elevation: 0,
-                        ),
-                        child: Text(
-                          langProvider.translate('cancel'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: const Color(0xFF475569),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-
-                    // Hasapdan çyk (Onay) Butonu (Görsel 4 tarzı)
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          await context.read<app_auth.AuthProvider>().signOut();
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  langProvider.selectedLang == 'RU'
-                                      ? "Вы успешно вышли из аккаунта"
-                                      : (langProvider.selectedLang == 'TR' ? "Hesaptan çıkış yapıldı" : "Hasapdan üstünlikli çykyldy"),
-                                  style: GoogleFonts.nunito(fontWeight: FontWeight.bold),
-                                ),
-                                backgroundColor: const Color(0xFF531ABF),
-                                duration: const Duration(seconds: 2),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          elevation: 0,
-                          backgroundColor: const Color(0xFFDC2626),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        child: Text(
-                          langProvider.translate('logout'),
-                          style: GoogleFonts.nunito(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
+        bool isProcessing = false;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.15),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFEE2E2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        icon,
+                        color: const Color(0xFFDC2626),
+                        size: 34,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.nunito(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFF0F172A),
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      description,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.nunito(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF334155),
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: isProcessing ? null : () => Navigator.pop(ctx),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              elevation: 0,
+                            ),
+                            child: Text(
+                              cancelLabel,
+                              style: GoogleFonts.nunito(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF475569),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: isProcessing
+                                ? null
+                                : () async {
+                                    setDialogState(() => isProcessing = true);
+                                    await onConfirm();
+                                    if (ctx.mounted) {
+                                      Navigator.pop(ctx);
+                                    }
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              elevation: 0,
+                              backgroundColor: const Color(0xFFDC2626),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            child: isProcessing
+                                ? const SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                                  )
+                                : Text(
+                                    confirmLabel,
+                                    style: GoogleFonts.nunito(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );

@@ -6,6 +6,8 @@ import 'package:mugut_gelsin/models/order_model.dart';
 import 'package:mugut_gelsin/providers/order_tracking_provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:mugut_gelsin/providers/language_provider.dart';
+import 'package:mugut_gelsin/services/api_service.dart';
+import 'package:mugut_gelsin/pages/orders/widgets/review_thanks_snackbar.dart';
 
 class PremiumReviewDialog extends StatefulWidget {
   final OrderModel order;
@@ -26,31 +28,180 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
   bool _isFavorite = false;
   bool _isLoading = false;
 
-  double _shopRating = 4.8;
-  int _shopReviewCount = 2812;
-  int _shopCommentCount = 675;
+  double _shopRating = 0.0;
+  double _serviceAvgRating = 0.0;
+  double _tasteAvgRating = 0.0;
+  double _speedAvgRating = 0.0;
+  int _shopReviewCount = 0;
+  int _shopCommentCount = 0;
 
   @override
   void initState() {
     super.initState();
+    _seedFromCache();
     _fetchShopData();
   }
 
-  void _fetchShopData() async {
-    try {
-      final doc = await FirebaseFirestore.instance
-          .collection('Dukkanlar')
-          .doc(widget.order.shopId)
-          .get();
-      if (doc.exists && mounted) {
-        final data = doc.data();
-        if (data != null) {
-          setState(() {
-            _shopRating = (data['rating'] as num?)?.toDouble() ?? 4.8;
-            _shopReviewCount = (data['reviewCount'] as num?)?.toInt() ?? 2812;
-            _shopCommentCount = (data['commentCount'] as num?)?.toInt() ?? (_shopReviewCount ~/ 4);
-          });
+  void _seedFromCache() {
+    final cached = ApiService.cachedRestaurants;
+    if (cached == null || cached.isEmpty) return;
+    final targetId = widget.order.shopId.trim().toLowerCase();
+    for (final r in cached) {
+      final matches = r.id.trim().toLowerCase() == targetId ||
+          (r.docId ?? '').trim().toLowerCase() == targetId ||
+          (r.mugutId ?? '').trim().toLowerCase() == targetId ||
+          (r.phone ?? '').trim().toLowerCase() == targetId;
+      if (matches) {
+        final parsed = double.tryParse(r.rating.trim()) ?? 0.0;
+        if (r.reviewCount > 0 && parsed > 0) {
+          _shopRating = parsed;
+          _serviceAvgRating = parsed;
+          _tasteAvgRating = parsed;
+          _speedAvgRating = parsed;
+          _shopReviewCount = r.reviewCount;
         }
+        break;
+      }
+    }
+  }
+
+  Future<void> _fetchShopData() async {
+    final shopId = widget.order.shopId.trim();
+    if (shopId.isEmpty) return;
+
+    final firestore = FirebaseFirestore.instance;
+    final Set<String> relatedIds = {shopId};
+
+    // Add cached IDs (docId, mugutId, phone) for reliable review lookup
+    final cached = ApiService.cachedRestaurants;
+    if (cached != null) {
+      final targetLower = shopId.toLowerCase();
+      for (final r in cached) {
+        if (r.id.trim().toLowerCase() == targetLower ||
+            (r.docId ?? '').trim().toLowerCase() == targetLower ||
+            (r.mugutId ?? '').trim().toLowerCase() == targetLower ||
+            (r.phone ?? '').trim().toLowerCase() == targetLower) {
+          for (final v in [r.id, r.docId ?? '', r.mugutId ?? '', r.phone ?? '']) {
+            if (v.trim().isNotEmpty) relatedIds.add(v.trim());
+          }
+          break;
+        }
+      }
+    }
+
+    double fallbackRating = 0.0;
+    int fallbackCount = 0;
+
+    try {
+      final dukkanCol = firestore.collection('Dukkanlar');
+      final results = await Future.wait([
+        dukkanCol.doc(shopId).get(),
+        dukkanCol.where('mugut_id', isEqualTo: shopId).get(),
+        dukkanCol.where('id', isEqualTo: shopId).get(),
+        dukkanCol.where('phone', isEqualTo: shopId).get(),
+      ]);
+
+      void readShopDoc(DocumentSnapshot<Map<String, dynamic>> snap) {
+        if (!snap.exists) return;
+        final data = snap.data();
+        if (data == null || data['deleted'] == true) return;
+        relatedIds.add(snap.id);
+        for (final k in ['mugut_id', 'id', 'phone']) {
+          final v = data[k]?.toString().trim() ?? '';
+          if (v.isNotEmpty) relatedIds.add(v);
+        }
+        final r = double.tryParse(data['rating']?.toString() ?? '') ?? 0.0;
+        final c = (data['reviewCount'] as num?)?.toInt() ?? 0;
+        if (c > fallbackCount || (c == fallbackCount && r > fallbackRating)) {
+          fallbackCount = c;
+          fallbackRating = r;
+        }
+      }
+
+      readShopDoc(results[0] as DocumentSnapshot<Map<String, dynamic>>);
+      for (int i = 1; i < results.length; i++) {
+        final qs = results[i] as QuerySnapshot<Map<String, dynamic>>;
+        for (final d in qs.docs) {
+          readShopDoc(d);
+        }
+      }
+    } catch (_) {}
+
+    try {
+      final idList = relatedIds.where((e) => e.isNotEmpty).take(9).toList();
+      if (idList.isEmpty) return;
+
+      final revSnap = await firestore
+          .collection('Yorumlar')
+          .where(
+            Filter.or(
+              Filter('shopId', whereIn: idList),
+              Filter('shop_id', whereIn: idList),
+              Filter('restaurantId', whereIn: idList),
+            ),
+          )
+          .get();
+
+      double ratingSum = 0.0;
+      int ratingCnt = 0;
+      double serviceSum = 0.0;
+      int serviceCnt = 0;
+      double tasteSum = 0.0;
+      int tasteCnt = 0;
+      double speedSum = 0.0;
+      int speedCnt = 0;
+      int commentCnt = 0;
+
+      for (final doc in revSnap.docs) {
+        final d = doc.data();
+        final r = double.tryParse(d['rating']?.toString() ?? '') ?? 0.0;
+        final sr = double.tryParse(d['serviceRating']?.toString() ?? '') ?? 0.0;
+        final tr = double.tryParse(d['tasteRating']?.toString() ?? '') ?? 0.0;
+        final sp = double.tryParse(d['speedRating']?.toString() ?? '') ?? 0.0;
+        final comment = d['comment']?.toString().trim() ?? '';
+
+        if (r > 0) {
+          ratingSum += r;
+          ratingCnt++;
+        }
+        if (sr > 0) {
+          serviceSum += sr;
+          serviceCnt++;
+        }
+        if (tr > 0) {
+          tasteSum += tr;
+          tasteCnt++;
+        }
+        if (sp > 0) {
+          speedSum += sp;
+          speedCnt++;
+        }
+        if (comment.isNotEmpty) {
+          commentCnt++;
+        }
+      }
+
+      if (!mounted) return;
+
+      if (revSnap.docs.isNotEmpty) {
+        final overall = ratingCnt > 0 ? (ratingSum / ratingCnt) : 0.0;
+        setState(() {
+          _shopReviewCount = ratingCnt > 0 ? ratingCnt : revSnap.docs.length;
+          _shopCommentCount = commentCnt;
+          _shopRating = overall;
+          _serviceAvgRating = serviceCnt > 0 ? (serviceSum / serviceCnt) : overall;
+          _tasteAvgRating = tasteCnt > 0 ? (tasteSum / tasteCnt) : overall;
+          _speedAvgRating = speedCnt > 0 ? (speedSum / speedCnt) : overall;
+        });
+      } else {
+        setState(() {
+          _shopReviewCount = fallbackCount;
+          _shopCommentCount = 0;
+          _shopRating = fallbackCount > 0 ? fallbackRating : 0.0;
+          _serviceAvgRating = fallbackCount > 0 ? fallbackRating : 0.0;
+          _tasteAvgRating = fallbackCount > 0 ? fallbackRating : 0.0;
+          _speedAvgRating = fallbackCount > 0 ? fallbackRating : 0.0;
+        });
       }
     } catch (_) {}
   }
@@ -87,7 +238,9 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
     setState(() => _isLoading = true);
 
     final authProvider = context.read<app_auth.AuthProvider>();
-    final userId = authProvider.user?.uid ?? "unknown";
+    final userId = (authProvider.userId?.trim().isNotEmpty == true)
+        ? authProvider.userId!.trim()
+        : (authProvider.user?.uid ?? "unknown");
     final userName = authProvider.userData?['name'] ?? (isRu ? "Пользователь" : "Ulanyjy");
 
     // Seçilen puanların ortalamasını genel rating olarak hesapla
@@ -107,31 +260,33 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
     });
 
     final provider = context.read<OrderTrackingProvider>();
-    bool success = await provider.submitReview(
-      order: widget.order,
-      userId: userId,
-      userName: userName,
-      rating: double.parse(overallRating.toStringAsFixed(1)),
-      tasteRating: _tasteRating > 0 ? _tasteRating : overallRating,
-      speedRating: _speedRating > 0 ? _speedRating : overallRating,
-      serviceRating: _serviceRating > 0 ? _serviceRating : overallRating,
-      comment: _commentController.text.trim(),
-      tags: tags,
-    );
+    bool success = false;
+    try {
+      success = await provider.submitReview(
+        order: widget.order,
+        userId: userId,
+        userName: userName,
+        rating: double.parse(overallRating.toStringAsFixed(1)),
+        tasteRating: _tasteRating > 0 ? _tasteRating : overallRating,
+        speedRating: _speedRating > 0 ? _speedRating : overallRating,
+        serviceRating: _serviceRating > 0 ? _serviceRating : overallRating,
+        comment: _commentController.text.trim(),
+        tags: tags,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
 
-    setState(() => _isLoading = false);
+    if (!mounted) return;
 
     if (success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isRu ? "Спасибо за ваш отзыв! 🎉" : (isTr ? "Değerlendirmeniz için teşekkürler! 🎉" : "Bahalandyrmaňyz üçin sag boluň! 🎉"),
-            style: GoogleFonts.nunito(fontWeight: FontWeight.w700),
-          ),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          backgroundColor: const Color(0xFF10B981),
-        ),
+      showReviewThanksSnackBar(
+        context,
+        isRu
+            ? "Спасибо за ваш отзыв!"
+            : (isTr ? "Değerlendirmeniz için teşekkürler!" : "Bahalandyrmaňyz üçin sag boluň!"),
       );
       Navigator.pop(context);
     } else if (mounted) {
@@ -167,13 +322,7 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
             decoration: BoxDecoration(
               color: const Color(0xFFF8F9FA),
               borderRadius: BorderRadius.circular(22),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: 25,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+              border: Border.all(color: const Color(0xFFDDD6FE), width: 1.2),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(22),
@@ -388,11 +537,11 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
               Expanded(
                 child: Column(
                   children: [
-                    _buildMiniRatingRow(isRu ? "Сервис:" : (isTr ? "Servis:" : "Hyzmat:"), 3.6),
+                    _buildMiniRatingRow(isRu ? "Сервис:" : (isTr ? "Servis:" : "Hyzmat:"), _serviceAvgRating),
                     const SizedBox(height: 3),
-                    _buildMiniRatingRow(isRu ? "Вкус:" : (isTr ? "Lezzet:" : "Tagam:"), 3.7),
+                    _buildMiniRatingRow(isRu ? "Вкус:" : (isTr ? "Lezzet:" : "Tagam:"), _tasteAvgRating),
                     const SizedBox(height: 3),
-                    _buildMiniRatingRow(isRu ? "Доставка:" : (isTr ? "Teslimat:" : "Eltip bermek:"), 4.4),
+                    _buildMiniRatingRow(isRu ? "Доставка:" : (isTr ? "Teslimat:" : "Eltip bermek:"), _speedAvgRating),
                   ],
                 ),
               ),
@@ -633,43 +782,46 @@ class _PremiumReviewDialogState extends State<PremiumReviewDialog> {
           ),
           const SizedBox(height: 10),
 
-          // Gri Giriş Alanı (Görsel 2 ile birebir)
-          Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 0.8),
+          // Gri Giriş Alanı (Odaklanınca dış çerçeve mor yanar, içeride kayma olmaz)
+          TextField(
+            controller: _commentController,
+            maxLines: 3,
+            maxLength: 500,
+            scrollPadding: const EdgeInsets.only(bottom: 36),
+            style: GoogleFonts.nunito(
+              fontSize: 13.5,
+              color: const Color(0xFF1E293B),
+              fontWeight: FontWeight.w500,
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: TextField(
-              controller: _commentController,
-              maxLines: 3,
-              maxLength: 500,
-              style: GoogleFonts.nunito(
-                fontSize: 13.5,
-                color: const Color(0xFF1E293B),
-                fontWeight: FontWeight.w500,
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              hintText: isRu
+                  ? "Напишите ваш отзыв о заказе здесь..."
+                  : (isTr
+                      ? "Siparişinizle ilgili yorumunuzu buraya yazabilirsiniz"
+                      : "Sargydyňyz barada pikiriňizi bu ýere ýazyp bilersiňiz..."),
+              hintStyle: GoogleFonts.nunito(
+                fontSize: 13,
+                color: const Color(0xFF94A3B8),
+                fontStyle: FontStyle.italic,
+                fontWeight: FontWeight.w400,
               ),
-              decoration: InputDecoration(
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-                hintText: isRu
-                    ? "Напишите ваш отзыв о заказе здесь..."
-                    : (isTr
-                        ? "Siparişinizle ilgili yorumunuzu buraya yazabilirsiniz"
-                        : "Sargydyňyz barada pikiriňizi bu ýere ýazyp bilersiňiz..."),
-                hintStyle: GoogleFonts.nunito(
-                  fontSize: 13,
-                  color: const Color(0xFF94A3B8),
-                  fontStyle: FontStyle.italic,
-                  fontWeight: FontWeight.w400,
-                ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                filled: false,
-                counterText: "",
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0), width: 0.8),
               ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0), width: 0.8),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFF5D3EBC), width: 1.5),
+              ),
+              counterText: "",
             ),
           ),
         ],

@@ -89,7 +89,8 @@ class RegionFilterHelper {
     final normDistrict = currentDistrict != null ? normalize(currentDistrict) : '';
 
     // GPS koordinatları yoksa şehir/etrap merkezini alarak hatalı mesafe hesaplarını önle
-    if (userLat == null || userLng == null) {
+    final bool isApproximateLocation = userLat == null || userLng == null;
+    if (isApproximateLocation) {
       final fallbackCoords = DistanceHelper.getCityCoordinates(normDistrict.isNotEmpty ? normDistrict : normRegion);
       userLat = fallbackCoords.$1;
       userLng = fallbackCoords.$2;
@@ -113,6 +114,7 @@ class RegionFilterHelper {
         userLng: userLng,
         userRegion: currentRegion,
         userDistrict: currentDistrict,
+        isApproximateLocation: isApproximateLocation,
       );
     }).toList();
 

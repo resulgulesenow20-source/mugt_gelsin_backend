@@ -26,16 +26,20 @@ class RegionProvider with ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final savedRegion = prefs.getString('selectedGuestRegion');
       final savedDistrict = prefs.getString('selectedGuestDistrict');
+      final isExplicit = prefs.getBool('guest_region_explicit_v2') ?? false;
 
-      // ✅ Varsayılan her zaman Balkan / Balkanabat olsun (Aşgabat kalıntısı varsa temizle)
-      if (savedRegion == null || savedRegion.isEmpty || savedRegion == 'Aşgabat' || savedRegion == 'Aşkabat') {
+      // İlk açılışta veya eski Aşgabat varsayılanından kalan kayıtlarda Balkan / Balkanabat seçilsin;
+      // ancak kullanıcı Aşgabat (veya başka bir il) seçtiyse bu tercih korunsun.
+      if (savedRegion == null ||
+          savedRegion.isEmpty ||
+          (!isExplicit && (savedRegion == 'Aşgabat' || savedRegion == 'Aşkabat'))) {
         _selectedGuestRegion = 'Balkan';
         _selectedGuestDistrict = 'Balkanabat';
         await prefs.setString('selectedGuestRegion', 'Balkan');
         await prefs.setString('selectedGuestDistrict', 'Balkanabat');
       } else {
         _selectedGuestRegion = savedRegion;
-        _selectedGuestDistrict = savedDistrict ?? 'Balkanabat';
+        _selectedGuestDistrict = (savedDistrict != null && savedDistrict.isNotEmpty) ? savedDistrict : null;
       }
       _isInitialized = true;
       notifyListeners();
@@ -51,6 +55,7 @@ class RegionProvider with ChangeNotifier {
   Future<void> setGuestRegion(String region, {String? district}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('guest_region_explicit_v2', true);
       await prefs.setString('selectedGuestRegion', region);
       if (district != null && district.isNotEmpty) {
         await prefs.setString('selectedGuestDistrict', district);

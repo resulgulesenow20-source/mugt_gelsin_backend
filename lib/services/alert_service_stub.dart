@@ -5,6 +5,8 @@ class AlertServicePlatform {
 
   static void playChime() {}
 
+  static void playReviewReplyChime() {}
+
   static Future<String> requestNotificationPermission() async {
     return 'unsupported';
   }
@@ -22,4 +24,8 @@ class AlertServicePlatform {
   static void unlockAudio() {}
 
   static void requestWakeLock() {}
+
+  static int getSplashRemainingMs() => 0;
+
+  static void finishWebSplash() {}
 }

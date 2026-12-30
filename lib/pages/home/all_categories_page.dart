@@ -6,6 +6,7 @@ import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/models/top_category_model.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:mugut_gelsin/pages/home/category_restaurants_page.dart';
+import 'package:mugut_gelsin/pages/home/widgets/category_list.dart';
 import 'package:provider/provider.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 
@@ -93,13 +94,31 @@ class AllCategoriesPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 1. Food Image
+                          // 1. Food Image with subtle soft pastel radial halo
                           Expanded(
-                            child: Center(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
-                                child: _buildCategoryImage(cat),
-                              ),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Container(
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: RadialGradient(
+                                      colors: [
+                                        CategoryList.pastelHaloForIndex(index),
+                                        CategoryList.pastelHaloForIndex(index).withValues(alpha: 0.4),
+                                        Colors.white.withValues(alpha: 0.0),
+                                      ],
+                                      stops: const [0.0, 0.7, 1.0],
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 2),
+                                  child: _buildCategoryImage(cat),
+                                ),
+                              ],
                             ),
                           ),
 
@@ -134,26 +153,15 @@ class AllCategoriesPage extends StatelessWidget {
   }
 
   Widget _buildCategoryImage(TopCategory cat) {
-    String? localFallback;
-    final lower = cat.targetCategory.toLowerCase();
-    if (lower.contains('burger')) {
-      localFallback = 'assets/images/categories/cat_burger_white.jpg';
-    } else if (lower.contains('doner') || lower.contains('döner')) {
-      localFallback = 'assets/images/categories/cat_doner_white.jpg';
-    } else if (lower.contains('pizza')) {
-      localFallback = 'assets/images/categories/cat_pizza_white.jpg';
-    } else if (lower.contains('tatli') || lower.contains('süýji') || lower.contains('suyji')) {
-      localFallback = 'assets/images/categories/cat_dessert_white.jpg';
-    } else if (lower.contains('salat')) {
-      localFallback = 'assets/images/categories/cat_salad_white.jpg';
-    } else if (lower.contains('icgi') || lower.contains('içgi') || lower.contains('icecek') || lower.contains('içecek')) {
-      localFallback = 'assets/images/categories/cat_drink_white.jpg';
-    }
+    final String? localCutout = CategoryList.getLocalAssetForCategory(
+      cat.targetCategory.isNotEmpty ? cat.targetCategory : cat.title,
+    );
 
-    if (localFallback != null) {
+    if (localCutout != null) {
       return Image.asset(
-        localFallback,
+        localCutout,
         fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
         errorBuilder: (context, error, stackTrace) => _buildNetworkImage(cat.imageUrl),
       );
     }

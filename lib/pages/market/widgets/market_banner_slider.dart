@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
 
 class MarketPromoItem {
@@ -59,109 +58,102 @@ class MarketBannerSlider extends StatefulWidget {
 
 class _MarketBannerSliderState extends State<MarketBannerSlider> {
   static const List<MarketPromoItem> _defaultItems = [
-    // 1. Täze Miwe & Gök Önüm
     MarketPromoItem(
-      id: 'fruits',
-      badgeTextTm: '🍎 TÄZE & TEBIGY',
-      badgeTextRu: '🍎 СВЕЖИЕ ОВОЩИ И ФРУКТЫ',
-      badgeBgColor: Color(0xFFFFD500),
-      badgeTextColor: Color(0xFF064E3B),
-      titleTm: 'Täze Mip-Miwe we\nGök Önümler!',
-      titleRu: 'Свежие фрукты\nи овощи каждый день!',
-      subtitleTm: 'Witaminli, ter we şireli önümler gapyňyzda',
-      subtitleRu: 'Сочные, витаминные продукты прямо к столу',
-      pillTextTm: '15-20 MINUTDA',
-      pillTextRu: 'ЗА 15-20 МИНУТ',
-      pillIcon: Icons.bolt_rounded,
-      gradientColors: [Color(0xFF064E3B), Color(0xFF047857), Color(0xFF0D9488)],
-      imageAsset: 'assets/images/clean_ill_market.png',
-      categoryId: 'Miwe & Gök önüm',
-    ),
-    // 2. Süýt & Ertirlik
-    MarketPromoItem(
-      id: 'dairy',
-      badgeTextTm: '🥛 ERTIRLIK WE SÜÝT',
-      badgeTextRu: '🥛 МОЛОЧКА И ЗАВТРАК',
-      badgeBgColor: Color(0xFFFFD500),
-      badgeTextColor: Color(0xFF1E3A8A),
-      titleTm: 'Süýt, Peýnir we\nLezzetli Ertirlik!',
-      titleRu: 'Молоко, сыры и\nвкусный завтрак!',
-      subtitleTm: 'Saryýag, gaýmak, ýumurtga we ter çörekler',
-      subtitleRu: 'Творог, свежее масло, сыр и свежая выпечка',
-      pillTextTm: 'HER GÜN TER',
-      pillTextRu: 'ВСЕГДА СВЕЖЕЕ',
-      pillIcon: Icons.eco_rounded,
-      gradientColors: [Color(0xFF1E3A8A), Color(0xFF2563EB), Color(0xFF0284C7)],
-      imageAsset: 'assets/images/banners/banner_7_market_ertirlik.jpg',
-      categoryId: 'Süýt & Ertirlik',
-    ),
-    // 3. Gelsin Express Market
-    MarketPromoItem(
-      id: 'express',
-      badgeTextTm: '⚡ GELSIN EXPRESS',
-      badgeTextRu: '⚡ GELSIN ЭКСПРЕСС',
+      id: 'market_promo_1',
+      badgeTextTm: '',
+      badgeTextRu: '',
       badgeBgColor: Color(0xFFFFD500),
       badgeTextColor: Color(0xFF2B0F6B),
-      titleTm: 'Market Harytlary\n15-20 Minutda!',
-      titleRu: 'Любые продукты\nза 15-20 минут!',
-      subtitleTm: 'Azyk harytlary çalt we gapyňyza çenli eltilýär',
-      subtitleRu: 'Быстрая доставка покупок прямо до вашей двери',
-      pillTextTm: '7/24 HYZMATDA',
-      pillTextRu: 'РАБОТАЕМ 7/24',
-      pillIcon: Icons.delivery_dining_rounded,
-      gradientColors: [Color(0xFF2B0F6B), Color(0xFF4C1D95), Color(0xFF6D28D9)],
-      imageAsset: 'assets/images/banners/banner_1_gelsin_market.jpg',
-      categoryId: 'all',
+      titleTm: '',
+      titleRu: '',
+      subtitleTm: '',
+      subtitleRu: '',
+      pillTextTm: '',
+      pillTextRu: '',
+      pillIcon: Icons.local_grocery_store_rounded,
+      gradientColors: [Color(0xFF3A0D96), Color(0xFF531ABF), Color(0xFF6D28D9)],
+      imageAsset: 'assets/images/promo_market_01.png',
+      categoryId: 'Miwe & Gök önüm',
     ),
-    // 4. Sowuk Içgiler & Süýjülikler
     MarketPromoItem(
-      id: 'snacks',
-      badgeTextTm: '🥤 SOWUK IÇGI WE SÜÝJÜLIK',
-      badgeTextRu: '🥤 НАПИТКИ И СНЕКИ',
+      id: 'market_promo_2',
+      badgeTextTm: '',
+      badgeTextRu: '',
       badgeBgColor: Color(0xFFFFD500),
-      badgeTextColor: Color(0xFF831843),
-      titleTm: 'Salkyn Içgiler we\nLezzetli Süýjülikler!',
-      titleRu: 'Освежающие напитки\nи сладости к фильму!',
-      subtitleTm: 'Kola, şireler, şokoladlar, çipsi we doňdurma',
-      subtitleRu: 'Пепси, соки, шоколад, снеки и мороженое',
-      pillTextTm: 'ARZAN BAHALAR',
-      pillTextRu: 'ВЫГОДНЫЕ ЦЕНЫ',
-      pillIcon: Icons.local_fire_department_rounded,
-      gradientColors: [Color(0xFF831843), Color(0xFF9D174D), Color(0xFFBE185D)],
-      imageAsset: 'assets/images/banners/banner_4_buzly_icgiler.jpg',
+      badgeTextColor: Color(0xFF2B0F6B),
+      titleTm: '',
+      titleRu: '',
+      subtitleTm: '',
+      subtitleRu: '',
+      pillTextTm: '',
+      pillTextRu: '',
+      pillIcon: Icons.bakery_dining_rounded,
+      gradientColors: [Color(0xFF3A0D96), Color(0xFF531ABF), Color(0xFF6D28D9)],
+      imageAsset: 'assets/images/promo_market_02.png',
+      categoryId: 'Süýt & Ertirlik',
+    ),
+    MarketPromoItem(
+      id: 'market_promo_3',
+      badgeTextTm: '',
+      badgeTextRu: '',
+      badgeBgColor: Color(0xFFFFD500),
+      badgeTextColor: Color(0xFF2B0F6B),
+      titleTm: '',
+      titleRu: '',
+      subtitleTm: '',
+      subtitleRu: '',
+      pillTextTm: '',
+      pillTextRu: '',
+      pillIcon: Icons.local_drink_rounded,
+      gradientColors: [Color(0xFF3A0D96), Color(0xFF531ABF), Color(0xFF6D28D9)],
+      imageAsset: 'assets/images/promo_market_03.png',
       categoryId: 'Içgiler & Suw',
     ),
-    // 5. Arassalaýyş & Öý Serişdeleri
     MarketPromoItem(
-      id: 'cleaning',
-      badgeTextTm: '🧼 ÖÝ WE ARASSALAÝYŞ',
-      badgeTextRu: '🧼 ЧИСТОТА И УЮТ',
+      id: 'market_promo_4',
+      badgeTextTm: '',
+      badgeTextRu: '',
       badgeBgColor: Color(0xFFFFD500),
-      badgeTextColor: Color(0xFF0F766E),
-      titleTm: 'Öý üçin Ähli\nArassalyk Harytlary!',
-      titleRu: 'Все средства для\nчистоты и уюта дома!',
-      subtitleTm: 'Kir poroşoklary, sabynlar we arassalaýyş serişdeleri',
-      subtitleRu: 'Порошки, шампуни, мыло и средства гигиены',
-      pillTextTm: 'GAPYŇYZA ÇENLI',
-      pillTextRu: 'ДОСТАВКА В РУКИ',
-      pillIcon: Icons.home_rounded,
-      gradientColors: [Color(0xFF0F766E), Color(0xFF0E7490), Color(0xFF0369A1)],
-      imageAsset: 'assets/images/clean_ill_market.png',
-      categoryId: 'Arassalaýyş',
+      badgeTextColor: Color(0xFF2B0F6B),
+      titleTm: '',
+      titleRu: '',
+      subtitleTm: '',
+      subtitleRu: '',
+      pillTextTm: '',
+      pillTextRu: '',
+      pillIcon: Icons.cake_rounded,
+      gradientColors: [Color(0xFF3A0D96), Color(0xFF531ABF), Color(0xFF6D28D9)],
+      imageAsset: 'assets/images/promo_market_04.png',
+      categoryId: 'Süýjülik',
+    ),
+    MarketPromoItem(
+      id: 'market_promo_5',
+      badgeTextTm: '',
+      badgeTextRu: '',
+      badgeBgColor: Color(0xFFFFD500),
+      badgeTextColor: Color(0xFF2B0F6B),
+      titleTm: '',
+      titleRu: '',
+      subtitleTm: '',
+      subtitleRu: '',
+      pillTextTm: '',
+      pillTextRu: '',
+      pillIcon: Icons.delivery_dining_rounded,
+      gradientColors: [Color(0xFF3A0D96), Color(0xFF531ABF), Color(0xFF6D28D9)],
+      imageAsset: 'assets/images/promo_market_05.png',
+      categoryId: 'all',
     ),
   ];
 
   late PageController _pageController;
   late int _currentPage;
   Timer? _timer;
-  StreamSubscription? _bannersSub;
-  List<MarketPromoItem> _items = List.from(_defaultItems);
+  final List<MarketPromoItem> _items = List.from(_defaultItems);
 
   @override
   void initState() {
     super.initState();
     _initController();
-    _listenMarketBanners();
     _startAutoScroll();
   }
 
@@ -169,69 +161,7 @@ class _MarketBannerSliderState extends State<MarketBannerSlider> {
     final totalCount = _items.length;
     int initialPage = totalCount > 0 ? totalCount * 100 : 0;
     _currentPage = initialPage;
-    _pageController = PageController(initialPage: initialPage, viewportFraction: 0.86);
-  }
-
-  void _listenMarketBanners() {
-    _bannersSub = FirebaseFirestore.instance
-        .collection('Kampanyalar')
-        .snapshots()
-        .listen((snapshot) {
-      final List<MarketPromoItem> liveItems = [];
-      for (final doc in snapshot.docs) {
-        try {
-          final data = doc.data();
-          final bool isAppBanner = data['is_app_banner'] == true || data['is_app_banner'] == 'true';
-          final bool isActive = data['isActive'] == true || data['is_active'] == true || data['isActive'] == 'true' || data['is_active'] == 'aktif';
-          final String? img = data['imageUrl'] ?? data['image'] ?? data['image_url'];
-          final String placement = (data['placement'] ?? data['target_section'] ?? '').toString().toLowerCase().trim();
-          final String bType = (data['businessType'] ?? data['business_type'] ?? '').toString().toLowerCase().trim();
-          final String shopName = (data['shopName'] ?? data['shop_name'] ?? data['restaurantName'] ?? '').toString().toLowerCase().trim();
-          final bool isMarketPlacement = placement == 'market' || 
-              placement == 'all' || 
-              placement == 'marketler' || 
-              bType == 'market' || 
-              shopName.contains('market');
-          final bool isBannerEligible = isAppBanner || placement == 'market' || bType == 'market';
-
-          // Sadece market veya tüm uygulama (all) olan afişleri market vitrinine al
-          if (isActive && isBannerEligible && img != null && img.isNotEmpty && isMarketPlacement) {
-            liveItems.add(MarketPromoItem(
-              id: doc.id,
-              badgeTextTm: '🛒 GELSIN MARKET',
-              badgeTextRu: '🛒 GELSIN МАРКЕТ',
-              badgeBgColor: const Color(0xFFFFD500),
-              badgeTextColor: const Color(0xFF2B0F6B),
-              titleTm: data['title'] ?? 'Gelsin Market Ýörite Teklip',
-              titleRu: data['title'] ?? 'Специальное предложение маркета',
-              subtitleTm: data['description'] ?? '',
-              subtitleRu: data['description'] ?? '',
-              pillTextTm: 'GELSIN MARKET',
-              pillTextRu: 'GELSIN МАРКЕТ',
-              pillIcon: Icons.shopping_basket_rounded,
-              gradientColors: const [Color(0xFF064E3B), Color(0xFF047857), Color(0xFF0D9488)],
-              networkImageUrl: img,
-              categoryId: data['target_category'] ?? data['category'] ?? 'all',
-            ));
-          }
-        } catch (_) {}
-      }
-
-      if (mounted) {
-        setState(() {
-          if (liveItems.isNotEmpty) {
-            _items = [...liveItems, ..._defaultItems];
-          } else {
-            _items = List.from(_defaultItems);
-          }
-          final totalCount = _items.length;
-          _currentPage = totalCount * 100;
-          if (_pageController.hasClients) {
-            _pageController.jumpToPage(_currentPage);
-          }
-        });
-      }
-    }, onError: (_) {});
+    _pageController = PageController(initialPage: initialPage, viewportFraction: 0.84);
   }
 
   void _startAutoScroll() {
@@ -252,7 +182,6 @@ class _MarketBannerSliderState extends State<MarketBannerSlider> {
   @override
   void dispose() {
     _timer?.cancel();
-    _bannersSub?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -267,9 +196,9 @@ class _MarketBannerSliderState extends State<MarketBannerSlider> {
 
     return Container(
       margin: const EdgeInsets.fromLTRB(0, 10, 0, 8),
-      height: 164,
+      height: 168,
       child: PageView.builder(
-        clipBehavior: Clip.hardEdge,
+        clipBehavior: Clip.none,
         controller: _pageController,
         onPageChanged: (index) {
           _currentPage = index;
@@ -312,8 +241,14 @@ class _MarketBannerSliderState extends State<MarketBannerSlider> {
   }
 
   Widget _buildBannerCard(MarketPromoItem item, bool isRu) {
-    // Özel yüklenmiş görsel afiş ise tam ekran kart olarak göster
-    if (item.networkImageUrl != null && item.networkImageUrl!.isNotEmpty) {
+    // Özel tam ekran tasarlanan Market kartı (veya yüklenmiş görsel afiş)
+    final bool isNetworkBanner = item.networkImageUrl != null && item.networkImageUrl!.isNotEmpty;
+    final bool isFullBleedAsset = item.imageAsset != null &&
+        item.imageAsset!.isNotEmpty &&
+        item.titleTm.isEmpty &&
+        item.titleRu.isEmpty;
+
+    if (isNetworkBanner || isFullBleedAsset) {
       return GestureDetector(
         onTap: () {
           if (widget.onCategorySelected != null) {
@@ -324,31 +259,40 @@ class _MarketBannerSliderState extends State<MarketBannerSlider> {
           margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            color: const Color(0xFF064E3B),
+            color: const Color(0xFF531ABF),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.18),
-                blurRadius: 10,
+                color: const Color(0xFF531ABF).withValues(alpha: 0.16),
+                blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(20),
-            child: kIsWeb
-                ? Image.network(
-                    item.networkImageUrl!,
+            child: isNetworkBanner
+                ? (kIsWeb
+                    ? Image.network(
+                        item.networkImageUrl!,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: item.networkImageUrl!,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        errorWidget: (_, _, _) => const SizedBox.shrink(),
+                      ))
+                : Image.asset(
+                    item.imageAsset!,
                     fit: BoxFit.cover,
                     width: double.infinity,
                     height: double.infinity,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  )
-                : CachedNetworkImage(
-                    imageUrl: item.networkImageUrl!,
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    height: double.infinity,
-                    errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                    cacheWidth: kIsWeb ? null : 800,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
           ),
         ),

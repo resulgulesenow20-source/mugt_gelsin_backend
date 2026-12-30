@@ -7,6 +7,7 @@ class DeliveryZone {
   final String shopId;
   final List<Map<String, double>> polygonPoints;
   final double fee;
+  final bool isActive;
 
   DeliveryZone({
     required this.id,
@@ -17,6 +18,7 @@ class DeliveryZone {
     required this.shopId,
     this.polygonPoints = const [],
     this.fee = 0.0,
+    this.isActive = true,
   });
 
   factory DeliveryZone.fromMap(Map<String, dynamic> map, String docId) {
@@ -45,6 +47,7 @@ class DeliveryZone {
       minOrder: double.tryParse(map['minOrder']?.toString() ?? '') ?? 100.0,
       shopId: map['shop_id']?.toString() ?? '',
       polygonPoints: parsedPoints,
+      isActive: map['isActive'] != false,
       fee: parsedFee,
     );
   }

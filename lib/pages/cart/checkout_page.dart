@@ -8,6 +8,7 @@ import 'package:mugut_gelsin/providers/address_provider.dart';
 import 'package:mugut_gelsin/providers/payment_provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
 import 'package:mugut_gelsin/models/address_model.dart';
+import 'package:mugut_gelsin/models/order_model.dart';
 import 'package:mugut_gelsin/pages/orders/order_tracking_page.dart';
 import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:mugut_gelsin/services/api_service.dart';
@@ -21,6 +22,8 @@ import 'package:mugut_gelsin/providers/coupon_provider.dart';
 import 'package:mugut_gelsin/models/coupon_model.dart';
 import 'package:mugut_gelsin/providers/lucky_reward_provider.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
+import 'package:mugut_gelsin/models/delivery_zone_model.dart';
+import 'package:mugut_gelsin/widgets/min_order_info_dialog.dart';
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({super.key});
 
@@ -30,6 +33,7 @@ class CheckoutPage extends StatefulWidget {
 
 class _CheckoutPageState extends State<CheckoutPage> {
   bool _isLoading = false;
+  bool _orderSubmitted = false;
   String _paymentMethod = 'kapida_nakit'; // 'kapida_nakit', 'kapida_kart', 'online_kart'
   String? _selectedCardId;
   final TextEditingController _nameController = TextEditingController();
@@ -42,6 +46,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
   bool _useWalletBalance = false;
   double _discountAmount = 0.0;
   Restaurant? _restaurant;
+  String? _lastAutoShownMinKey;
+  bool _isMinOrderDialogOpen = false;
 
   @override
   void dispose() {
@@ -130,6 +136,38 @@ class _CheckoutPageState extends State<CheckoutPage> {
         text.contains('sowgat') ||
         text.contains('подарок') ||
         text.contains('hediye');
+  }
+
+  (DeliveryZone?, double) _resolveZoneAndMinOrder(CartProvider cart, Address? address) {
+    final addressProvider = Provider.of<AddressProvider>(context, listen: false);
+    final selectedAddr = address ??
+        (addressProvider.addresses.isNotEmpty
+            ? addressProvider.addresses.firstWhere((a) => a.isDefault, orElse: () => addressProvider.addresses.first)
+            : null);
+
+    final activeZone = (selectedAddr != null)
+        ? (_restaurant?.getActiveZone(
+              selectedAddr.latitude,
+              selectedAddr.longitude,
+              userRegion: selectedAddr.city,
+              userDistrict: selectedAddr.district,
+            ) ??
+            (_restaurant?.deliveryZones.isNotEmpty == true ? _restaurant!.deliveryZones.first : null))
+        : (_restaurant?.deliveryZones.isNotEmpty == true ? _restaurant!.deliveryZones.first : null);
+
+    double minOrderAmount = cart.minOrderAmount;
+    if (_restaurant != null) {
+      if (activeZone != null && activeZone.minOrder > 0) {
+        minOrderAmount = activeZone.minOrder;
+      } else if (_restaurant!.minOrderAmount > 0) {
+        minOrderAmount = _restaurant!.minOrderAmount;
+      } else if (cart.minOrderAmount > 0) {
+        minOrderAmount = cart.minOrderAmount;
+      } else {
+        minOrderAmount = 0.0;
+      }
+    }
+    return (activeZone, minOrderAmount);
   }
 
   double _getRestaurantOfferDiscount(double subtotal) {
@@ -525,7 +563,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     PaymentProvider paymentProvider,
     LanguageProvider lang,
   ) async {
-    if (_isLoading) return;
+    if (_isLoading || _orderSubmitted) return;
 
     if (address == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -563,18 +601,61 @@ class _CheckoutPageState extends State<CheckoutPage> {
       );
 
       if (!canDeliver) {
+        final bool isMkt = _restaurant!.isMarket;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              lang.selectedLang == 'RU'
-                  ? 'Выбранный адрес находится вне зоны доставки ресторана. Пожалуйста, выберите другой адрес.'
-                  : 'Saýlanan salgy restoranyň eltip berme çäginden daşarda. Başga salgy saýlaň.',
+              isMkt
+                  ? (lang.selectedLang == 'RU'
+                      ? 'Выбранный адрес находится вне зоны доставки маркета. Пожалуйста, выберите другой адрес.'
+                      : 'Saýlanan salgy marketiň eltip berme çäginden daşarda. Başga salgy saýlaň.')
+                  : (lang.selectedLang == 'RU'
+                      ? 'Выбранный адрес находится вне зоны доставки ресторана. Пожалуйста, выберите другой адрес.'
+                      : 'Saýlanan salgy restoranyň eltip berme çäginden daşarda. Başga salgy saýlaň.'),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             backgroundColor: const Color(0xFFDC2626),
             behavior: SnackBarBehavior.floating,
             duration: const Duration(seconds: 4),
           ),
+        );
+        return;
+      }
+    }
+
+    // 🛡️ Minimum sargyt tutaryny barla (arzanladyş/kupon aýrylandan soňky jemi tölenmeli tutar boýunça)
+    final (guardZone, effectiveMinOrder) = _resolveZoneAndMinOrder(cart, address);
+    if (effectiveMinOrder > 0) {
+      final luckyRewardGuard = context.read<LuckyRewardProvider>().reward;
+      final double luckyGuard = luckyRewardGuard != null ? luckyRewardGuard.calculateDiscount(cart.totalPrice) : 0.0;
+      final double pepsiGuard = (luckyRewardGuard != null && luckyRewardGuard.type == 'pepsi') ? 1.0 : 0.0;
+      final double offerGuard = _getRestaurantOfferDiscount(cart.totalPrice);
+      double walletGuard = 0.0;
+      if (_useWalletBalance) {
+        final double availableWallet = context.read<app_auth.AuthProvider>().walletBalance;
+        final double remTotal = cart.totalPrice + pepsiGuard - _discountAmount - luckyGuard - offerGuard;
+        if (availableWallet > 0) {
+          walletGuard = availableWallet >= remTotal ? remTotal : availableWallet;
+        }
+      }
+      final double baseFeeGuard = (guardZone != null && guardZone.fee > 0)
+          ? guardZone.fee
+          : (_restaurant?.deliveryFee ?? cart.deliveryFee);
+      final bool freeDelivGuard = _isFreeDeliveryBySpecialOffer(cart.totalPrice) ||
+          (luckyRewardGuard != null && luckyRewardGuard.type == 'free_delivery');
+      final double delivFeeGuard = freeDelivGuard ? 0.0 : baseFeeGuard;
+      final double payableGuard = (cart.totalPrice + pepsiGuard + delivFeeGuard - _discountAmount - walletGuard - luckyGuard - offerGuard).clamp(0.0, double.infinity);
+
+      if (payableGuard < effectiveMinOrder) {
+        showMinOrderInfoDialog(
+          context: context,
+          minOrderAmount: effectiveMinOrder,
+          subtotal: payableGuard,
+          originalSubtotal: cart.totalPrice,
+          remainingAmount: effectiveMinOrder - payableGuard,
+          totalSaved: _discountAmount + walletGuard + luckyGuard + offerGuard,
+          lang: lang,
+          onAddItems: () => Navigator.of(context).pop(),
         );
         return;
       }
@@ -594,6 +675,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       _isLoading = true;
     });
 
+    bool navigatedToTracking = false;
     try {
       final authProvider = context.read<app_auth.AuthProvider>();
       final luckyProvider = context.read<LuckyRewardProvider>();
@@ -667,8 +749,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
         orderSummaryText += ", 🎁 ${_restaurant!.specialOfferText}";
       }
 
-      final double calculatedTotal = (cart.totalPrice + pepsiCost - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
-
       final activeZone = _restaurant?.getActiveZone(
         address.latitude,
         address.longitude,
@@ -683,6 +763,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
       final double orderDeliveryFee = (hasFreeDeliverySpecialOffer || (activeReward != null && activeReward.type == 'free_delivery'))
           ? 0.0
           : baseDeliveryFee;
+
+      final double calculatedTotal = (cart.totalPrice + pepsiCost + orderDeliveryFee - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
 
       final String orderDeliveryTime = (activeZone?.deliveryTime != null && activeZone!.deliveryTime!.trim().isNotEmpty)
           ? activeZone.deliveryTime!.trim()
@@ -781,9 +863,20 @@ class _CheckoutPageState extends State<CheckoutPage> {
         }
       }
 
-      cart.clearCart();
-      if (!mounted) return;
+      final OrderModel initialOrder = OrderModel.fromFirestore(
+        Map<String, dynamic>.from(orderData),
+        firestoreId,
+      );
 
+      if (!mounted) return;
+      if (_isLoading) {
+        setState(() {
+          _isLoading = false;
+          _orderSubmitted = true;
+        });
+      } else {
+        _orderSubmitted = true;
+      }
       // 100 TMT üzeri 2 TMT kazanç kutlama penceresi (Türkmençe)
       if (earnedReward >= 2.0) {
         await _showCashbackEarnedDialog(context, earnedReward);
@@ -793,18 +886,27 @@ class _CheckoutPageState extends State<CheckoutPage> {
       // 1. Ana ekrandaki alt bar sekmesini "Sargytlarym" (Siparişlerim - index: 1) yap
       navProvider.setIndex(1);
 
-      // 2. Açık olan tüm modal sayfaları (CheckoutPage, açılmışsa CartPage vb.) MainScreen'e kadar kapat
-      rootNav.popUntil((route) => route.isFirst);
-
-      // 3. Sipariş takip sayfasını (OrderTrackingPage) doğrudan aç
-      rootNav.push(
-        MaterialPageRoute(
-          builder: (context) => OrderTrackingPage(
+      // 2. Ara beyazlama olmadan CheckoutPage üzerinden doğrudan OrderTrackingPage'e geç
+      navigatedToTracking = true;
+      rootNav.pushAndRemoveUntil(
+        PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => OrderTrackingPage(
             orderId: firestoreId,
             earnedReward: earnedReward,
+            showSuccessDialog: true,
+            initialOrder: initialOrder,
           ),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+          transitionDuration: const Duration(milliseconds: 180),
         ),
+        (route) => route.isFirst,
       );
+
+      // Sepeti geçiş başladıktan hemen sonra temizle (önceki sayfanın yeniden çizilmesini önler)
+      cart.clearCart();
+      return;
 
     } catch (e) {
       debugPrint("Sipariş gönderme hatası: $e");
@@ -814,7 +916,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         );
       }
     } finally {
-      if (mounted) {
+      if (mounted && !navigatedToTracking) {
         setState(() {
           _isLoading = false;
         });
@@ -830,7 +932,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     await showDialog(
       context: context,
       barrierDismissible: false,
-      barrierColor: Colors.black.withValues(alpha: 0.5),
+      barrierColor: Colors.transparent,
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
@@ -839,10 +941,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: const Color(0xFFEDE8F8), width: 1.4),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.2),
-                blurRadius: 30,
+                color: Colors.black.withValues(alpha: 0.14),
+                blurRadius: 28,
                 offset: const Offset(0, 10),
               ),
             ],
@@ -896,8 +999,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 isRu
                     ? "Вы получили +${reward.toStringAsFixed(2)} TMT"
                     : (isTr
-                        ? "İşte +${reward.toStringAsFixed(2)} TMT Kazandınız!"
-                        : "Ine, siz +${reward.toStringAsFixed(2)} TMT gazandyňyz!"),
+                        ? "+${reward.toStringAsFixed(2)} TMT Kazandınız!"
+                        : "Siz +${reward.toStringAsFixed(2)} TMT gazandyňyz!"),
                 textAlign: TextAlign.center,
                 style: GoogleFonts.nunito(
                   fontSize: 18,
@@ -955,7 +1058,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ),
                   ),
                   child: Text(
-                    isRu ? "Понятно" : (isTr ? "Tamam" : "Bolýar"),
+                    isRu ? "Понятно" : (isTr ? "Tamam" : "Dowam et"),
                     style: GoogleFonts.nunito(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
@@ -1004,7 +1107,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         elevation: 0,
         centerTitle: false,
         systemOverlayStyle: const SystemUiOverlayStyle(
-          statusBarColor: Colors.white,
+          statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.dark,
           statusBarBrightness: Brightness.light,
         ),
@@ -1076,9 +1179,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ),
           if (_isLoading)
             Container(
-              color: Colors.black.withValues(alpha: 0.3),
+              color: Colors.white.withValues(alpha: 0.45),
               child: const Center(
-                child: CircularProgressIndicator(color: Color(0xFFFFD500)),
+                child: CircularProgressIndicator(color: Color(0xFF531ABF)),
               ),
             ),
         ],
@@ -1121,9 +1224,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
                             ),
                             children: [
                               TileLayer(
-                                urlTemplate: 'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+                                urlTemplate: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
+                                subdomains: const [],
                                 userAgentPackageName: 'com.mugut.gelsin',
-                                tileDisplay: const TileDisplay.fadeIn(),
+                                tileDisplay: const TileDisplay.instantaneous(),
+                                panBuffer: 0,
+                                keepBuffer: 2,
+                                maxNativeZoom: 19,
                                 maxZoom: 19,
                               ),
                               MarkerLayer(
@@ -1166,8 +1273,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
               ),
               InkWell(
                 onTap: () {
-                  Navigator.push(
-                    context,
+                  Navigator.of(context, rootNavigator: true).push(
                     MaterialPageRoute(builder: (context) => const MyAddressesPage()),
                   );
                 },
@@ -1238,9 +1344,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          lang.selectedLang == 'RU'
-                              ? 'Ресторан не доставляет по этому адресу. Нажмите для смены адреса.'
-                              : 'Restoran bu salga eltip bermeýär. Çalyşmak üçin basyň.',
+                          _restaurant!.isMarket
+                              ? (lang.selectedLang == 'RU'
+                                  ? 'Маркет не доставляет по этому адресу. Нажмите для смены адреса.'
+                                  : 'Market bu salga eltip bermeýär. Çalyşmak üçin basyň.')
+                              : (lang.selectedLang == 'RU'
+                                  ? 'Ресторан не доставляет по этому адресу. Нажмите для смены адреса.'
+                                  : 'Restoran bu salga eltip bermeýär. Çalyşmak üçin basyň.'),
                           style: GoogleFonts.nunito(
                             color: const Color(0xFFB91C1C),
                             fontSize: 12.5,
@@ -1417,24 +1527,35 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  InputDecoration _buildCardInputDecoration({
+    required String hintText,
+    double hintFontSize = 14,
+  }) {
+    return InputDecoration(
+      hintText: hintText,
+      hintStyle: GoogleFonts.nunito(
+        color: const Color(0xFF94A3B8),
+        fontSize: hintFontSize,
+        fontWeight: FontWeight.w600,
+      ),
+      filled: false,
+      fillColor: Colors.transparent,
+      border: InputBorder.none,
+      enabledBorder: InputBorder.none,
+      focusedBorder: InputBorder.none,
+      errorBorder: InputBorder.none,
+      disabledBorder: InputBorder.none,
+      focusedErrorBorder: InputBorder.none,
+      contentPadding: const EdgeInsets.symmetric(vertical: 14),
+    );
+  }
+
   Widget _buildCustomerNameCard(LanguageProvider langProvider) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionTitle(langProvider.translate('customer_name_label')),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        _FocusableCardContainer(
           child: Row(
             children: [
               Container(
@@ -1454,15 +1575,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF1E293B),
                   ),
-                  decoration: InputDecoration(
+                  decoration: _buildCardInputDecoration(
                     hintText: langProvider.translate('customer_name_label'),
-                    hintStyle: GoogleFonts.nunito(
-                      color: const Color(0xFF94A3B8),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
               ),
@@ -1478,19 +1592,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionTitle(langProvider.translate('phone')),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        _FocusableCardContainer(
           child: Row(
             children: [
               Container(
@@ -1511,16 +1613,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF1E293B),
                   ),
-                  decoration: InputDecoration(
-                    hintText: "+993 ...",
-                    hintStyle: GoogleFonts.nunito(
-                      color: const Color(0xFF94A3B8),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
+                  decoration: _buildCardInputDecoration(hintText: "+993 ..."),
                 ),
               ),
             ],
@@ -1535,19 +1628,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionTitle(langProvider.translate('order_note_label')),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        _FocusableCardContainer(
           child: Row(
             children: [
               Container(
@@ -1567,16 +1648,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFF1E293B),
                   ),
-                  decoration: InputDecoration(
-                    hintText: "...",
-                    hintStyle: GoogleFonts.nunito(
-                      color: const Color(0xFF94A3B8),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
+                  decoration: _buildCardInputDecoration(hintText: "..."),
                 ),
               ),
             ],
@@ -1619,22 +1691,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
             ),
           ],
         ),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: _appliedCampaign != null
-                ? Border.all(color: const Color(0xFF10B981), width: 1.5)
-                : null,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
+        _FocusableCardContainer(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          overrideBorderColor: _appliedCampaign != null ? const Color(0xFF10B981) : null,
           child: Row(
             children: [
               Container(
@@ -1658,15 +1717,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     fontWeight: FontWeight.w700,
                     color: const Color(0xFF1E293B),
                   ),
-                  decoration: InputDecoration(
+                  decoration: _buildCardInputDecoration(
                     hintText: lang.translate('coupon_input_hint'),
-                    hintStyle: GoogleFonts.nunito(
-                      color: const Color(0xFF94A3B8),
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    hintFontSize: 13.5,
                   ),
                   textCapitalization: TextCapitalization.characters,
                 ),
@@ -1991,12 +2044,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
               children: [
                 const Icon(Icons.timer_outlined, color: Color(0xFF0F172A), size: 14),
                 const SizedBox(width: 4),
-                Text(
-                  reward.remainingFormatted,
-                  style: GoogleFonts.nunito(
-                    color: const Color(0xFF0F172A),
-                    fontWeight: FontWeight.w900,
-                    fontSize: 12,
+                ValueListenableBuilder<int>(
+                  valueListenable: context.read<LuckyRewardProvider>().ticker,
+                  builder: (_, _, _) => Text(
+                    reward.remainingFormatted,
+                    style: GoogleFonts.nunito(
+                      color: const Color(0xFF0F172A),
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ],
@@ -2023,7 +2079,22 @@ class _CheckoutPageState extends State<CheckoutPage> {
         walletDiscount = availableWallet >= remainingTotal ? remainingTotal : availableWallet;
       }
     }
-    final double finalPrice = (cart.totalPrice + pepsiCost - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
+    final addressProvider = Provider.of<AddressProvider>(context, listen: false);
+    final selectedAddr = addressProvider.addresses.isNotEmpty
+        ? addressProvider.addresses.firstWhere((a) => a.isDefault, orElse: () => addressProvider.addresses.first)
+        : null;
+    final activeZone = (selectedAddr != null)
+        ? (_restaurant?.getActiveZone(selectedAddr.latitude, selectedAddr.longitude, userRegion: selectedAddr.city, userDistrict: selectedAddr.district) ??
+            (_restaurant?.deliveryZones.isNotEmpty == true ? _restaurant!.deliveryZones.first : null))
+        : (_restaurant?.deliveryZones.isNotEmpty == true ? _restaurant!.deliveryZones.first : null);
+    final double baseDeliveryFee = (activeZone != null && activeZone.fee > 0)
+        ? activeZone.fee
+        : (_restaurant?.deliveryFee ?? cart.deliveryFee);
+    final bool hasFreeDeliveryOffer = _isFreeDeliveryBySpecialOffer(cart.totalPrice);
+    final double deliveryFee = (hasFreeDeliveryOffer || (activeReward != null && activeReward.type == 'free_delivery'))
+        ? 0.0
+        : baseDeliveryFee;
+    final double finalPrice = (cart.totalPrice + pepsiCost + deliveryFee - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
     final isRu = langProvider.selectedLang == 'RU';
 
     return Column(
@@ -2158,6 +2229,22 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   ),
                 ],
               ),
+              if (deliveryFee > 0) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      isRu ? "Стоимость доставки" : "Eltip bermek tölegi",
+                      style: GoogleFonts.nunito(fontSize: 13.5, color: const Color(0xFF64748B), fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      "+${deliveryFee.toStringAsFixed(2)} TMT",
+                      style: GoogleFonts.nunito(fontSize: 14, color: const Color(0xFF1E293B), fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ],
               if (offerDiscount > 0) ...[
                 const SizedBox(height: 6),
                 Row(
@@ -2321,25 +2408,46 @@ class _CheckoutPageState extends State<CheckoutPage> {
       }
     }
 
-    double minOrderAmount = cart.minOrderAmount;
-    if (_restaurant != null) {
-      minOrderAmount = _restaurant!.minOrderAmount;
-      if (address != null) {
-        final zone = _restaurant!.getActiveZone(
-          address.latitude,
-          address.longitude,
-          userRegion: address.city,
-          userDistrict: address.district,
-        );
-        if (zone != null) {
-          minOrderAmount = zone.minOrder;
-        }
-      }
-    }
-    final double finalPrice = (cart.totalPrice + pepsiCost - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
+    final (activeZone, minOrderAmount) = _resolveZoneAndMinOrder(cart, address);
+    final double baseDeliveryFee = (activeZone != null && activeZone.fee > 0)
+        ? activeZone.fee
+        : (_restaurant?.deliveryFee ?? cart.deliveryFee);
+    final bool hasFreeDeliveryOffer = _isFreeDeliveryBySpecialOffer(cart.totalPrice);
+    final double deliveryFee = (hasFreeDeliveryOffer || (activeReward != null && activeReward.type == 'free_delivery'))
+        ? 0.0
+        : baseDeliveryFee;
+    final double finalPrice = (cart.totalPrice + pepsiCost + deliveryFee - _discountAmount - walletDiscount - luckyDiscount - offerDiscount).clamp(0.0, double.infinity);
     final double totalSaved = _discountAmount + walletDiscount + luckyDiscount + offerDiscount;
-    final bool isBelowMinOrder = finalPrice < minOrderAmount;
+    final bool isBelowMinOrder = minOrderAmount > 0 && finalPrice < minOrderAmount;
+    final double minRemaining = (minOrderAmount - finalPrice).clamp(0.0, double.infinity);
     final paymentProvider = context.read<PaymentProvider>();
+
+    if (isBelowMinOrder && _restaurant != null && !_isLoading && !_orderSubmitted && !_isMinOrderDialogOpen) {
+      final String autoKey = "${_restaurant!.id}_${minOrderAmount.toStringAsFixed(2)}_${finalPrice.toStringAsFixed(2)}";
+      if (_lastAutoShownMinKey != autoKey) {
+        _lastAutoShownMinKey = autoKey;
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!mounted || _isMinOrderDialogOpen) return;
+          _isMinOrderDialogOpen = true;
+          try {
+            await showMinOrderInfoDialog(
+              context: context,
+              minOrderAmount: minOrderAmount,
+              subtotal: finalPrice,
+              originalSubtotal: cart.totalPrice,
+              remainingAmount: minRemaining,
+              totalSaved: totalSaved,
+              lang: lang,
+              onAddItems: () => Navigator.of(context).pop(),
+            );
+          } finally {
+            _isMinOrderDialogOpen = false;
+          }
+        });
+      }
+    } else if (!isBelowMinOrder) {
+      _lastAutoShownMinKey = null;
+    }
 
     final mq = MediaQuery.of(context);
     final double systemBottom = [
@@ -2410,19 +2518,72 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 ],
               ),
             ],
+            if (isBelowMinOrder) ...[
+              const SizedBox(height: 10),
+              InkWell(
+                onTap: () => showMinOrderInfoDialog(
+                  context: context,
+                  minOrderAmount: minOrderAmount,
+                  subtotal: finalPrice,
+                  originalSubtotal: cart.totalPrice,
+                  remainingAmount: minRemaining,
+                  totalSaved: totalSaved,
+                  lang: lang,
+                  onAddItems: () => Navigator.of(context).pop(),
+                ),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline_rounded, color: Color(0xFFD97706), size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          lang.get('min_order_warning')
+                              .replaceAll('{min}', minOrderAmount.toStringAsFixed(0))
+                              .replaceAll('{rem}', minRemaining.toStringAsFixed(2)),
+                          style: GoogleFonts.nunito(
+                            color: const Color(0xFF92400E),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
               height: 54,
               child: ElevatedButton(
-                onPressed: (_isLoading || isBelowMinOrder)
+                onPressed: (_isLoading || _orderSubmitted)
                     ? null
-                    : () => _sendOrderToFirebase(context, cart, address, paymentProvider, lang),
+                    : (isBelowMinOrder
+                        ? () => showMinOrderInfoDialog(
+                              context: context,
+                              minOrderAmount: minOrderAmount,
+                              subtotal: finalPrice,
+                              originalSubtotal: cart.totalPrice,
+                              remainingAmount: minRemaining,
+                              totalSaved: totalSaved,
+                              lang: lang,
+                              onAddItems: () => Navigator.of(context).pop(),
+                            )
+                        : () => _sendOrderToFirebase(context, cart, address, paymentProvider, lang)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFFD500),
+                  backgroundColor: isBelowMinOrder ? Colors.grey.shade300 : const Color(0xFFFFD500),
                   disabledBackgroundColor: Colors.grey.shade300,
                   foregroundColor: const Color(0xFF130A2A),
-                  padding: EdgeInsets.zero,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -2431,14 +2592,21 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      isBelowMinOrder ? lang.get('below_min_amount') : lang.translate('complete_order').toUpperCase(),
-                      style: GoogleFonts.nunito(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF130A2A),
-                        letterSpacing: 0.3,
-                        height: 1.15,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          isBelowMinOrder ? lang.get('below_min_amount') : lang.translate('complete_order').toUpperCase(),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: GoogleFonts.nunito(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: const Color(0xFF130A2A),
+                            letterSpacing: 0.3,
+                            height: 1.15,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -2473,6 +2641,58 @@ class _CheckoutPageState extends State<CheckoutPage> {
       return const LatLng(37.89, 58.53);
     }
     return const LatLng(39.51, 54.36); // Default: Balkanabat
+  }
+}
+
+class _FocusableCardContainer extends StatefulWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color? overrideBorderColor;
+
+  const _FocusableCardContainer({
+    required this.child,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+    this.overrideBorderColor,
+  });
+
+  @override
+  State<_FocusableCardContainer> createState() => _FocusableCardContainerState();
+}
+
+class _FocusableCardContainerState extends State<_FocusableCardContainer> {
+  bool _hasFocus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = widget.overrideBorderColor ??
+        (_hasFocus ? const Color(0xFF531ABF) : Colors.transparent);
+
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (hasFocus) {
+        if (_hasFocus != hasFocus) {
+          setState(() => _hasFocus = hasFocus);
+        }
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: borderColor, width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        padding: widget.padding,
+        child: widget.child,
+      ),
+    );
   }
 }
 

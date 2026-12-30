@@ -61,7 +61,7 @@ class HomeAddressBar extends StatelessWidget {
       },
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
         child: Row(
           children: [
             // Beyaz Pin İkonu

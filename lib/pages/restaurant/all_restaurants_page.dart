@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mugut_gelsin/models/restaurant_model.dart';
@@ -28,6 +29,13 @@ class AllRestaurantsPage extends StatefulWidget {
 class _AllRestaurantsPageState extends State<AllRestaurantsPage> {
   List<Restaurant> _list = [];
   bool _loading = false;
+  final int _shuffleSeed = Random().nextInt(1 << 30);
+
+  List<Restaurant> _shuffleOpen(List<Restaurant> src) {
+    final open = src.where((r) => r.isOpen).toList()..shuffle(Random((_shuffleSeed + 808) & 0x3FFFFFFF));
+    final closed = src.where((r) => !r.isOpen).toList()..shuffle(Random((_shuffleSeed + 815) & 0x3FFFFFFF));
+    return [...open, ...closed];
+  }
 
   @override
   void initState() {
@@ -35,13 +43,13 @@ class _AllRestaurantsPageState extends State<AllRestaurantsPage> {
     if (widget.restaurants != null && widget.restaurants!.isNotEmpty) {
       _list = widget.restaurants!;
     } else if (ApiService.cachedRestaurants != null && ApiService.cachedRestaurants!.isNotEmpty) {
-      _list = ApiService.cachedRestaurants!;
+      _list = _shuffleOpen(ApiService.cachedRestaurants!);
     } else {
       _loading = true;
       ApiService().fetchRestaurants().then((res) {
         if (mounted) {
           setState(() {
-            _list = res.isNotEmpty ? res : dummyRestaurants;
+            _list = _shuffleOpen(res.isNotEmpty ? res : dummyRestaurants);
             _loading = false;
           });
         }

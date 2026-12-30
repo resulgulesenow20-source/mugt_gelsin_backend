@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -12,6 +13,19 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 class NotificationService {
   static FirebaseMessaging get _messaging => FirebaseMessaging.instance;
 
+  static Future<void> _waitForApnsTokenOnIos() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+    for (int i = 0; i < 8; i++) {
+      try {
+        final apnsToken = await _messaging.getAPNSToken();
+        if (apnsToken != null && apnsToken.isNotEmpty) {
+          return;
+        }
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 500));
+    }
+  }
+
   static Future<void> initialize() async {
     try {
       NotificationSettings settings = await _messaging.requestPermission(
@@ -20,8 +34,26 @@ class NotificationService {
         sound: true,
       );
 
-      if (settings.authorizationStatus == AuthorizationStatus.authorized) {
+      final bool hasPermission =
+          settings.authorizationStatus == AuthorizationStatus.authorized ||
+          settings.authorizationStatus == AuthorizationStatus.provisional;
+
+      if (hasPermission) {
         debugPrint('Bildirim izni verildi.');
+
+        // iOS'ta uygulama açıkken de bildirim banner ve sesi görünsün
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+          try {
+            await _messaging.setForegroundNotificationPresentationOptions(
+              alert: true,
+              badge: true,
+              sound: true,
+            );
+          } catch (e) {
+            debugPrint("iOS foreground presentation option note: $e");
+          }
+          await _waitForApnsTokenOnIos();
+        }
 
         // 1. Kampanya ve genel bildirim konularına abone ol (Uygulama kapalıyken de bildirim düşer)
         try {
@@ -73,6 +105,7 @@ class NotificationService {
     try {
       String? token = tokenParam;
       if (token == null) {
+        await _waitForApnsTokenOnIos();
         try {
           token = await _messaging.getToken();
         } catch (e) {
@@ -80,23 +113,31 @@ class NotificationService {
         }
       }
       if (token != null && token.isNotEmpty) {
-        final currentUid = FirebaseAuth.instance.currentUser?.uid;
+        String? effectiveUid = FirebaseAuth.instance.currentUser?.uid;
+        if (effectiveUid == null || effectiveUid.isEmpty) {
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            effectiveUid = prefs.getString('saved_uid');
+          } catch (_) {}
+        }
+
         // Global device_tokens koleksiyonuna kaydet (Tüm cihazlar)
         await FirebaseFirestore.instance.collection('device_tokens').doc(token).set({
           'token': token,
-          'platform': defaultTargetPlatform.name,
-          'uid': currentUid,
+          'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+          'uid': effectiveUid,
           'lastActive': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
         debugPrint("FCM Device Token kaydedildi: $token");
 
         // Kullanıcı giriş yapmışsa users belgesine de senkronize et
-        if (currentUid != null) {
-          await FirebaseFirestore.instance.collection('users').doc(currentUid).set({
+        if (effectiveUid != null && effectiveUid.isNotEmpty) {
+          await FirebaseFirestore.instance.collection('users').doc(effectiveUid).set({
             'fcmToken': token,
+            'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
             'lastActive': FieldValue.serverTimestamp(),
           }, SetOptions(merge: true));
-          debugPrint("FCM Token users tablosuna bağlandı: $currentUid");
+          debugPrint("FCM Token users tablosuna bağlandı: $effectiveUid");
         }
       }
     } catch (e) {

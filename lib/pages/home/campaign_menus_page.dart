@@ -7,6 +7,7 @@ import 'package:mugut_gelsin/models/restaurant_model.dart';
 import 'package:mugut_gelsin/models/campaign_model.dart';
 import 'package:mugut_gelsin/providers/navigation_provider.dart';
 import 'package:mugut_gelsin/presentation/common/cards/food_card.dart';
+import 'package:mugut_gelsin/presentation/common/widgets/floating_cart_bar.dart';
 import 'package:mugut_gelsin/pages/restaurant/restaurant_detail_page.dart';
 import 'package:mugut_gelsin/core/constants/app_colors.dart';
 import 'package:mugut_gelsin/providers/language_provider.dart';
@@ -92,6 +93,7 @@ class CampaignMenusPage extends StatelessWidget {
             _buildFoodsTab(context, campaignFoods, langProvider),
           ],
         ),
+        bottomNavigationBar: const FloatingCartBar(),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () {
             // Fırsatlar sekmesine (index 0) yönlendir ve rotayı sıfırla
@@ -407,8 +409,7 @@ class CampaignMenusPage extends StatelessWidget {
                       if (restaurant != null)
                         ElevatedButton(
                           onPressed: () {
-                            Navigator.push(
-                              context,
+                            Navigator.of(context, rootNavigator: true).push(
                               MaterialPageRoute(
                                 builder: (context) => RestaurantDetailPage(restaurant: restaurant),
                               ),

@@ -27,10 +27,10 @@ class GuestWelcomeOverlay extends StatefulWidget {
 
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
-        statusBarColor: Color(0xFF531ABF),
+        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.white,
+        systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
     );
@@ -40,8 +40,7 @@ class GuestWelcomeOverlay extends StatefulWidget {
       await addressProvider.fetchAddresses();
       if (context.mounted && addressProvider.addresses.isEmpty) {
         // Ilk once Getir yaly interaktiw harita acylsyn
-        await Navigator.push(
-          context,
+        await Navigator.of(context, rootNavigator: true).push(
           MaterialPageRoute(
             builder: (context) => const LocationPickerPage(openFormOnSelect: true),
           ),
@@ -240,10 +239,10 @@ class _GuestWelcomeOverlayState extends State<GuestWelcomeOverlay> {
       
       SystemChrome.setSystemUIOverlayStyle(
         const SystemUiOverlayStyle(
-          statusBarColor: Color(0xFF531ABF),
+          statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.light,
           statusBarBrightness: Brightness.dark,
-          systemNavigationBarColor: Colors.white,
+          systemNavigationBarColor: Colors.transparent,
           systemNavigationBarIconBrightness: Brightness.dark,
         ),
       );

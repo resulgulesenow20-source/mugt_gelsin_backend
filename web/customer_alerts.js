@@ -237,6 +237,32 @@
     } catch (e) {}
   }
 
+  // Distinct short gentle chime for restaurant review replies (never plays order_ringtone.wav)
+  window.playReviewReplyChime = function() {
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') ctx.resume();
+      const now = ctx.currentTime;
+      const playSoftBell = (freq, start, dur, peak) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, start);
+        g.gain.setValueAtTime(0.001, start);
+        g.gain.exponentialRampToValueAtTime(peak, start + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur);
+      };
+      // Bright airy sparkle: C6 (1046.5Hz) -> G6 (1567.98Hz), ~0.36s total
+      playSoftBell(1046.50, now, 0.14, 0.24);
+      playSoftBell(1567.98, now + 0.09, 0.26, 0.28);
+    } catch (e) {}
+  };
+
   // Play standard message notification sound
   window.playCustomerChime = function() {
     try {

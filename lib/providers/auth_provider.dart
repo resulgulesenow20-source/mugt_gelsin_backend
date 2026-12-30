@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../services/analytics_service.dart';
 
 class AuthProvider with ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -75,6 +76,7 @@ class AuthProvider with ChangeNotifier {
       await prefs.setBool('isLoggedIn', true);
     } catch (_) {}
     _listenToUserData(newUid);
+    unawaited(AnalyticsService.syncUserToInstallRecord());
     notifyListeners();
     return newUid;
   }
@@ -91,7 +93,12 @@ class AuthProvider with ChangeNotifier {
         try {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('saved_user_data', jsonEncode(_userData));
+          final p = (_userData?['phone'] ?? _userData?['phoneNumber'] ?? '').toString().trim();
+          final n = (_userData?['name'] ?? '').toString().trim();
+          if (p.isNotEmpty) await prefs.setString('saved_phone', p);
+          if (n.isNotEmpty) await prefs.setString('saved_name', n);
         } catch (_) {}
+        unawaited(AnalyticsService.syncUserToInstallRecord());
         notifyListeners();
       }
     }, onError: (error) {
@@ -175,6 +182,13 @@ class AuthProvider with ChangeNotifier {
   int? _resendToken;
 
   String _getFriendlyAuthError(FirebaseAuthException e) {
+    final msg = (e.message ?? '').toLowerCase();
+    if (msg.contains('recaptcha') ||
+        msg.contains('dependencies') ||
+        e.code == 'internal-error' ||
+        e.code == 'web-context-cancelled') {
+      return 'SMS doğrulama ulgamyna birikmek başartmady (reCAPTCHA). Internediňizi ýa-da VPN-i barlap gaýtadan synanyşyň.';
+    }
     switch (e.code) {
       case 'session-expired':
         return 'SMS kodyň möhleti gutardy. "Kody gaýtadan iber" düwmesine basyp täze kod alyň.';
@@ -195,15 +209,30 @@ class AuthProvider with ChangeNotifier {
 
   // --- REAL PHONE AUTHENTICATION ---
 
+  static const String _adminTestDigits = '62752609';
+  static const String _reviewDemoDigits = '65000111';
+
+  bool _isBypassTestPhone(String phoneNumber) {
+    return phoneNumber.contains(_adminTestDigits) ||
+        phoneNumber.contains(_reviewDemoDigits);
+  }
+
+  String _verificationIdForPhone(String phoneNumber) {
+    return phoneNumber.contains(_reviewDemoDigits)
+        ? "test_demo_verification_id"
+        : "test_verification_id";
+  }
+
   Future<void> verifyPhoneNumber({
     required String phoneNumber,
     required Function(String code) onCodeSent,
     required Function(String error) onError,
+    bool forPhoneUpdate = false,
   }) async {
-    // 🧪 TEST NUMARASI İÇİN ANINDA DOĞRULAMA (Firebase Web reCAPTCHA iframe/DOM kirliliğini ve ekran kaymasını engeller)
-    if (phoneNumber.contains('62752609')) {
-      _verificationId = "test_verification_id";
-      onCodeSent("test_verification_id");
+    // 🧪 TEST NUMARALARI İÇİN ANINDA DOĞRULAMA (SMS ve Web reCAPTCHA gerektirmez)
+    if (_isBypassTestPhone(phoneNumber)) {
+      _verificationId = _verificationIdForPhone(phoneNumber);
+      onCodeSent(_verificationId!);
       return;
     }
 
@@ -213,19 +242,26 @@ class AuthProvider with ChangeNotifier {
         timeout: const Duration(seconds: 120),
         forceResendingToken: _resendToken,
         verificationCompleted: (PhoneAuthCredential credential) async {
-          // Otomatik doğrulama (Android)
           try {
-            await _auth.signInWithCredential(credential);
-            notifyListeners();
+            if (forPhoneUpdate) {
+              final current = _auth.currentUser;
+              if (current != null && !current.isAnonymous) {
+                await current.updatePhoneNumber(credential);
+                await updateUserData({'phone': phoneNumber, 'phoneNumber': phoneNumber});
+              }
+            } else {
+              await _auth.signInWithCredential(credential);
+              notifyListeners();
+            }
           } catch (e) {
-            debugPrint("Auto sign-in error: $e");
+            debugPrint("Auto verification error: $e");
           }
         },
         verificationFailed: (FirebaseAuthException e) {
           debugPrint("verifyPhoneNumber verificationFailed: ${e.code} - ${e.message}");
-          if (phoneNumber.contains('62752609')) {
-            _verificationId = "test_verification_id";
-            onCodeSent("test_verification_id");
+          if (_isBypassTestPhone(phoneNumber)) {
+            _verificationId = _verificationIdForPhone(phoneNumber);
+            onCodeSent(_verificationId!);
             return;
           }
           onError(_getFriendlyAuthError(e));
@@ -241,9 +277,18 @@ class AuthProvider with ChangeNotifier {
       );
     } catch (e) {
       debugPrint("verifyPhoneNumber exception: $e");
-      if (phoneNumber.contains('62752609')) {
-        _verificationId = "test_verification_id";
-        onCodeSent("test_verification_id");
+      if (_isBypassTestPhone(phoneNumber)) {
+        _verificationId = _verificationIdForPhone(phoneNumber);
+        onCodeSent(_verificationId!);
+        return;
+      }
+      if (e is FirebaseAuthException) {
+        onError(_getFriendlyAuthError(e));
+        return;
+      }
+      final errStr = e.toString().toLowerCase();
+      if (errStr.contains('recaptcha') || errStr.contains('dependencies')) {
+        onError('SMS doğrulama ulgamyna birikmek başartmady (reCAPTCHA). Internediňizi ýa-da VPN-i barlap gaýtadan synanyşyň.');
         return;
       }
       onError(e.toString());
@@ -253,24 +298,31 @@ class AuthProvider with ChangeNotifier {
   Future<void> signInWithOTP(String smsCode, {String? name, String? referralCode}) async {
     if (_verificationId == null) throw "Doğrulama kimligi tapylmady. Kody gaýtadan iberiň.";
 
-    if (_verificationId == "test_verification_id" && smsCode == "121212") {
+    final bool isAdminTest = _verificationId == "test_verification_id";
+    final bool isReviewDemo = _verificationId == "test_demo_verification_id";
+
+    if ((isAdminTest || isReviewDemo) && smsCode == "121212") {
+      final String testPhone = isReviewDemo ? '+99365000111' : '+99362752609';
+      final String defaultName = isReviewDemo ? 'Demo User' : 'Resul';
       UserCredential userCredential;
       try {
         userCredential = await _auth.signInAnonymously();
       } catch (e) {
         debugPrint("Test signInAnonymously fallback: $e");
-        _savedUserId = "admin_62752609";
+        _savedUserId = isReviewDemo ? "demo_65000111" : "admin_62752609";
+        _savedPhone = testPhone;
+        _savedName = name ?? defaultName;
         _userData = {
           'uid': _savedUserId,
-          'phone': '+99362752609',
-          'name': name ?? 'Resul',
-          'role': 'admin',
-          'isAdmin': true,
+          'phone': testPhone,
+          'name': name ?? defaultName,
+          'role': isReviewDemo ? 'user' : 'admin',
+          'isAdmin': !isReviewDemo,
         };
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('saved_uid', _savedUserId!);
-        await prefs.setString('saved_phone', '+99362752609');
-        if (name != null) await prefs.setString('saved_name', name);
+        await prefs.setString('saved_phone', testPhone);
+        await prefs.setString('saved_name', _savedName!);
         await prefs.setBool('isLoggedIn', true);
         await prefs.setString('saved_user_data', jsonEncode(_userData));
         _hasPersistedLogin = true;
@@ -281,12 +333,14 @@ class AuthProvider with ChangeNotifier {
       final user = userCredential.user!;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('saved_uid', user.uid);
-      await prefs.setString('saved_phone', '+99362752609');
-      if (name != null) await prefs.setString('saved_name', name);
+      await prefs.setString('saved_phone', testPhone);
+      await prefs.setString('saved_name', name ?? defaultName);
       await prefs.setBool('isLoggedIn', true);
       _savedUserId = user.uid;
+      _savedPhone = testPhone;
+      _savedName = name ?? defaultName;
       _hasPersistedLogin = true;
-      await _saveUserToFirestore(user, name: name ?? 'Resul', referralCode: referralCode);
+      await _saveUserToFirestore(user, name: name ?? defaultName, referralCode: referralCode);
       await _fetchUserData(user.uid);
       notifyListeners();
       return;
@@ -329,7 +383,9 @@ class AuthProvider with ChangeNotifier {
         if (!doc.exists) {
           final Map<String, dynamic> newUserData = {
             'name': name ?? 'Kullanıcı',
-            'phone': (user.phoneNumber != null && user.phoneNumber!.isNotEmpty) ? user.phoneNumber! : '+99362752609',
+            'phone': (user.phoneNumber != null && user.phoneNumber!.isNotEmpty)
+                ? user.phoneNumber!
+                : (_savedPhone ?? '+99362752609'),
             'email': user.email ?? '',
             'uid': user.uid,
             'createdAt': FieldValue.serverTimestamp(),
@@ -380,27 +436,162 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  // Kullanıcı verilerini güncelle
+  // Kullanıcı verilerini güncelle (isim, e-posta, telefon vb.)
   Future<void> updateUserData(Map<String, dynamic> data) async {
-    if (_user == null) return;
+    final String? targetUid = userId;
+    if (targetUid == null || targetUid.trim().isEmpty) {
+      throw 'Hasap tapylmady. Gaýtadan giriş ediň.';
+    }
+
+    final Map<String, dynamic> firestorePayload = Map<String, dynamic>.from(data)
+      ..['uid'] = targetUid
+      ..['updatedAt'] = FieldValue.serverTimestamp();
+
     try {
-      await _firestore.collection('users').doc(_user!.uid).update(data);
-      if (_userData != null) {
-        _userData!.addAll(data);
-      } else {
-        _userData = data;
+      await _firestore
+          .collection('users')
+          .doc(targetUid)
+          .set(firestorePayload, SetOptions(merge: true))
+          .timeout(const Duration(seconds: 6));
+    } on TimeoutException {
+      debugPrint("updateUserData Firestore zaman aşımı (yerel önbelleğe kaydedildi).");
+    }
+
+    // Yerel durum ve SharedPreferences'ı anında güncelle
+    _userData = {
+      ...(_userData ?? {}),
+      ...data,
+      'uid': targetUid,
+    };
+
+    if (data.containsKey('name')) {
+      final newName = (data['name'] ?? '').toString().trim();
+      _savedName = newName;
+      if (_auth.currentUser != null && newName.isNotEmpty) {
+        unawaited(_auth.currentUser!.updateDisplayName(newName).catchError((_) {}));
       }
-      notifyListeners();
+    }
+    if (data.containsKey('phone') || data.containsKey('phoneNumber')) {
+      final newPhone = (data['phone'] ?? data['phoneNumber'] ?? '').toString().trim();
+      if (newPhone.isNotEmpty) {
+        _savedPhone = newPhone;
+      }
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_savedName != null) {
+        await prefs.setString('saved_name', _savedName!);
+      }
+      if (_savedPhone != null && _savedPhone!.isNotEmpty) {
+        await prefs.setString('saved_phone', _savedPhone!);
+      }
+      final safeCache = <String, dynamic>{};
+      _userData?.forEach((k, v) {
+        if (v is String || v is num || v is bool || v == null) {
+          safeCache[k] = v;
+        }
+      });
+      await prefs.setString('saved_user_data', jsonEncode(safeCache));
     } catch (e) {
-      debugPrint("Kullanıcı verisi güncelleme hatası: $e");
+      debugPrint("updateUserData SharedPreferences uyarısı: $e");
+    }
+
+    notifyListeners();
+  }
+
+  /// Telefon numarasını SMS doğrulama kodu (OTP) ile güvenli şekilde değiştirir.
+  Future<void> confirmPhoneChangeWithOTP({
+    required String newPhone,
+    required String smsCode,
+  }) async {
+    final normalizedPhone = newPhone.trim().startsWith('+')
+        ? newPhone.trim()
+        : '+${newPhone.trim()}';
+    final code = smsCode.trim();
+
+    if (_verificationId == null) {
+      throw 'Doğrulama sessiýasy tapylmady. Kody gaýtadan iberiň.';
+    }
+    if (code.length < 6) {
+      throw '6 belgili SMS kodyny doly giriziň.';
+    }
+
+    final bool isAdminTest = _verificationId == 'test_verification_id';
+    final bool isReviewDemo = _verificationId == 'test_demo_verification_id';
+
+    if (isAdminTest || isReviewDemo) {
+      if (code != '121212') {
+        throw 'Girizilen SMS kody nädogry. Kody barlap gaýtadan giriziň.';
+      }
+      await updateUserData({
+        'phone': normalizedPhone,
+        'phoneNumber': normalizedPhone,
+      });
+      return;
+    }
+
+    try {
+      final PhoneAuthCredential credential = PhoneAuthProvider.credential(
+        verificationId: _verificationId!,
+        smsCode: code,
+      );
+
+      final User? current = _auth.currentUser;
+      if (current != null && !current.isAnonymous) {
+        await current.updatePhoneNumber(credential);
+      } else if (current != null && current.isAnonymous) {
+        try {
+          await current.linkWithCredential(credential);
+        } on FirebaseAuthException catch (e) {
+          if (e.code == 'provider-already-linked') {
+            await current.updatePhoneNumber(credential);
+          } else {
+            rethrow;
+          }
+        }
+      } else {
+        // Eski saved_uid oturumu: OTP kodunu Firebase Auth ile doğrula ve mevcut profili koru
+        final prevUid = _savedUserId;
+        final prevProfile = Map<String, dynamic>.from(_userData ?? {});
+        final credResult = await _auth.signInWithCredential(credential);
+        final authedUser = credResult.user;
+        if (authedUser != null) {
+          if (prevUid != null && prevUid.isNotEmpty && prevUid != authedUser.uid && prevProfile.isNotEmpty) {
+            final cleanCopy = <String, dynamic>{};
+            prevProfile.forEach((k, v) {
+              if (k != 'uid' && k != 'phone' && k != 'phoneNumber') {
+                cleanCopy[k] = v;
+              }
+            });
+            await _firestore.collection('users').doc(authedUser.uid).set(cleanCopy, SetOptions(merge: true));
+          }
+          _user = authedUser;
+          _savedUserId = authedUser.uid;
+          _hasPersistedLogin = true;
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('saved_uid', authedUser.uid);
+          _listenToUserData(authedUser.uid);
+        }
+      }
+
+      await updateUserData({
+        'phone': normalizedPhone,
+        'phoneNumber': normalizedPhone,
+      });
+    } on FirebaseAuthException catch (e) {
+      debugPrint("confirmPhoneChangeWithOTP FirebaseAuthException: ${e.code} - ${e.message}");
+      if (e.code == 'credential-already-in-use' || e.code == 'account-exists-with-different-credential') {
+        throw 'Bu telefon belgisi eýýäm başga bir hasapda ulanylýar.';
+      }
+      if (e.code == 'requires-recent-login') {
+        throw 'Howpsuzlyk üçin hasapdan çykyp täzeden giriň we täzeden synanyşyň.';
+      }
+      throw _getFriendlyAuthError(e);
     }
   }
 
-  // Çıkış Yap
-  Future<void> signOut() async {
-    try {
-      await _auth.signOut();
-    } catch (_) {}
+  Future<void> _clearLocalSession() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('saved_uid');
     await prefs.remove('saved_phone');
@@ -415,5 +606,44 @@ class AuthProvider with ChangeNotifier {
     _userData = null;
     _cancelUserDataSubscription();
     notifyListeners();
+  }
+
+  /// Kalıcı olarak kullanıcı hesabını ve profil verilerini siler (App Store 5.1.1(v)).
+  Future<void> deleteAccount() async {
+    final String? uidToDelete = _user?.uid ?? _savedUserId;
+
+    if (uidToDelete != null && uidToDelete.isNotEmpty) {
+      try {
+        await _firestore
+            .collection('users')
+            .doc(uidToDelete)
+            .delete()
+            .timeout(const Duration(seconds: 6));
+      } catch (e) {
+        debugPrint("Firestore kullanıcı silme uyarısı: $e");
+      }
+    }
+
+    final User? currentUser = _auth.currentUser;
+    if (currentUser != null) {
+      try {
+        await currentUser.delete();
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'requires-recent-login') {
+          throw 'Hesabınızı silmek için güvenlik nedeniyle çıkış yapıp tekrar giriş yaptıktan hemen sonra deneyin.';
+        }
+        rethrow;
+      }
+    }
+
+    await _clearLocalSession();
+  }
+
+  // Çıkış Yap
+  Future<void> signOut() async {
+    try {
+      await _auth.signOut();
+    } catch (_) {}
+    await _clearLocalSession();
   }
 }

@@ -63,6 +63,10 @@ class OrderModel {
   final String? cancelledBy;
   final double? latitude;
   final double? longitude;
+  final String? restaurantReply;
+  final String? restaurantReplyDate;
+  final String? restaurantRepliedBy;
+  final String? customerReviewComment;
 
   OrderModel({
     required this.id,
@@ -93,6 +97,10 @@ class OrderModel {
     this.cancelledBy,
     this.latitude,
     this.longitude,
+    this.restaurantReply,
+    this.restaurantReplyDate,
+    this.restaurantRepliedBy,
+    this.customerReviewComment,
   });
 
   static double? _parseDouble(dynamic val) {
@@ -113,7 +121,7 @@ class OrderModel {
           .toList(),
       deliveryAddress: data['deliveryAddress'] ?? '',
       courierName: data['courier_name'],
-      timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      timestamp: data['timestamp'] is Timestamp ? (data['timestamp'] as Timestamp).toDate() : DateTime.now(),
       isRated: data['isRated'] ?? false,
       payment: data['payment'],
       paymentMethod: data['paymentMethod'],
@@ -140,6 +148,10 @@ class OrderModel {
       cancelledBy: data['cancelledBy']?.toString(),
       latitude: _parseDouble(data['latitude'] ?? data['lat'] ?? (data['location'] is GeoPoint ? (data['location'] as GeoPoint).latitude : null)),
       longitude: _parseDouble(data['longitude'] ?? data['lng'] ?? data['lon'] ?? (data['location'] is GeoPoint ? (data['location'] as GeoPoint).longitude : null)),
+      restaurantReply: data['restaurantReply']?.toString(),
+      restaurantReplyDate: data['restaurantReplyDate']?.toString(),
+      restaurantRepliedBy: data['restaurantRepliedBy']?.toString(),
+      customerReviewComment: data['customerReviewComment']?.toString(),
     );
   }
 

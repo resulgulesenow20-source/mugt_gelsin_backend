@@ -754,8 +754,7 @@ class _FlashDiscountsPageState extends State<FlashDiscountsPage> {
 
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
+        Navigator.of(context, rootNavigator: true).push(
           MaterialPageRoute(
             builder: (context) => RestaurantDetailPage(restaurant: res),
           ),
@@ -835,16 +834,23 @@ class _FlashDiscountsPageState extends State<FlashDiscountsPage> {
                                   ),
                                 ),
                               )
-                            : Image.asset(
-                                res.imageUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) => Container(
-                                  color: const Color(0xFFF8FAFC),
-                                  child: const Center(
-                                    child: Icon(Icons.fastfood_rounded, color: Color(0xFFCBD5E1), size: 36),
+                            : res.imageUrl.trim().startsWith('assets/')
+                                ? Image.asset(
+                                    res.imageUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) => Container(
+                                      color: const Color(0xFFF8FAFC),
+                                      child: const Center(
+                                        child: Icon(Icons.storefront_rounded, color: Color(0xFFCBD5E1), size: 36),
+                                      ),
+                                    ),
+                                  )
+                                : Container(
+                                    color: const Color(0xFFF8FAFC),
+                                    child: const Center(
+                                      child: Icon(Icons.storefront_rounded, color: Color(0xFFCBD5E1), size: 36),
+                                    ),
                                   ),
-                                ),
-                              ),
                     // Countdown pill badge at bottom (Görseldeki gibi yuvarlak beyaz hap)
                     Positioned(
                       bottom: 6,

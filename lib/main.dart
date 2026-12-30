@@ -1,6 +1,8 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart'; // Paket burada
 import 'package:mugut_gelsin/providers/cart_provider.dart';
 import 'package:mugut_gelsin/providers/auth_provider.dart' as app_auth;
@@ -37,22 +39,32 @@ void main() async {
     return true; // Uygulamanın çökmesini engelle
   };
   
-  // Yana çevrilmeyi engelle - Dikey yöne kilitle
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
-  
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Color(0xFF531ABF),
-      statusBarIconBrightness: Brightness.light,
-      statusBarBrightness: Brightness.dark,
-      systemNavigationBarColor: Colors.white,
-      systemNavigationBarIconBrightness: Brightness.dark,
-      systemNavigationBarDividerColor: Colors.white,
-    ),
-  );
+  // Splash fontlarını Firebase başlatılırken paralel önden yükle (Flutter ilk karesinde sıçramayı önler)
+  GoogleFonts.nunito(fontWeight: FontWeight.w900);
+  GoogleFonts.dancingScript(fontWeight: FontWeight.w500);
+  final Future<void> fontWarmup = GoogleFonts.pendingFonts()
+      .timeout(const Duration(milliseconds: 500))
+      .catchError((_) {});
+
+  if (!kIsWeb) {
+    // Yana çevrilmeyi engelle - Dikey yöne kilitle (Web'de gereksiz gecikme yapmaz)
+    await SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarDividerColor: Colors.transparent,
+      ),
+    );
+  }
 
   try {
     await Firebase.initializeApp(
@@ -62,22 +74,9 @@ void main() async {
   } catch (e) {
     debugPrint("Firebase initialize error: $e");
   }
+  if (!kIsWeb) await fontWarmup;
 
-  // Canlı Ekran & Varlık Radarı Başlat
-  try {
-    AnalyticsService.initializePresence();
-  } catch (e) {
-    debugPrint("AnalyticsService error: $e");
-  }
-
-  // Initialize notification service in background to prevent splash screen delay
-  try {
-    NotificationService.initialize();
-  } catch (e) {
-    debugPrint("NotificationService error: $e");
-  }
-
-  // Enable offline persistence and unlimited cache for fast load times on slow internet
+  // Enable offline persistence and unlimited cache before any Firestore instance call
   try {
     FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: true,
@@ -87,6 +86,20 @@ void main() async {
   } catch (e) {
     debugPrint("Error initializing Firestore persistence: $e");
   }
+
+  // Defer presence & push permission until after the first UI frame mounts safely under UIScene
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    try {
+      AnalyticsService.initializePresence();
+    } catch (e) {
+      debugPrint("AnalyticsService error: $e");
+    }
+    try {
+      NotificationService.initialize();
+    } catch (e) {
+      debugPrint("NotificationService error: $e");
+    }
+  });
 
   runApp(
     MultiProvider(
@@ -100,7 +113,15 @@ void main() async {
         ChangeNotifierProvider(create: (_) => LanguageProvider()),
         ChangeNotifierProvider(create: (_) => RegionProvider()),
         ChangeNotifierProvider(create: (_) => OrderTrackingProvider()),
-        ChangeNotifierProvider(create: (_) => NotificationProvider(), lazy: false),
+        ChangeNotifierProxyProvider<app_auth.AuthProvider, NotificationProvider>(
+          create: (_) => NotificationProvider(messengerKey: scaffoldMessengerKey),
+          update: (_, auth, notif) {
+            final provider = notif ?? NotificationProvider(messengerKey: scaffoldMessengerKey);
+            provider.syncUser(auth.userId, phone: auth.phone);
+            return provider;
+          },
+          lazy: false,
+        ),
         ChangeNotifierProvider(create: (_) => LuckyRewardProvider()),
       ],
       child: const MugutGelsinApp(),
@@ -198,7 +219,7 @@ class MugutGelsinApp extends StatelessWidget {
         return MediaQuery(
           data: clampedMediaQuery,
           child: Container(
-            color: const Color(0xFF531ABF), // Üst durum çubuğu ve pil alanını her zaman mor tutan zemin
+            color: kIsWeb ? Colors.transparent : const Color(0xFF531ABF), // Web'de splash arkası SVG'nin görünmesi için şeffaf
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(
